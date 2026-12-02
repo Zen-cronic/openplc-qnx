@@ -1,0 +1,12 @@
+# QNX SDP, images and licence material must never be committed
+qnx800/
+qnxvm/
+*.ifs
+disk-qemu*
+*.qcow2
+# Build output
+build/
+build-qnx/
+*.o
+*.d
+*.so
