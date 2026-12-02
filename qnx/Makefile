@@ -80,7 +80,10 @@ $(OUT)/libqnxio_plugin.so: plugins/qnx_io_plugin.c
 .PHONY: program plugin
 
 # Control-socket client (stands in for the web server's START/STOP calls)
-tools: $(OUT)/plcctl
+tools: $(OUT)/plcctl $(OUT)/plcio_rm
+$(OUT)/plcio_rm: tools/plcio_rm.c
+	@mkdir -p $(OUT)
+	$(CC) -O2 -Wall -o $@ $<
 $(OUT)/plcctl: tools/plcctl.c
 	@mkdir -p $(OUT)
 	$(CC) -O2 -Wall -o $@ $< -lsocket

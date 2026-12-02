@@ -42,7 +42,8 @@ static int read_input(void)
 
 static void write_output(int v)
 {
-    int fd = open(g_out, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    int fd = open(g_out, O_WRONLY); /* resource-manager node, or an existing file */
+    if (fd < 0) fd = open(g_out, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) return;
     char buf[2] = { v ? '1' : '0', '\n' };
     (void)!write(fd, buf, 2);
