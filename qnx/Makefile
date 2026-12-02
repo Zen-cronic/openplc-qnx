@@ -9,7 +9,8 @@ OUT     := build-qnx
 PYINC   := $(QNX_TARGET)/usr/include/python3.13
 PYLIB   := -lpython3.13
 
-CPPFLAGS := -I$(SRC)/plc_app -I$(SRC)/plc_app/utils -I$(PYINC) -D_QNX_SOURCE
+RUN_DIR ?= /data/plc/run
+CPPFLAGS := -I$(SRC)/plc_app -I$(SRC)/plc_app/utils -I$(PYINC) -D_QNX_SOURCE -DOPENPLC_RUN_DIR='"$(RUN_DIR)"'
 CFLAGS   := -O2 -fPIC -Wall -Wextra -std=gnu11
 CXXFLAGS := -O2 -fPIC -Wall -Wextra -std=gnu++17
 
