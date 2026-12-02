@@ -1,0 +1,19 @@
+{
+  "name": "io_sim",
+  "protocol": "modbus-tcp",
+  "modbusTcpConfig": {
+    "transport": "tcp",
+    "host": "127.0.0.1",
+    "port": 502,
+    "slaveId": 1,
+    "timeout": 1000,
+    "ioGroups": [
+      { "id": "grp-in", "name": "button", "functionCode": "2", "offset": "0", "length": 1, "cycleTime": 100,
+        "errorHandling": "keep-last-value",
+        "ioPoints": [ { "id": "pt-in0", "name": "button_0", "type": "%IX", "iecLocation": "%IX0.0", "alias": "" } ] },
+      { "id": "grp-out", "name": "lamp", "functionCode": "15", "offset": "0", "length": 1, "cycleTime": 100,
+        "errorHandling": "keep-last-value",
+        "ioPoints": [ { "id": "pt-out0", "name": "lamp_0", "type": "%QX", "iecLocation": "%QX0.0", "alias": "" } ] }
+    ]
+  }
+}
