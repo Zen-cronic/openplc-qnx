@@ -42,3 +42,46 @@ $(OUT)/plc_main: $(OBJS)
 clean:
 	rm -rf $(OUT)
 .PHONY: all clean
+
+# PLC program module (what scripts/compile.sh + Makefile.strucpp build on Linux).
+# PROGRAM=rung_follow|rung_inverted; output build-qnx/libplc_<name>.so
+PROGRAM  ?= rung_follow
+PROG_DIR := ../programs/$(PROGRAM)
+STRT_INC := ../upstream/strucpp-runtime/include
+SHIM     := $(ROOT)/core/strucpp_runtime/runtime_v4_entry.cpp
+PLC_CXXFLAGS := -std=gnu++17 -O1 -fPIC -Wall -DSTRUCPP_THREADED -Wno-unknown-pragmas \
+  -Wno-deprecated-declarations -I$(PROG_DIR) -I$(STRT_INC) -I$(SRC)/plc_app/include
+PROG_OUT := $(OUT)/prog_$(PROGRAM)
+PROG_OBJS := $(patsubst $(PROG_DIR)/%.cpp,$(PROG_OUT)/%.o,$(wildcard $(PROG_DIR)/*.cpp)) \
+  $(PROG_OUT)/runtime_v4_entry.o $(PROG_OUT)/python_loader.o
+
+program: $(OUT)/libplc_$(PROGRAM).so
+
+$(PROG_OUT)/%.o: $(PROG_DIR)/%.cpp $(PROG_DIR)/generated.hpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(PLC_CXXFLAGS) -include iec_python.h -c $< -o $@
+
+$(PROG_OUT)/runtime_v4_entry.o: $(SHIM) $(PROG_DIR)/generated.hpp $(PROG_DIR)/defines.h
+	@mkdir -p $(dir $@)
+	$(CXX) $(PLC_CXXFLAGS) -DSTRUCPP_SHIM_HAS_RETAIN -c $< -o $@
+
+$(PROG_OUT)/python_loader.o: $(SRC)/plc_app/python_loader.c
+	@mkdir -p $(dir $@)
+	$(CC) -O2 -fPIC -I$(SRC)/plc_app -c $< -o $@
+
+$(OUT)/libplc_$(PROGRAM).so: $(PROG_OBJS)
+	$(CXX) -shared -fPIC -o $@ $^
+
+# QNX I/O native plugin
+plugin: $(OUT)/libqnxio_plugin.so
+$(OUT)/libqnxio_plugin.so: plugins/qnx_io_plugin.c
+	@mkdir -p $(OUT)
+	$(CC) -O2 -fPIC -shared -Wall -o $@ $<
+.PHONY: program plugin
+
+# Control-socket client (stands in for the web server's START/STOP calls)
+tools: $(OUT)/plcctl
+$(OUT)/plcctl: tools/plcctl.c
+	@mkdir -p $(OUT)
+	$(CC) -O2 -Wall -o $@ $< -lsocket
+.PHONY: tools
