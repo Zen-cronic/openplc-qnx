@@ -124,7 +124,8 @@ static bool spawn_transition_worker(PLCState target)
         free(arg);
         return false;
     }
-    struct sched_param sp = {.sched_priority = 0};
+    /* Lowest SCHED_OTHER priority: 0 on Linux, 1 on QNX (0 is the idle thread's). */
+    struct sched_param sp = {.sched_priority = sched_get_priority_min(SCHED_OTHER)};
     if (pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED) != 0 ||
         pthread_attr_setschedpolicy(&attr, SCHED_OTHER) != 0 ||
         pthread_attr_setschedparam(&attr, &sp) != 0)
