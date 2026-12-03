@@ -5,6 +5,9 @@
 #   BUILD_RUNG=1     rebuild gate_position through the Editor CLI in beat 2
 #   SUPERVISOR=0     run plc_main without linesup (beats 3 and 4 are skipped)
 #   KEEP=1           leave the line running at the end (for the HMI)
+#   QNX_IO_DEVCTL=0      the runtime swaps I/O through the shared block, not devctl on /dev/plc
+#   QNX_SAFE_ON_CLOSE=0  lineplant leaves the outputs alone when the runtime's /dev/plc link closes
+#                        (then only the supervisor makes them safe, after waitpid)
 # Beats:
 #   1. The Editor-drawn time-based rung (gate_time): the belt slows under load
 #      and the gate fires early; the box is missed. The miss is measured by the encoder.
@@ -59,16 +62,25 @@ events_since() { state | jq -r --argjson t "$1" '.events[] | select(.t_ms > $t) 
 
 say "start the line: lineplant, linesup (SUPERVISOR=${SUPERVISOR:-1}), plc_main with gate_time, hmi-server on $IP:$PORT"
 SUP=${SUPERVISOR:-1}
+DEVCTL=${QNX_IO_DEVCTL:-1}; SAFE_ON_CLOSE=${QNX_SAFE_ON_CLOSE:-1}
+say "I/O through devctl on /dev/plc: QNX_IO_DEVCTL=$DEVCTL; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=$SAFE_ON_CLOSE"
 r "slay -f hmi-server linesup plc_main lineplant 2>/dev/null; sleep 0.5; rm -f /dev/shmem/openplc_line
 printf 'conveyor,./plugins/libconveyor_plugin.so,1,1,./plugins/conveyor.json,\n' > plugins.conf; echo '{}' > plugins/conveyor.json
 rm -f build/libplc_*.so; cp programs/libplc_gate_time.so build/; rm -f plc_main.log plant.log sup.log hmi.log
 export LD_LIBRARY_PATH=/data/plc/lib
+export QNX_IO_DEVCTL=$DEVCTL QNX_SAFE_ON_CLOSE=$SAFE_ON_CLOSE
 (bin/lineplant -c config/line.conf > plant.log 2>&1 &); sleep 0.3
 if [ $SUP = 1 ]; then (bin/linesup -l plc_main.log -- bin/plc_main --print-logs > sup.log 2>&1 &)
 else (bin/plc_main --print-logs > plc_main.log 2>&1 &); fi
 (bin/hmi-server -b $IP -p $PORT -r hmi > hmi.log 2>&1 &)"
 wait_for '.plc.state == "RUNNING" and .belt.running' 10 || { say "line did not come up"; r "tail -20 plc_main.log"; exit 1; }
 say "line up: $(field '"PLC " + .plc.state + ", program " + .plc.program + ", belt " + (.belt.speed_mm_s|tostring) + " mm/s"')"
+if [ "$DEVCTL" != 0 ]; then
+    maps=$(r "p=\$(pidin -f an | awk '/bin\/plc_main/ {print \$1; exit}'); pidin -p \$p mem | grep -c openplc_line" || true)
+    owner=$(r "grep 'outputs owner' /dev/plc")
+    if [ "$maps" = 0 ] && echo "$owner" | grep -q devctl; then say "  PASS  runtime does not map the line's shared block; $owner"
+    else say "  FAIL  runtime maps the shared block ($maps) or owns no outputs ($owner)"; FAIL=1; fi
+fi
 
 echo
 say "BEAT 1  time-based rung (gate_time), belt slows to $(r "grep -E '^slow_speed' config/line.conf" | awk '{print $3}') mm/s under load"
@@ -110,16 +122,22 @@ if [ "$SUP" = 1 ]; then
     echo
     say "BEAT 3  kill the runtime"
     t=$(field .t_ms)
-    r "bin/linekill" | while read -r l; do say "  $l"; done
+    KL=$(r "bin/linekill")
+    say "  $KL"
     sleep 0.2
     events_since "$t"
     check "outputs safe: motor off, gate home" '(.belt.running | not) and .gate.cmd == "home"'
+    if [ "$DEVCTL" != 0 ] && [ "$SAFE_ON_CLOSE" != 0 ]; then
+        if echo "$KL" | grep -q 'by lineplant, /dev/plc close'; then
+            say "  PASS  outputs made safe by the close path in $(echo "$KL" | sed -n 's/.*outputs safe \([0-9.]*\) ms later.*/\1/p') ms, before the supervisor saw the exit"
+        else say "  FAIL  outputs not made safe by the close path"; FAIL=1; fi
+    fi
     check "supervisor SAFE_STATE, PLC FAULT" '.supervisor.state == "SAFE_STATE" and .plc.state == "FAULT"'
 
     echo
     say "BEAT 4  restart"
     t=$(field .t_ms)
-    wait_for '.plc.state == "RUNNING"' 10 || true
+    wait_for '.plc.state == "RUNNING" and .supervisor.state != "RESTARTING"' 10 || true
     events_since "$t"
     check "runtime restarted, outputs held until Start" '.plc.state == "RUNNING" and (.belt.running | not) and .supervisor.state == "SAFE_STATE"'
     say "  Start"
