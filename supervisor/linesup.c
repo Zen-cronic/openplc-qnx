@@ -179,6 +179,7 @@ int main(int argc, char **argv)
         posix_spawnattr_setschedparam(&sa, &rsp);
         posix_spawnattr_setflags(&sa, POSIX_SPAWN_SETSCHEDULER | POSIX_SPAWN_SETSCHEDPARAM);
         s->spawn_ns = line_now_ns();
+        held_note = 0;   /* each restart announces its own hold, or the line stays RESTARTING */
         state(SUP_RESTARTING, nstart > 1 ? "restarting the runtime" : "starting the runtime");
         pid_t pid;
         int rc = posix_spawn(&pid, cargv[0], &fa, &sa, cargv, NULL);
@@ -219,6 +220,7 @@ int main(int argc, char **argv)
         }
         child = 0;
         s->child_pid = 0;
+        first_start = 0;   /* only the very first runtime starts without an operator Start */
         for (int i = 0; i < s->cfg.restart_delay_ms / 10 && !quitting; i++) usleep(10000);
     }
     line_force_safe(s, SAFE_SHUTDOWN);
