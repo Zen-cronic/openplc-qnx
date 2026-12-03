@@ -1,0 +1,35 @@
+upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-02)
+
+target: QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+upstream: https://github.com/Autonomy-Logic/openplc-runtime.git @ 4bae93003c001e04c1116d1149bdfac87add184a (v4.4.0) + patches/openplc-runtime
+built 25 of 25; ran 25; passed 25
+
+test_debug_write_journal  PASS
+test_hmi_bad_manifest-0  PASS
+test_hmi_bad_manifest-1  PASS
+test_hmi_bad_manifest-10  PASS
+test_hmi_bad_manifest-11  PASS
+test_hmi_bad_manifest-12  PASS
+test_hmi_bad_manifest-13  PASS
+test_hmi_bad_manifest-14  PASS
+test_hmi_bad_manifest-2  PASS
+test_hmi_bad_manifest-3  PASS
+test_hmi_bad_manifest-4  PASS
+test_hmi_bad_manifest-5  PASS
+test_hmi_bad_manifest-6  PASS
+test_hmi_bad_manifest-7  PASS
+test_hmi_bad_manifest-8  PASS
+test_hmi_bad_manifest-9  PASS
+test_hmi_host_units  PASS
+test_hmi_plugin  PASS
+test_image_outputs  PASS
+test_plc_boot  PASS
+test_plc_retain_file_store  PASS
+test_plc_switch_gate  PASS
+test_plugin_seal  PASS
+test_rt_mutex  PASS
+test_task_policy  PASS
+
+Not run: tests/*.c (Unity/CMock under Ceedling, which is not in upstream's tree or on this machine);
+the compile-hmi.sh checks in tests/host/hmi/run.sh (host build script); the ASan/UBSan variant;
+the Python test suites (the port does not include the web stack).
