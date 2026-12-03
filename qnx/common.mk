@@ -9,7 +9,7 @@ include $(MKFILES_ROOT)/qmacros.mk
 # cloned at a pinned commit and patched (scripts/fetch-upstream.sh), then its
 # plc_main sources are compiled with qcc/q++ for each CPU variant.
 #
-#   source ~/qnx800/qnxsdp-env.sh
+#   source $QNX_SDP/qnxsdp-env.sh    (the SDP 8.0 install, e.g. ~/qnx800)
 #   scripts/fetch-upstream.sh
 #   make -C qnx                     # every CPU variant
 #   make -C qnx/nto-x86_64-o stage  # one CPU, copied to build/stage/x86_64/
@@ -72,7 +72,9 @@ LINE_INC  = -I$(REPO_ROOT)/include
 QFLAGS    = -O2 -Wall -Wextra -std=gnu11 -D_QNX_SOURCE
 PLUGIN_INC = -I$(OPENPLC_SRC)/drivers -I$(OPENPLC_SRC)/plc_app -I$(OPENPLC_SRC)/lib
 PLUGINS   = $(patsubst $(QNX_DIR)/plugins/%_plugin.c,build/plugins/lib%_plugin.so,$(wildcard $(QNX_DIR)/plugins/*_plugin.c))
-TOOLS     = build/bin/plcctl build/bin/plcio_rm
+# plcio_rm (the port trial's /dev/plc/in0, out0) is not built by default, so
+# /dev/plc has one owner: lineplant. WITH_PLCIO_RM=1 builds it.
+TOOLS     = build/bin/plcctl $(if $(WITH_PLCIO_RM),build/bin/plcio_rm)
 LINE_BINS = $(if $(wildcard $(REPO_ROOT)/plant/lineplant.c),build/bin/lineplant) \
 	$(if $(wildcard $(REPO_ROOT)/supervisor/linesup.c),build/bin/linesup build/bin/linekill) \
 	$(if $(wildcard $(REPO_ROOT)/hmi-server/hmi_server.c),build/bin/hmi-server)
