@@ -11,11 +11,15 @@ The pins live in `scripts/upstream.env`. `scripts/fetch-upstream.sh` clones exac
 
 ## Patch series (`patches/openplc-runtime/`)
 
+With all five, upstream's own host tests pass on QNX: 25 of 25 (`qnx/upstream-tests.sh run`, [docs/evidence/upstream-tests.txt](docs/evidence/upstream-tests.txt)). Without 0004 or without 0005, 9 of 25: the 16 HMI tests fail because the HMI plugin cannot start.
+
 | Patch | Why | Upstream status |
 |---|---|---|
 | `0001-sched-other-min-priority` | The state-transition thread asks for `SCHED_OTHER` priority 0. QNX reserves 0 for the idle thread, so `pthread_create()` fails with `EINVAL` and every STOP/START runs on the caller's thread. Use `sched_get_priority_min(SCHED_OTHER)`, which is still 0 on Linux. | Opened as https://github.com/Autonomy-Logic/openplc-runtime/pull/288 |
 | `0002-prctl-linux-only` | `<sys/prctl.h>` and `PR_SET_TIMERSLACK` are Linux-only; the only compile error in the core. | Reported in https://github.com/Autonomy-Logic/openplc-runtime/issues/287 |
 | `0003-run-dir-build-option` | The control socket, log socket and watchdog marker are hard-coded under `/run/runtime`; the QNX root file system is read-only. Adds the `OPENPLC_RUN_DIR` build option; the default stays `/run/runtime`. | Reported in https://github.com/Autonomy-Logic/openplc-runtime/issues/287 |
+| `0004-hmi-sched-other-min-priority` | The HMI plugin's threads ask for `SCHED_OTHER` priority 0, the same problem as 0001 in a place 0001 did not cover, so `start_loop()` fails on QNX. Found by upstream's own HMI tests on QNX (`qnx/upstream-tests.sh`). | Not sent yet |
+| `0005-hmi-socket-dir-fchmod` | The HMI plugin opens its socket folder with `O_DIRECTORY` and then calls `fchmod()` on it. On QNX 8.0 that `fchmod()` fails with `ENOSYS`, so the plugin refuses to start. The `S_ISDIR` check after `fstat()` already covers what `O_DIRECTORY` did. Found the same way. | Not sent yet |
 
 The same three patches and a qnx-ports build recipe are proposed in https://github.com/qnx-ports/build-files/pull/357.
 
@@ -23,4 +27,4 @@ The same three patches and a qnx-ports build recipe are proposed in https://gith
 
 1. Change the commit in `scripts/upstream.env`.
 2. `scripts/fetch-upstream.sh --clean`. A patch that no longer applies stops the script; refresh it with `git format-patch` from a fixed clone.
-3. Rebuild (`make -C qnx`) and rerun `qnx/run-trial.sh`.
+3. Rebuild (`make -C qnx`), rerun `qnx/demo-sim.sh` and `qnx/upstream-tests.sh run`.

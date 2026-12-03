@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kaung Zin Hein <83657429+Zen-cronic@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 00:05:00 -0500
+Subject: [PATCH 5/5] fix(hmi): open the socket folder without O_DIRECTORY
+
+prepare_socket_dir() opens HMI_SOCKET_DIR with O_DIRECTORY and then
+calls fchmod() on that descriptor. On QNX 8.0, fchmod() on a descriptor
+opened with O_DIRECTORY fails with ENOSYS, so the folder is reported as
+"not a private directory of this user" and start_loop() fails. The
+fstat() S_ISDIR check that follows already refuses anything that is not
+a directory, and O_NOFOLLOW still refuses a symlink, so drop
+O_DIRECTORY. Nothing changes on Linux.
+---
+ core/src/drivers/plugins/native/hmi/hmi_host.c | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/core/src/drivers/plugins/native/hmi/hmi_host.c b/core/src/drivers/plugins/native/hmi/hmi_host.c
+index 133d6aa..2759738 100644
+--- a/core/src/drivers/plugins/native/hmi/hmi_host.c
++++ b/core/src/drivers/plugins/native/hmi/hmi_host.c
+@@ -1307,7 +1307,9 @@ static int prepare_socket_dir(void)
+         hmi_log(LOG_ERROR, "cannot create %s: %s", HMI_SOCKET_DIR, strerror(errno));
+         return -1;
+     }
+-    const int dfd = open(HMI_SOCKET_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
++    /* No O_DIRECTORY: on QNX, fchmod() on a descriptor opened with it fails with ENOSYS. The
++     * S_ISDIR check below still refuses anything that is not a directory. */
++    const int dfd = open(HMI_SOCKET_DIR, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+     if (dfd < 0)
+     {
+         hmi_log(LOG_ERROR, "cannot open %s: %s", HMI_SOCKET_DIR, strerror(errno));
+-- 
+2.43.0
+

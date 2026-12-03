@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kaung Zin Hein <83657429+Zen-cronic@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 23:55:00 -0500
+Subject: [PATCH 4/5] fix(hmi): start the HMI threads at the lowest SCHED_OTHER priority
+
+The HMI plugin's start_thread() asks for SCHED_OTHER priority 0. QNX
+reserves 0 for its idle thread, so pthread_create() fails with EINVAL and
+start_loop() returns -1: the plugin never serves a screen. Use
+sched_get_priority_min(SCHED_OTHER), which is still 0 on Linux. This is
+the same fix as patch 0001, in the one place it did not cover.
+---
+ core/src/drivers/plugins/native/hmi/hmi_host.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/core/src/drivers/plugins/native/hmi/hmi_host.c b/core/src/drivers/plugins/native/hmi/hmi_host.c
+index 133d6aa..19b3e04 100644
+--- a/core/src/drivers/plugins/native/hmi/hmi_host.c
++++ b/core/src/drivers/plugins/native/hmi/hmi_host.c
+@@ -1361,6 +1361,8 @@ static int start_thread(pthread_t *t, void *(*fn)(void *))
+         return -1;
+     struct sched_param sp;
+     memset(&sp, 0, sizeof sp);
++    /* Lowest valid SCHED_OTHER priority: 0 on Linux; QNX reserves 0 for its idle thread. */
++    sp.sched_priority = sched_get_priority_min(SCHED_OTHER);
+     int rc = pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
+     if (rc == 0)
+         rc = pthread_attr_setschedpolicy(&attr, SCHED_OTHER);
+-- 
+2.43.0
+
