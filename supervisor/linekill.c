@@ -1,5 +1,6 @@
-/* linekill: kill the supervised OpenPLC runtime and time the supervisor's
- * response from its own timestamps in the shared block.
+/* linekill: kill the supervised OpenPLC runtime and time how long the outputs
+ * took to go safe, from the timestamps in the shared block, and say which path
+ * did it: lineplant's /dev/plc close handler or the supervisor.
  *   linekill [-s KILL|TERM] [-w ms]
  * Prints the fault -> outputs-safe time. With -w it then waits up to <ms> for
  * the restarted runtime to scan and prints that time too. Timings are our own
@@ -23,8 +24,14 @@ int main(int argc, char **argv)
     if (kill(pid, sig) == -1) { perror("kill"); return 1; }
     while (s->safe_count == sc && line_now_ns() - t0 < 2000000000LL) usleep(100);
     if (s->safe_count == sc) { printf("runtime pid %d killed: outputs NOT forced safe within 2 s\n", pid); return 1; }
-    printf("runtime pid %d killed (signal %d): outputs safe %.3f ms later (motor %s, gate %s)\n", pid, sig,
-           (s->safe_ns - t0) / 1e6, s->motor_out ? "ON" : "off", s->gate_out ? "DIVERT" : "home");
+    int64_t safe_ns = s->safe_ns;
+    int reason = s->safe_reason;
+    static const char *by[] = { [SAFE_EXIT] = "supervisor, after waitpid", [SAFE_WATCHDOG] = "supervisor watchdog",
+                                [SAFE_SHUTDOWN] = "supervisor shutdown", [SAFE_CRASHLOOP] = "supervisor, crash loop",
+                                [SAFE_CLOSE] = "lineplant, /dev/plc close" };
+    printf("runtime pid %d killed (signal %d): outputs safe %.3f ms later (motor %s, gate %s) by %s\n", pid, sig,
+           (safe_ns - t0) / 1e6, s->motor_out ? "ON" : "off", s->gate_out ? "DIVERT" : "home",
+           reason > 0 && reason <= SAFE_CLOSE ? by[reason] : "?");
     if (!wait_ms) return 0;
     while (line_now_ns() - t0 < (int64_t)wait_ms * 1000000LL) {
         if (s->child_pid > 0 && s->child_pid != pid && s->running_ns > t0) {

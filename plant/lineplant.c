@@ -6,7 +6,11 @@
  * two break-beams, measures each gate firing against the encoder, and judges
  * each box at the gate.
  *
- * Main thread: the /dev/plc resource manager, a text view of the I/O image:
+ * Main thread (SCHED_FIFO 49): the /dev/plc resource manager. The OpenPLC
+ * runtime's conveyor plugin claims the outputs and swaps its I/O with two
+ * devctl() messages per scan (include/plcdev.h). When the owner's connection
+ * closes, for any reason including kill -9, io_close_ocb puts the outputs in
+ * their safe state: no supervisor involved. People get a text view:
  *   cat /dev/plc                         inputs, outputs and line state in plain names
  *   echo box > /dev/plc                  place a box just upstream of the arrival beam
  *   echo slowdown=1 > /dev/plc           every box slows the belt at slow_at_mm (repeatable load)
@@ -23,12 +27,23 @@
  *
  * usage: lineplant [-c config/line.conf] */
 #include "line.h"
+#include "plcdev.h"
 #include <math.h>
-#include <sys/iofunc.h>   /* before dispatch.h: sets RESMGR_OCB_T */
+struct plc_ocb;
+#define IOFUNC_OCB_T struct plc_ocb
+#include <sys/iofunc.h>   /* after IOFUNC_OCB_T, before dispatch.h: sets RESMGR_OCB_T */
 #include <sys/dispatch.h>
 #include <sys/neutrino.h>
 
+/* One open of /dev/plc. The owner is tracked by this pointer, not by pid:
+ * io_close_ocb runs once per OCB, when the last fd sharing it closes. */
+struct plc_ocb {
+    iofunc_ocb_t hdr;     /* must be first */
+    pid_t pid;            /* the opener, saved at open (io_close_ocb has no client to ask) */
+};
+
 #define TICK_PRIO 60
+#define RESMGR_PRIO 49    /* above OpenPLC's scan task (48), so a close never waits behind other work */
 #define SPEED_WIN 100   /* ms of encoder history for the speed estimate */
 
 static struct line_state *s;
@@ -235,6 +250,114 @@ static resmgr_io_funcs_t io_funcs;
 static iofunc_attr_t attr;
 static char text[2048];
 static size_t textlen;
+static struct plc_ocb *owner;     /* the connection that owns the outputs, or NULL */
+
+static struct plc_ocb *ocb_calloc(resmgr_context_t *ctp, iofunc_attr_t *a)
+{
+    (void)a;
+    struct plc_ocb *o = calloc(1, sizeof *o);
+    if (o) o->pid = ctp->info.pid;
+    return o;
+}
+static void ocb_free(struct plc_ocb *o) { free(o); }
+static iofunc_funcs_t ocb_funcs = { .nfuncs = _IOFUNC_NFUNCS, .ocb_calloc = ocb_calloc, .ocb_free = ocb_free };
+static iofunc_mount_t mountpoint = { .funcs = &ocb_funcs };
+
+/* The owner's connection closed: the runtime exited or was killed. Called by the
+ * resource manager library when the last fd on this OCB goes away; the kernel
+ * closes a dead process's fds itself. There is no client to reply to here. */
+static int io_close(resmgr_context_t *ctp, void *reserved, struct plc_ocb *ocb)
+{
+    if (ocb == owner) {
+        pthread_mutex_lock(&mx);
+        owner = NULL;
+        s->io_owner_pid = 0;
+        s->plc_motor_cmd = 0;
+        s->plc_gate_cmd = 0;
+        int forced = 0;
+        /* During an announced program change (hold=<ms>) the runtime unloads and
+         * reloads its plugins, so this close is expected: the hold keeps the
+         * outputs and its timeout makes them safe if the new program never scans.
+         * If the runtime dies in that window, the supervisor's waitpid covers it. */
+        if (s->io_safe_on_close && !s->hold_req) {
+            if (!s->safe_latch) {     /* already latched: the supervisor's watchdog got there first */
+                line_force_safe(s, SAFE_CLOSE);
+                s->fault_ns = s->safe_ns;
+                forced = 1;
+            }
+            s->plc_state = PLC_FAULT;
+        }
+        pthread_mutex_unlock(&mx);
+        if (forced)
+            line_event(s, "plant", "Runtime's link to /dev/plc closed (pid %d). Motor off, gate home.", ocb->pid);
+        else if (!s->io_safe_on_close && !s->hold_req)
+            line_event(s, "plant", "Runtime's link to /dev/plc closed (pid %d). Outputs left as they were.", ocb->pid);
+    }
+    return iofunc_close_ocb_default(ctp, reserved, &ocb->hdr);
+}
+
+static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, struct plc_ocb *ocb)
+{
+    int rc = iofunc_devctl_default(ctp, msg, &ocb->hdr);
+    if (rc != _RESMGR_DEFAULT) return rc;
+    void *data = _DEVCTL_DATA(msg->i);
+    size_t nbytes = 0;
+    rc = EOK;
+    pthread_mutex_lock(&mx);
+    s->io_devctls++;
+    switch (msg->i.dcmd) {
+    case DCMD_PLC_CLAIM:
+        if (owner && owner != ocb) { rc = EBUSY; break; }
+        owner = ocb;
+        s->io_owner_pid = ocb->pid;
+        s->plc_pid = ocb->pid;
+        break;
+    case DCMD_PLC_INPUTS: {
+        struct plc_dev_inputs *in = data;
+        *in = (struct plc_dev_inputs){ .arrival = s->arrival, .gate_beam = s->gate_beam,
+                                       .run_switch = s->run_switch, .encoder = s->encoder };
+        if (ocb == owner && s->stall_ms > 0) { in->stall_ms = s->stall_ms; s->stall_ms = 0; }
+        nbytes = sizeof *in;
+        break;
+    }
+    case DCMD_PLC_OUTPUTS: {
+        if (ocb != owner) { rc = EPERM; break; }
+        if (msg->i.nbytes < sizeof(struct plc_dev_outputs)) { rc = EINVAL; break; }
+        const struct plc_dev_outputs *o = data;
+        s->plc_motor_cmd = o->motor != 0;
+        s->plc_gate_cmd = o->gate != 0;
+        s->scan_period_us = o->scan_period_us;
+        s->last_scan_us = o->last_scan_us;
+        s->overruns = o->overruns;
+        s->plc_scans++;
+        s->plc_last_scan_ns = line_now_ns();
+        break;
+    }
+    case DCMD_PLC_REPORT: {
+        if (ocb != owner) { rc = EPERM; break; }
+        if (msg->i.nbytes < sizeof(struct plc_dev_report)) { rc = EINVAL; break; }
+        const struct plc_dev_report *r = data;
+        int changed = s->plc_state != r->state || strncmp(s->program, r->program, sizeof s->program);
+        if (r->state != PLC_RUNNING) { s->plc_motor_cmd = 0; s->plc_gate_cmd = 0; }
+        if (r->reset_stats) { s->overruns = 0; s->plc_scans = 0; }
+        snprintf(s->program, sizeof s->program, "%.*s", (int)sizeof r->program, r->program);
+        s->plc_pid = ocb->pid;
+        s->plc_state = r->state;
+        pthread_mutex_unlock(&mx);
+        if (changed && r->state == PLC_RUNNING) line_event(s, "plc", "PLC running program %s", s->program);
+        else if (changed) line_event(s, "plc", "PLC %s", plc_state_name(r->state));
+        pthread_mutex_lock(&mx);
+        break;
+    }
+    default:
+        rc = ENOSYS;
+    }
+    pthread_mutex_unlock(&mx);
+    if (rc != EOK) return rc;
+    memset(&msg->o, 0, sizeof msg->o);
+    msg->o.nbytes = nbytes;
+    return _RESMGR_PTR(ctp, &msg->o, sizeof msg->o + nbytes);
+}
 
 static size_t render(char *b, size_t cap)
 {
@@ -253,6 +376,8 @@ static size_t render(char *b, size_t cap)
     P("plc             %s%s%s\n", plc_state_name(s->plc_state), s->program[0] ? ", program " : "", s->program);
     P("supervisor      %s%s\n", sup_state_name(s->sup_state), s->safe_latch ? ", outputs held safe" : "");
     P("restarts        %u\n", s->restarts);
+    if (s->io_owner_pid) P("outputs owner   pid %d (devctl), safe on close %s\n", s->io_owner_pid, s->io_safe_on_close ? "on" : "off");
+    else P("outputs owner   none%s\n", s->io_safe_on_close ? "" : " (safe on close off)");
     if (s->hold_req) P("program change  in progress, outputs held\n");
     else if (s->swaps) P("program change  last: scan paused %.0f ms, outputs held\n", s->swap_pause_us / 1000.0);
     for (unsigned i = s->box_seq > LINE_NBOX ? s->box_seq - LINE_NBOX : 0; i < s->box_seq; i++) {
@@ -306,11 +431,11 @@ static int command(char *k)
 
 static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
 {
-    int status = iofunc_read_verify(ctp, msg, ocb, NULL);
+    int status = iofunc_read_verify(ctp, msg, &ocb->hdr, NULL);
     if (status != EOK) return status;
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
-    if (ocb->offset == 0) textlen = render(text, sizeof text);
-    size_t off = (size_t)ocb->offset, n = 0;
+    if (ocb->hdr.offset == 0) textlen = render(text, sizeof text);
+    size_t off = (size_t)ocb->hdr.offset, n = 0;
     if (off < textlen) {
         n = textlen - off;
         if (n > _IO_READ_GET_NBYTES(msg)) n = _IO_READ_GET_NBYTES(msg);
@@ -318,13 +443,13 @@ static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
     _IO_SET_READ_NBYTES(ctp, n);
     if (n == 0) return _RESMGR_NPARTS(0);
     SETIOV(ctp->iov, text + off, n);
-    ocb->offset += n;
+    ocb->hdr.offset += n;
     return _RESMGR_NPARTS(1);
 }
 
 static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
 {
-    int status = iofunc_write_verify(ctp, msg, ocb, NULL);
+    int status = iofunc_write_verify(ctp, msg, &ocb->hdr, NULL);
     if (status != EOK) return status;
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
     size_t nbytes = _IO_WRITE_GET_NBYTES(msg);
@@ -351,6 +476,8 @@ int main(int argc, char **argv)
     s->belt_speed_set = s->cfg.belt_speed_mm_s;
     s->run_switch = 1;
     s->plc_state = PLC_STOPPED;
+    const char *soc = getenv("QNX_SAFE_ON_CLOSE");
+    s->io_safe_on_close = !(soc && !strcmp(soc, "0"));
 
     dispatch_t *dpp = dispatch_create();
     resmgr_attr_t rattr;
@@ -360,7 +487,10 @@ int main(int argc, char **argv)
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs, _RESMGR_IO_NFUNCS, &io_funcs);
     io_funcs.read = io_read;
     io_funcs.write = io_write;
+    io_funcs.devctl = io_devctl;
+    io_funcs.close_ocb = io_close;
     iofunc_attr_init(&attr, S_IFCHR | 0666, NULL, NULL);
+    attr.mount = &mountpoint;
     if (resmgr_attach(dpp, &rattr, LINE_DEV, _FTYPE_ANY, 0, &connect_funcs, &io_funcs, &attr) == -1) {
         perror("resmgr_attach " LINE_DEV);
         return 1;
@@ -375,10 +505,11 @@ int main(int argc, char **argv)
     pthread_t th;
     int rc = pthread_create(&th, &pa, tick_thread, NULL);
     if (rc) { fprintf(stderr, "lineplant: tick thread: %s\n", strerror(rc)); return 1; }
-    set_sched(SCHED_RR, 10);
+    set_sched(SCHED_FIFO, RESMGR_PRIO);
 
     line_event(s, "plant", "Line up: gate at %.0f mm, belt %.0f mm/s, %.3f mm/count",
                s->cfg.sensor_to_gate_mm, s->cfg.belt_speed_mm_s, s->cfg.mm_per_count);
+    if (!s->io_safe_on_close) line_event(s, "plant", "Safe on close is off (QNX_SAFE_ON_CLOSE=0)");
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
     for (;;) {
         if ((ctp = dispatch_block(ctp)) == NULL) { perror("dispatch_block"); return 1; }

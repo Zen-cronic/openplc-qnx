@@ -11,8 +11,10 @@
  *   hmi-server  serves the line state as JSON and SSE from the shared block.
  *
  * The shared block /dev/shmem/openplc_line holds the line's I/O and state.
- * lineplant writes the plant fields, the conveyor plugin the controller fields,
- * linesup the supervisor fields; hmi-server only reads. */
+ * lineplant writes the plant fields and, from the runtime's devctl messages on
+ * /dev/plc, the controller fields; linesup writes the supervisor fields;
+ * hmi-server only reads. The block is mode 0600 and the runtime never maps it
+ * (unless QNX_IO_DEVCTL=0 brings back the old direct path). */
 #ifndef OPENPLC_QNX_LINE_H
 #define OPENPLC_QNX_LINE_H
 
@@ -31,7 +33,7 @@
 #define LINE_SHM      "/openplc_line"
 #define LINE_DEV      "/dev/plc"
 #define LINE_MAGIC    0x4f504c4eu   /* "OPLN" */
-#define LINE_VERSION  3
+#define LINE_VERSION  4
 #define LINE_NBOX     8
 #define LINE_NEV      32
 #define LINE_EVLEN    96
@@ -43,7 +45,7 @@ enum { SUP_OK, SUP_SAFE_STATE, SUP_RESTARTING };
 /* boxes[].result */
 enum { BOX_PENDING, BOX_DIVERTED, BOX_MISSED, BOX_PASSED };
 /* why the outputs were forced safe */
-enum { SAFE_NONE, SAFE_EXIT, SAFE_WATCHDOG, SAFE_SHUTDOWN, SAFE_CRASHLOOP };
+enum { SAFE_NONE, SAFE_EXIT, SAFE_WATCHDOG, SAFE_SHUTDOWN, SAFE_CRASHLOOP, SAFE_CLOSE };
 
 /* config/line.conf. Until the operator measures the real conveyor these are
  * the line-controller spike's numbers. */
@@ -125,6 +127,11 @@ struct line_state {
     int64_t  hold_last_scan_ns;       /* the old program's last scan */
     uint32_t swaps, swap_pause_us;    /* completed changes; scan gap of the last one */
 
+    /* /dev/plc output owner (the runtime's conveyor plugin, through devctl) */
+    int32_t  io_owner_pid;            /* 0: no owner */
+    int32_t  io_safe_on_close;        /* QNX_SAFE_ON_CLOSE: 1 = the owner's close forces outputs safe */
+    uint64_t io_devctls;              /* devctl messages handled */
+
     /* supervisor */
     int32_t  sup_pid, sup_state, child_pid;
     int32_t  safe_latch;              /* while set, the plant holds motor off and gate home */
@@ -148,7 +155,7 @@ static inline int64_t line_now_ns(void)
 
 static inline struct line_state *line_map(int create)
 {
-    int fd = shm_open(LINE_SHM, O_RDWR | (create ? O_CREAT : 0), 0666);
+    int fd = shm_open(LINE_SHM, O_RDWR | (create ? O_CREAT : 0), 0600);
     if (fd == -1) { if (create) perror("shm_open " LINE_SHM); return NULL; }
     if (create && ftruncate(fd, sizeof(struct line_state)) == -1) { perror("ftruncate"); close(fd); return NULL; }
     struct line_state *s = mmap(NULL, sizeof *s, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);

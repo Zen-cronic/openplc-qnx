@@ -90,6 +90,16 @@ static void *watchdog(void *arg)
             continue;
         }
 
+        /* lineplant made the outputs safe because the runtime closed /dev/plc while
+         * still alive (its plugin was unloaded outside a program change): hold them
+         * until Start, the same as after a restart. */
+        if (s->safe_latch && s->safe_reason == SAFE_CLOSE && s->sup_state == SUP_OK) {
+            held_note = 1;
+            state(SUP_SAFE_STATE, "runtime closed its I/O link: outputs safe");
+            line_event(s, "supervisor", "Outputs held safe until Start.");
+            continue;
+        }
+
         /* (re)started runtime is scanning: release the outputs, or wait for Start */
         if (scanning && s->sup_state != SUP_OK) {
             if (!s->running_ns || s->running_ns < s->spawn_ns) s->running_ns = s->plc_last_scan_ns;
@@ -193,8 +203,13 @@ int main(int argc, char **argv)
         while (waitpid(pid, &st, 0) == -1 && errno == EINTR) { }
         int64_t t_exit = line_now_ns();
         if (tripped != pid) {
-            line_force_safe(s, quitting ? SAFE_SHUTDOWN : SAFE_EXIT);
-            s->fault_ns = t_exit;
+            /* lineplant usually got there first: the runtime's /dev/plc connection
+             * closed when it died. Keep that record; force safe only if it did not. */
+            int by_close = s->safe_latch && s->safe_reason == SAFE_CLOSE && s->safe_ns >= s->spawn_ns;
+            if (!by_close) {
+                line_force_safe(s, quitting ? SAFE_SHUTDOWN : SAFE_EXIT);
+                s->fault_ns = t_exit;
+            }
             s->plc_state = PLC_FAULT;
             state(SUP_SAFE_STATE, "runtime stopped: outputs safe");
             if (WIFSIGNALED(st))
