@@ -16,8 +16,9 @@ case $CPU in x86_64) VARIANT=nto-x86_64-o ;; aarch64le) VARIANT=nto-aarch64-le ;
 test -f "$PROJ/project.json" || { echo "no Editor project at $PROJ"; exit 1; }
 mkdir -p "$UD"
 # The Editor's headless CLI re-executes itself; give it a pipe, not a file, for its output.
-"$OPENPLC_EDITOR" --cli compile "$PROJ" --target "OpenPLC Runtime v4" --user-data "$UD" --json 2>&1 | cat > "$ROOT/build/editor-$NAME.log"
-grep -q '"ok":true' "$ROOT/build/editor-$NAME.log" || { echo "Editor compile failed: $ROOT/build/editor-$NAME.log"; tail -20 "$ROOT/build/editor-$NAME.log"; exit 1; }
+# A failing Editor is reported by the "ok" check below, so its exit status is not fatal here.
+"$OPENPLC_EDITOR" --cli compile "$PROJ" --target "OpenPLC Runtime v4" --user-data "$UD" --json 2>&1 | cat > "$ROOT/build/editor-$NAME.log" || true
+grep -q '"ok":true' "$ROOT/build/editor-$NAME.log" || { echo "Editor compile failed: $ROOT/build/editor-$NAME.log" >&2; tail -20 "$ROOT/build/editor-$NAME.log" >&2; exit 1; }
 SRC="$PROJ/build/OpenPLC Runtime v4/src"
 test -f "$SRC/generated.hpp" || { echo "Editor wrote no bundle in $SRC"; exit 1; }
 mkdir -p "$ROOT/programs/$NAME"
@@ -25,6 +26,15 @@ rm -f "$ROOT/programs/$NAME"/*.cpp
 cp "$SRC"/{generated.hpp,generated_debug.cpp,defines.h,c_blocks.h,program.st} "$SRC"/configuration.cpp "$SRC"/pou_*.cpp "$ROOT/programs/$NAME/"
 qnx_sdp
 "$ROOT/scripts/fetch-upstream.sh" >/dev/null
-make -s -C "$ROOT/qnx/$VARIANT" "build/programs/libplc_$NAME.so" PROGRAMS="$NAME" 2>&1 | grep -v 'warning: \(overriding\|ignoring\)' || true
-test -f "$ROOT/qnx/$VARIANT/build/programs/libplc_$NAME.so"
+# Remove the old module first, so a failed build cannot pass for a new one.
+SO="$ROOT/qnx/$VARIANT/build/programs/libplc_$NAME.so"
+rm -f "$SO"
+LOG="$ROOT/build/make-program-$NAME-$CPU.log"
+if ! make -s -C "$ROOT/qnx/$VARIANT" "build/programs/libplc_$NAME.so" PROGRAMS="$NAME" > "$LOG" 2>&1; then
+    grep -v 'warning: \(overriding\|ignoring\)' "$LOG" | tail -20 >&2
+    echo "q++ build of $NAME failed: $LOG" >&2
+    exit 1
+fi
+grep -v 'warning: \(overriding\|ignoring\)' "$LOG" || true
+test -f "$SO"
 echo "built $NAME for $CPU: Editor LD -> ST -> C++ (STruC++) -> q++ -> libplc_$NAME.so"
