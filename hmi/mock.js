@@ -1,0 +1,139 @@
+// Simulated run for working on the HMI without the controller. Same payload as GET /api/state
+// (CONTRACT.md): positions are mm past the arrival beam, and a box's pos_mm is its leading edge.
+// It plays the five-beat story:
+//   1. the gate-on-timer program opens the gate early after the belt slows, and box 1 misses it
+//   2. the operator loads the gate-on-encoder program (STOPPED, TRANSITIONING, RUNNING)
+//   3. box 2 slows down the same way and is still diverted
+//   4. the runtime is killed and the supervisor holds the outputs safe
+//   5. the supervisor restarts the runtime, the belt waits for Start, and box 3 is diverted
+// URL options: ?t=<seconds> starts at that moment, ?pause=1 holds it there, ?rate=<n> plays faster or slower,
+// ?hold=1 waits for the Start button after the restart instead of pressing it after a few seconds.
+(function () {
+  const L = window.HMI_CONFIG.layout;
+  const DT = 0.05;                 // seconds per frame (20 updates a second)
+  const SPEED = 200;               // nominal belt speed, mm/s
+  const SLOW = 100;                // speed after the slowdown
+  const SLOW_AT = L.gate_mm / 2;   // the belt slows when a box is halfway to the gate
+  const COUNTS_PER_MM = 10;        // mm_per_count 0.1
+  const SPAWN_MM = -60;            // leading edge when a box is placed on the belt
+  const TIME_RUNG_S = L.gate_mm / SPEED;  // the timer is set for the nominal speed
+  const GATE_OPEN_S = 0.3;
+  const LOOP_S = 25;
+  const T0_MS = 3600000;           // controller clock (ms since boot) at the start of the run
+
+  const S = {
+    spawns: [ { id: 1, t: 0.5, slow: true }, { id: 2, t: 7.0, slow: true }, { id: 3, t: 11.8, slow: false } ],
+    switchStop: 5.0, switchLoad: 5.3, switchRun: 5.8,
+    killAt: 12.0, restartAt: 15.0, runningAt: 16.2, startAt: 19.2,
+  };
+  const at = (t, x) => Math.abs(t - x) < 1e-9;
+
+  function build() {
+    const frames = [];
+    let beltPos = 0, program = 'gate_time', restarts = 0, speed = SPEED;
+    let gateCmd = 'home', gateUntil = -1, firedAt = null;
+    let lastEvent = 'runtime started';
+    const boxes = [];
+    const events = [];
+    const ev = (t, text) => events.push({ t_ms: Math.round(T0_MS + t * 1000), text });
+    ev(0, 'PLC running the gate on timer program');
+
+    for (let i = 0; i * DT <= LOOP_S + 1e-9; i++) {
+      const t = +(i * DT).toFixed(2);
+      let plc = 'RUNNING', sup = 'OK';
+      if (t >= S.switchStop && t < S.switchLoad) plc = 'STOPPED';
+      if (t >= S.switchLoad && t < S.switchRun) plc = 'TRANSITIONING';
+      if (t >= S.killAt && t < S.restartAt) { plc = 'FAULT'; sup = 'SAFE_STATE'; }
+      if (t >= S.restartAt && t < S.runningAt) { plc = 'TRANSITIONING'; sup = 'RESTARTING'; }
+      const runtimeUp = sup === 'OK';
+      const waitStart = t >= S.runningAt && t < S.startAt;
+
+      if (at(t, S.switchStop)) ev(t, 'Operator loading the gate on encoder program');
+      if (at(t, S.switchRun)) { program = 'gate_position'; ev(t, 'PLC running the gate on encoder program. Belt kept running.'); }
+      if (at(t, S.killAt)) {
+        ev(t, 'Runtime stopped unexpectedly');
+        ev(t + 0.001, 'Outputs safe. Belt off, gate closed.');
+        lastEvent = 'runtime killed, outputs safe';
+        gateCmd = 'home'; gateUntil = -1;
+      }
+      if (at(t, S.restartAt)) ev(t, 'Supervisor restarting the runtime');
+      if (at(t, S.runningAt)) { restarts += 1; lastEvent = 'runtime restarted'; ev(t, 'Runtime restarted. Belt waits for Start.'); }
+      if (at(t, S.startAt)) ev(t, 'Operator pressed Start. Belt running.');
+      for (const s of S.spawns) if (at(t, s.t)) boxes.push({ id: s.id, pos: SPAWN_MM, result: 'pending', latchT: null, fired: null, slow: s.slow, doneT: null });
+
+      // Belt: runs through a program change, stops in safe state, waits for Start after a restart
+      const running = runtimeUp && !waitStart;
+      const slowing = boxes.some(b => b.slow && b.result === 'pending' && b.pos >= SLOW_AT);
+      const target = running ? (slowing ? SLOW : SPEED) : 0;
+      if (target === SLOW && speed !== SLOW) ev(t, `Belt slowed to ${SLOW} mm/s`);
+      speed = target;
+      if (i > 0) beltPos += speed * DT;
+
+      const scanning = plc === 'RUNNING';
+      for (const b of boxes) {
+        if (b.result === 'diverted') continue;
+        if (i > 0) b.pos += speed * DT;
+        if (!running) continue;
+        if (b.result === 'pending' && b.latchT == null && b.pos >= 0 && b.pos < L.box_mm) { b.latchT = t; ev(t, `Box ${b.id} reached the arrival beam`); }
+        if (scanning && b.result === 'pending' && b.latchT != null && b.fired == null) {
+          const fire = program === 'gate_time' ? t - b.latchT >= TIME_RUNG_S - 1e-9 : b.pos >= L.gate_mm - 2;
+          if (fire) { b.fired = +b.pos.toFixed(1); firedAt = b.fired; gateCmd = 'divert'; gateUntil = t + GATE_OPEN_S; ev(t, `Gate opened with box ${b.id} at ${Math.round(b.fired)} mm`); }
+        }
+        if (b.result === 'pending' && gateCmd === 'divert' && b.pos >= L.gate_mm && b.pos <= L.gate_mm + L.window_mm) {
+          b.result = 'diverted'; b.doneT = t; ev(t, `Box ${b.id} diverted. Gate on target.`);
+        } else if (b.result === 'pending' && b.pos > L.gate_mm + L.window_mm) {
+          b.doneT = t;
+          if (b.fired != null) { b.result = 'missed'; ev(t, `Box ${b.id} missed. Gate opened ${Math.round(L.gate_mm - b.fired)} mm early.`); }
+          else { b.result = 'passed'; ev(t, `Box ${b.id} passed the gate`); }
+        }
+      }
+      if (gateCmd === 'divert' && t >= gateUntil) gateCmd = 'home';
+      for (let k = boxes.length - 1; k >= 0; k--) {
+        const b = boxes[k];
+        if (b.pos > L.belt_mm - L.infeed_mm + 60 || (b.result !== 'pending' && t - b.doneT > 14)) boxes.splice(k, 1);
+      }
+
+      const covers = x => boxes.some(b => b.result !== 'diverted' && b.pos >= x && b.pos - L.box_mm <= x);
+      const jitter = (i * 7919) % 23;
+      frames.push({
+        t_ms: Math.round(T0_MS + t * 1000),
+        plc: { state: plc, program, scan_period_us: scanning ? 10000 : 0, last_scan_us: scanning ? 36 + jitter : 0, overruns: 0 },
+        belt: { running: speed > 0, pos_mm: +beltPos.toFixed(1), speed_mm_s: speed, encoder_counts: Math.round(beltPos * COUNTS_PER_MM) },
+        sensors: { arrival: covers(0), gate: covers(L.gate_mm) },
+        gate: { cmd: runtimeUp ? gateCmd : 'home', fired_at_mm: firedAt },
+        boxes: boxes.map(b => ({ id: b.id, pos_mm: +b.pos.toFixed(1), result: b.result })),
+        supervisor: { state: sup, restarts, last_event: lastEvent },
+        events: events.slice(-12),
+      });
+    }
+    return frames;
+  }
+
+  window.HmiMock = {
+    start(onState) {
+      const q = new URLSearchParams(location.search);
+      const frames = build();
+      const rate = Math.max(0.1, parseFloat(q.get('rate') || '1'));
+      let i = Math.min(frames.length - 1, Math.max(0, Math.round(parseFloat(q.get('t') || '0') / DT)));
+      const paused = q.get('pause') === '1';
+      const hold = q.get('hold') === '1';
+      const waitFrom = Math.round(S.runningAt / DT), startFrame = Math.round(S.startAt / DT);
+      // Replay every frame up to the start point so the HMI's own history (tally, box table) matches
+      for (let k = 0; k <= i; k++) onState(frames[k], k < i);
+      const ctl = {
+        // Start pressed while the belt waits: jump to the moment the belt starts
+        pressStart() {
+          if (i >= waitFrom && i < startFrame) { for (let k = i + 1; k <= startFrame; k++) onState(frames[k], k < startFrame); i = startFrame; }
+        },
+      };
+      if (paused) return ctl;
+      setInterval(() => {
+        if (hold && i === startFrame - 1) return;
+        i += 1;
+        if (i >= frames.length) { i = 0; onState(null, false); }
+        onState(frames[i], false);
+      }, (DT * 1000) / rate);
+      return ctl;
+    },
+  };
+})();
