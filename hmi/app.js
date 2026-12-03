@@ -30,10 +30,10 @@
   let prev = null;
   let lastUpdateAt = 0;
   let lastFrame = null;
-  let history, order, trend, seenEvents, eventList, chute, lastSwitch, switchStart, restartAt, lastResult, lateUntil;
+  let history, order, trend, seenEvents, eventList, chute, lastSwitch, switchStart, restartAt, lastResult, lateUntil, beltStops;
   function reset() {
     prev = null; history = new Map(); order = 0; trend = []; seenEvents = new Set(); eventList = [];
-    chute = []; lastSwitch = null; switchStart = null; restartAt = null; lastResult = null; lateUntil = 0;
+    chute = []; lastSwitch = null; switchStart = null; restartAt = null; lastResult = null; lateUntil = 0; beltStops = [];
   }
   reset();
 
@@ -62,7 +62,8 @@
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   // Controller text can carry program ids. Show their names instead.
   function plain(t) {
-    let out = String(t);
+    // Controller text may join two clauses with a semicolon. Show them as two sentences.
+    let out = String(t).replace(/;\s*(\w)/g, (m, c) => '. ' + c.toUpperCase());
     for (const id in CFG.programs) out = out.split(id).join(CFG.programs[id].toLowerCase());
     return out;
   }
@@ -205,6 +206,7 @@
     for (const b of f.boxes || []) {
       let h = history.get(b.id);
       if (!h) { h = { id: b.id, program: null, fired: null, result: b.result, order: order++ }; history.set(b.id, h); }
+      // Each box carries its own gate opening and the program that opened it (CONTRACT.md)
       if (b.fired_at_mm != null) h.fired = b.fired_at_mm;
       if (b.program) h.program = b.program;
       if (h.result !== b.result) {
@@ -213,21 +215,7 @@
         if (b.result === 'diverted' || b.result === 'missed') lastResult = { id: b.id, result: b.result, t_ms: f.t_ms };
       }
     }
-    // A new gate opening goes to the travelling box nearest where it opened
-    const opened = f.gate && f.gate.fired_at_mm != null &&
-      (!p || p.gate.fired_at_mm !== f.gate.fired_at_mm || (p.gate.cmd !== 'divert' && f.gate.cmd === 'divert'));
-    if (opened) {
-      let best = null;
-      for (const b of f.boxes || []) {
-        const h = history.get(b.id);
-        // Each box gets one opening: skip boxes that already have one, and boxes already past
-        if (b.result === 'passed' || h.fired != null) continue;
-        const d = Math.abs(b.pos_mm - f.gate.fired_at_mm);
-        if (!best || d < best.d) best = { h, d };
-      }
-      if (best) { best.h.fired = f.gate.fired_at_mm; if (!best.h.program) best.h.program = f.plc.program; }
-    }
-    // Program switch, and whether the belt kept running through it
+    // Program switch
     const changing = s => s === 'STOPPED' || s === 'TRANSITIONING';
     if (p && p.plc.state === 'RUNNING' && changing(f.plc.state) && f.supervisor.state === 'OK') switchStart = { beltKept: f.belt.running };
     if (switchStart && changing(f.plc.state) && !f.belt.running) switchStart.beltKept = false;
@@ -236,6 +224,9 @@
       lastSwitch = { to: f.plc.program, t_ms: f.t_ms, beltKept: switchStart ? switchStart.beltKept : f.belt.running };
       switchStart = null;
     }
+    if (p && p.belt.running && !f.belt.running) beltStops.push({ from: f.t_ms, to: null });
+    if (p && !p.belt.running && f.belt.running && beltStops.length) beltStops[beltStops.length - 1].to = f.t_ms;
+    if (beltStops.length > 20) beltStops.shift();
     if (p && f.supervisor.restarts > p.supervisor.restarts) restartAt = f.t_ms;
     if (p && f.plc.overruns > p.plc.overruns) lateUntil = f.t_ms + 10000;
     if (f.plc.state === 'RUNNING' && f.plc.last_scan_us > 0) trend.push({ t: f.t_ms, us: f.plc.last_scan_us });
@@ -243,15 +234,17 @@
     prev = f;
   }
 
-  const waitingForStart = f => f.supervisor.state === 'OK' && f.plc.state === 'RUNNING' && !f.belt.running;
+  // After a restart the supervisor holds the outputs (SAFE_STATE) until an operator presses Start (CONTRACT.md)
+  const heldForStart = f => f.supervisor.state === 'SAFE_STATE' && f.plc.state === 'RUNNING' && /until start/i.test(f.supervisor.last_event || '');
+  const waitingForStart = f => heldForStart(f) && !f.belt.running;
 
   // One word for the moment the film cuts on, kept on #screen[data-state]
   function beat(f, stale) {
     if (stale) return 'stale';
     if (!f) return 'connecting';
+    if (waitingForStart(f)) return 'waiting-start';
     if (f.supervisor.state === 'SAFE_STATE' || f.plc.state === 'FAULT') return 'safe-state';
     if (f.supervisor.state === 'RESTARTING') return 'restarting';
-    if (waitingForStart(f)) return 'waiting-start';
     if (f.plc.state === 'TRANSITIONING') return 'switching';
     if (f.plc.state === 'STOPPED') return 'stopped';
     if (restartAt != null && f.t_ms - restartAt < 10000) return 'restarted';
@@ -262,14 +255,14 @@
   function alarmFor(f, stale, b) {
     if (stale) return { level: 'stale', tag: 'No data', text: `No update from the controller since ${clock(f ? f.t_ms : null)}. Values shown are out of date.`, short: 'No update from the controller' };
     if (!f) return { level: 'none', tag: 'Status', text: 'Connecting to the controller', short: 'Connecting' };
+    if (b === 'waiting-start') return { level: 'info', tag: 'Press Start', text: 'The runtime is back. The supervisor holds the belt off until an operator presses Start.', short: 'Runtime back. Belt waits for Start.' };
     if (f.supervisor.state === 'SAFE_STATE') return { level: 'alarm', tag: 'Safe state', text: 'The PLC runtime stopped. The supervisor is holding the belt off and the gate closed.', short: 'Runtime stopped. Outputs held safe.' };
     if (f.plc.state === 'FAULT') return { level: 'alarm', tag: 'PLC fault', text: 'The PLC runtime stopped responding.', short: 'Runtime not responding' };
     if (f.supervisor.state === 'RESTARTING') return { level: 'warn', tag: 'Restarting', text: 'The supervisor is starting the runtime again. Outputs stay safe until it runs.', short: 'Restarting the runtime' };
-    if (b === 'waiting-start') return { level: 'info', tag: 'Press Start', text: 'The runtime is back. The belt waits for an operator to press Start.', short: 'Runtime back. Belt waits for Start.' };
-    if (f.plc.state === 'TRANSITIONING') return { level: 'info', tag: 'Switching program', text: 'Loading a new program. The belt keeps running.', short: 'New program loading. Belt running.' };
+    if (f.plc.state === 'TRANSITIONING') return { level: 'info', tag: 'Switching program', text: 'Loading the new program. The belt stops for a moment and restarts with it.', short: 'Loading the new program' };
     if (f.plc.state === 'STOPPED') {
       const run = f.belt.running ? ' The belt is still running.' : '';
-      return { level: 'info', tag: 'PLC stopped', text: `The PLC stopped its program.${run}`, short: f.belt.running ? 'PLC stopped. Belt running.' : 'PLC stopped' };
+      return { level: 'info', tag: 'PLC stopped', text: `The PLC stopped its program.${run}`, short: f.belt.running ? 'PLC stopped. Belt running.' : 'PLC stopped. Belt stopped.' };
     }
     if (b === 'missed') {
       const h = history.get(lastResult.id);
@@ -294,7 +287,9 @@
     $('alarm').dataset.level = a.level;
     setText('alarm-tag', a.tag);
     setText('alarm-text', a.text);
-    setText('alarm-short', a.short);
+    const startFailed = !!$('start-msg').textContent && !!f && waitingForStart(f);
+    if (!startFailed) setText('start-msg', '');
+    setText('alarm-short', startFailed ? 'Start not taken. Press Start again.' : a.short);
     screen.dataset.link = stale ? 'stale' : (f ? 'live' : 'connecting');
     const start = $('start');
     start.disabled = !f || stale || !waitingForStart(f);
@@ -322,7 +317,7 @@
     parts.beam.classList.toggle('on', !!f.sensors.arrival);
     parts.receiver.classList.toggle('on', !!f.sensors.arrival);
     parts.paddle.style.transform = divert ? 'rotate(40deg)' : 'rotate(0deg)';
-    const safe = f.supervisor.state === 'SAFE_STATE';
+    const safe = f.supervisor.state === 'SAFE_STATE' && !waiting;
     parts.safe.setAttribute('visibility', safe ? 'visible' : 'hidden');
     parts.safePlate.setAttribute('visibility', safe ? 'visible' : 'hidden');
     drawBoxes(f);
@@ -398,7 +393,11 @@
     const note = $('switch-note');
     if (lastSwitch && f.t_ms - lastSwitch.t_ms < 30000) {
       note.hidden = false;
-      setText('switch-note', `Switched to ${progName(lastSwitch.to).toLowerCase()} at ${clock(lastSwitch.t_ms, true)}. ${lastSwitch.beltKept ? 'The belt kept running.' : 'The belt stopped during the switch.'}`);
+      // The belt stop that overlaps the switch, if any (the PLC stops its outputs while it loads)
+      const stop = beltStops.find(st => st.from <= lastSwitch.t_ms + 1000 && st.from >= lastSwitch.t_ms - 3000);
+      let belt = '';
+      if (stop) belt = stop.to ? `The belt stopped for ${((stop.to - stop.from) / 1000).toFixed(1)} s and restarted with it.` : 'The belt is stopped.';
+      setText('switch-note', `Switched to ${progName(lastSwitch.to).toLowerCase()} at ${clock(lastSwitch.t_ms, true)}.${belt ? ' ' + belt : ''}`);
     } else note.hidden = true;
 
     // Scan timing
@@ -414,7 +413,7 @@
 
     // Supervisor
     const ss = $('sup-state');
-    const recentRestart = restartAt != null && f.t_ms - restartAt < 10000 && f.supervisor.state === 'OK';
+    const recentRestart = heldForStart(f) || (restartAt != null && f.t_ms - restartAt < 10000 && f.supervisor.state === 'OK');
     ss.dataset.state = recentRestart ? 'RESTARTED' : f.supervisor.state;
     setText('sup-state', recentRestart ? 'Restarted' : (SUP_WORD[f.supervisor.state] || f.supervisor.state));
     setText('sup-restarts', String(f.supervisor.restarts));
@@ -539,7 +538,10 @@
     if (mock) { mock.pressStart(); return; }
     fetch('/api/start', { method: 'POST' })
       .then(r => { if (!r.ok) throw new Error(String(r.status)); })
-      .catch(() => { msg.textContent = 'The controller did not take the Start request. Check the connection, then press Start again.'; });
+      .catch(() => {
+        msg.textContent = 'The controller did not take the Start request. Check the connection, then press Start again.';
+        if (lastFrame) render(lastFrame, false);
+      });
   });
 
   if (useMock) {
@@ -553,7 +555,7 @@
     fetch('/api/config', { cache: 'no-store' })
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(c => {
-        const m = { sensor_to_gate_mm: 'gate_mm', divert_window_mm: 'window_mm', box_len_mm: 'box_mm', belt_len_mm: 'belt_mm' };
+        const m = { sensor_to_gate_mm: 'gate_mm', divert_window_mm: 'window_mm', box_len_mm: 'box_mm', belt_len_mm: 'belt_mm', infeed_mm: 'infeed_mm', box_start_mm: 'box_start_mm' };
         for (const k in m) if (typeof c[k] === 'number') layout[m[k]] = c[k];
         buildLine();
         if (lastFrame) render(lastFrame, false);

@@ -6,7 +6,8 @@ window.HMI_CONFIG = {
     window_mm: 20,       // divert_window_mm: the box's leading edge must be this far past the gate at most
     box_mm: 40,          // box_len_mm
     belt_mm: 600,        // belt_len_mm: whole belt length
-    infeed_mm: 100,      // belt before the arrival beam (not in /api/config yet)
+    infeed_mm: 100,      // infeed_mm: belt before the arrival beam
+    box_start_mm: -20,   // box_start_mm: where a new box's leading edge is placed
   },
   // Display names for program ids reported in plc.program
   programs: {
