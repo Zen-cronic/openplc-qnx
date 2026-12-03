@@ -41,6 +41,7 @@ The server binds to the controller's address (the QEMU VM on the libvirt NAT dur
 | `boxes[].id` | integer | Box number, counting from 1 since the plant started. |
 | `boxes[].pos_mm` | number | Leading edge, mm past the arrival beam. A diverted box keeps the position where it left the belt. |
 | `boxes[].fired_at_mm` | number or null | Additive. This box's own encoder-measured gate opening (same meaning as `gate.fired_at_mm`); `null` until the gate fired for it and it reached the gate beam, and stays `null` for a box that `passed`. |
+| `boxes[].program` | string | Additive. The PLC program that fired the gate for this box; before a fire (and for a box that `passed`), the program running when the box was placed. |
 | `boxes[].result` | enum | `pending` (still before or in the gate window), `diverted` (the gate was in `divert` while the box was in the window), `missed` (the gate fired for this box but not while it was in the window), `passed` (it went through with no gate fire). |
 | `supervisor.state` | enum | `OK` (runtime up and scanning), `SAFE_STATE` (runtime dead or stalled; motor off and gate home are being forced), `RESTARTING` (spawning the runtime, waiting for its first scan). |
 | `supervisor.restarts` | integer | Runtime restarts since the supervisor started. |
@@ -56,10 +57,10 @@ While the PLC runs, `plc.last_scan_us` and the belt fields change every scan, so
 Static per run; read once on page load. Values come from `config/line.conf`.
 
 ```json
-{"sensor_to_gate_mm":300.0,"divert_window_mm":20.0,"box_len_mm":40.0,"belt_len_mm":600.0,"mm_per_count":0.1,"nominal_speed_mm_s":200.0,"box_start_mm":-20.0}
+{"sensor_to_gate_mm":300.0,"divert_window_mm":20.0,"box_len_mm":40.0,"belt_len_mm":600.0,"mm_per_count":0.1,"nominal_speed_mm_s":200.0,"box_start_mm":-20.0,"infeed_mm":100.0}
 ```
 
-`box_start_mm` (additive): where a new box's leading edge is placed, mm past the arrival beam (negative = before it). The belt drawn before the arrival beam is the page's choice; the plant only needs `box_start_mm`.
+Additive fields: `box_start_mm` is where a new box's leading edge is placed, mm past the arrival beam (negative = before it). `infeed_mm` is the belt length before the arrival beam, for drawing (`infeed_mm` in `config/line.conf`; 100 until the conveyor is measured).
 
 Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the gate at `sensor_to_gate_mm`, and a box is diverted if the gate is in `divert` while the box's leading edge is between `sensor_to_gate_mm` and `sensor_to_gate_mm + divert_window_mm`.
 
@@ -72,11 +73,11 @@ Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the g
 
 ## Answers to the page's open questions (controller side, 2026-12-02)
 
-1. Start: `POST /api/start` (or `/api/command` with `start`). After a restart the supervisor holds the outputs, so the right moment for the button is `plc.state` = `RUNNING`, `belt.running` = false and `supervisor.state` = `SAFE_STATE` with `last_event` = `runtime restarted; outputs held until Start`. `supervisor.state` is not `OK` while held. With `resume_after_restart = auto` in `config/line.conf` it never waits.
-2. Program switch: made from the host with `qnx/load-program.sh <program>` (it builds the module, so it cannot run on the controller). No HMI endpoint.
-3. During a switch the belt stops. OpenPLC's STOP forces every output to 0, so `belt.running` goes false about 0.5 s before `plc.state` reads `STOPPED`, and comes back with the new program. Measured on the simulator: motor off for about 0.6 s, belt back at full speed about 0.15 s after `RUNNING`. Do not say "the belt kept running".
-4. Slowdown: `POST /api/command` with `slowdown=1` or `slowdown=0`. `qnx/demo-sim.sh` sets it before beat 1. The page may offer it.
-5. Infeed: see `box_start_mm` in `/api/config`.
-6. Event wording already reads "Box 2 missed. Gate opened 75 mm early." and "Box 3 diverted. Gate on target (+2 mm)." The number is the run's own measurement.
-7. `boxes[].fired_at_mm` added. Per-box `program` is not available yet; the event "PLC running program X" marks each switch.
-8. Types listed under Endpoints.
+1. **Start.** Yes: `POST /api/start` (or `POST /api/command` with `start`). After a restart the belt waits for Start by default; `resume_after_restart = auto` in `config/line.conf` is the one switch that makes it resume by itself. While it waits: `plc.state` = `RUNNING`, `belt.running` = false, `supervisor.state` = `SAFE_STATE` (not `OK`), `supervisor.last_event` = `runtime restarted; outputs held until Start`. Enable the button on that, not on `supervisor.state` = `OK`.
+2. **Program switch.** Only from the host: `qnx/load-program.sh <program>` (the demo script calls it). It compiles the Editor project on the host, so there is no controller endpoint.
+3. **Belt during a switch.** No, the belt stops. OpenPLC's STOP forces every output to 0, so `belt.running` goes false about 0.5 s before `plc.state` reads `STOPPED`, then comes back with the new program. Measured on the simulator: motor off for about 0.6 s, belt at full speed again about 0.15 s after `RUNNING`. Copy must not say "the belt keeps running".
+4. **Slowdown.** Set through the plant: `POST /api/command` with `slowdown=1` or `slowdown=0` (or `echo slowdown=1 > /dev/plc`). `qnx/demo-sim.sh` sets it before beat 1. The page may offer the control; it is optional.
+5. **Infeed.** `/api/config` now carries `infeed_mm` (100, a placeholder until measured) and `box_start_mm` (-20: boxes appear just before the arrival beam).
+6. **Event wording.** Box results already use the film wording, with the run's own measured number: "Box 1 missed. Gate opened 75 mm early." and "Box 2 diverted. Gate on target (+2 mm)." Program events keep the program id that OpenPLC loaded ("PLC running program gate_time"), because that is what the runtime reports; the page maps ids to "Gate on timer" / "Gate on encoder" as it does now.
+7. **Per-box fields.** Yes: `boxes[].fired_at_mm` and `boxes[].program`, both additive.
+8. **MIME types.** `.html` `text/html; charset=utf-8`, `.css` `text/css; charset=utf-8`, `.js` `text/javascript; charset=utf-8`, `.ttf` `font/ttf` (also `.woff2` `font/woff2`, `.woff` `font/woff`, `.otf` `font/otf`, `.svg` `image/svg+xml`). Static files are sent with `Cache-Control: no-cache`.

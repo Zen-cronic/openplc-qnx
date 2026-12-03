@@ -45,6 +45,7 @@ static struct line_box *add_box(void)
     struct line_box *b = &s->boxes[s->box_seq % LINE_NBOX];
     *b = (struct line_box){ .id = (int32_t)++s->next_box_id, .result = BOX_PENDING, .on_belt = 1,
                             .pos_mm = s->cfg.box_start_mm };
+    snprintf(b->program, sizeof b->program, "%s", s->program);
     s->box_seq++;
     return b;
 }
@@ -137,6 +138,7 @@ static void tick(double dt, int64_t t)
             b->has_fire = 1;
             b->enc_fire = s->encoder;
             b->truth_at_mm = (float)b->pos_mm;
+            snprintf(b->program, sizeof b->program, "%s", s->program);
             if (b->has_beam) measured(b);
             line_event(s, "plant", "Gate opened for box %d", b->id);
         } else {

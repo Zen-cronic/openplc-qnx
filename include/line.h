@@ -31,7 +31,7 @@
 #define LINE_SHM      "/openplc_line"
 #define LINE_DEV      "/dev/plc"
 #define LINE_MAGIC    0x4f504c4eu   /* "OPLN" */
-#define LINE_VERSION  1
+#define LINE_VERSION  2
 #define LINE_NBOX     8
 #define LINE_NEV      32
 #define LINE_EVLEN    96
@@ -55,6 +55,7 @@ struct line_cfg {
     double box_len_mm;
     double belt_len_mm;
     double box_start_mm;
+    double infeed_mm;               /* belt length before the arrival beam (drawing only) */
     double gate_swing_ms;
     double gate_hold_ms;
     double belt_speed_mm_s;
@@ -75,6 +76,7 @@ struct line_box {
     uint32_t enc_fire, enc_beam;
     float   fired_at_mm;            /* measured: gate position minus encoder travel from fire to beam */
     float   truth_at_mm;            /* simulation only: the box's true position at the fire */
+    char    program[48];            /* PLC program when the box was placed; replaced by the one that fired the gate */
 };
 
 struct line_event {
@@ -193,7 +195,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
 {
     *c = (struct line_cfg){
         .encoder_counts_per_rev = 600, .mm_per_count = 0.1, .sensor_to_gate_mm = 300,
-        .divert_window_mm = 20, .box_len_mm = 40, .belt_len_mm = 600, .box_start_mm = -20,
+        .divert_window_mm = 20, .box_len_mm = 40, .belt_len_mm = 600, .box_start_mm = -20, .infeed_mm = 100,
         .gate_swing_ms = 0, .gate_hold_ms = 200, .belt_speed_mm_s = 200, .slow_at_mm = 150,
         .slow_speed_mm_s = 100, .watchdog_ms = 50, .resume_auto = 0, .restart_delay_ms = 1500,
     };
@@ -209,7 +211,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
 #define K(name) else if (!strcmp(k, #name)) c->name = d
         if (0) {}
         K(encoder_counts_per_rev); K(mm_per_count); K(sensor_to_gate_mm); K(divert_window_mm);
-        K(box_len_mm); K(belt_len_mm); K(box_start_mm); K(gate_swing_ms); K(gate_hold_ms);
+        K(box_len_mm); K(belt_len_mm); K(box_start_mm); K(infeed_mm); K(gate_swing_ms); K(gate_hold_ms);
         K(belt_speed_mm_s); K(slow_at_mm); K(slow_speed_mm_s);
         else if (!strcmp(k, "watchdog_ms")) c->watchdog_ms = (int)d;
         else if (!strcmp(k, "restart_delay_ms")) c->restart_delay_ms = (int)d;
