@@ -30,7 +30,7 @@ Options work in the query string (`?scan=ontime`) or the hash (`#scan=ontime`). 
 | `?layout=full`, `compact` or `stacked` | Force a layout. By default the page picks one from the window size: `compact` below 1280 px wide in landscape (the 960x540 film half), `stacked` on narrow portrait screens. |
 | `?theme=cabinet`, `dark` or `print` | Colour options under review. `cabinet` is the default. |
 
-Simulated run, in seconds: box 1 misses at 3.05, the belt stops for the program switch from 4.5 to 5.95 (switch 5.0 to 5.8), box 2 diverted at 9.3, runtime killed at 12.0, restart at 15.0, outputs held for Start 16.2 to 19.2, box 3 diverted at 20.7.
+Simulated run, in seconds: box 1 misses at 3.05, program switch 5.0 to 5.6 (scan paused, outputs held, belt keeps moving), box 2 diverted at 9.35 (+5 mm), runtime killed at 12.0, restart at 15.0, outputs held for Start 16.2 to 19.2, box 3 diverted at 20.75 (+10 mm).
 
 ## Selectors for scripted capture
 
@@ -64,6 +64,14 @@ Example: `await page.waitForSelector('#screen[data-state="safe-state"]')`.
 ## Start and the controller
 
 After a restart the supervisor holds the outputs until an operator presses Start. The page enables Start when `plc.state` is `RUNNING`, `belt.running` is false, `supervisor.state` is `SAFE_STATE` and `supervisor.last_event` says the outputs are held until Start. The button sends `POST /api/start`. If that fails, the page says so under the alarm banner and keeps the button enabled.
+
+What the numbers mean:
+
+- Offset: where the gate opened, measured from the gate (300 mm past the arrival beam). +2 mm means 2 mm past the gate.
+- Divert window: 300 to 320 mm, the gate plus `divert_window_mm`. A box is on target when the gate opened inside it. The window is a limit, not a measurement.
+- Late scans: `plc.overruns`, scans that started more than 1.5 times the scan period after the one before, counted since the runtime started.
+
+During a program switch the plant holds the outputs, so the belt keeps moving while the scan pauses for about 0.6 s. On a runtime kill the plant makes the outputs safe as soon as the runtime's I/O link closes, then the supervisor restarts the runtime and holds the outputs until Start.
 
 Program switches are made from the host (`qnx/load-program.sh`), so the page shows them but has no control for them. The belt slowdown is set with `POST /api/command` (`slowdown=1` or `slowdown=0`) by `qnx/demo-sim.sh`. The page does not offer a control for it.
 

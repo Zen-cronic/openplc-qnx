@@ -301,6 +301,8 @@ ul, ol { list-style: none; }
 .scan-figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
 .scan-figs dt { font-size: 0.875rem; color: var(--muted); }
 .scan-figs dd { font-size: 1.75rem; line-height: 1.15; }
+.scan-figs dd.dd-note { font-size: 0.875rem; line-height: 1.3; color: var(--muted); }
+.sup-last[data-level="alarm"] { color: var(--ink); }
 .trend { margin-top: 0.4rem; }
 .trend svg { width: 100%; height: 2.75rem; display: block; background: var(--panel-2); border: 1px solid var(--rule); }
 .trend polyline { fill: none; stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }

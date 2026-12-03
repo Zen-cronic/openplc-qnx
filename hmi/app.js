@@ -52,10 +52,17 @@
     return withTenths ? `${base}.${Math.floor((tms % 1000) / 100)}` : base;
   }
   const mm = v => `${Math.round(v)} mm`;
-  const onTarget = err => Math.abs(err) <= layout.window_mm;
+  // The divert window runs from the gate to window_mm past it. A box is on target when the gate opened inside it.
+  const onTarget = err => err >= -0.5 && err <= layout.window_mm + 0.5;
+  const windowText = () => `${Math.round(layout.gate_mm)} to ${Math.round(layout.gate_mm + layout.window_mm)} mm`;
+  // Measured offset from the gate, signed: +2 mm is 2 mm past the gate
+  function offset(err) {
+    const a = Math.round(Math.abs(err));
+    return a === 0 ? '0 mm' : `${err < 0 ? '-' : '+'}${a} mm`;
+  }
   function offBy(err) {
     const a = Math.round(Math.abs(err));
-    if (a === 0) return 'on target';
+    if (a === 0) return 'at the gate';
     return `${a} mm ${err < 0 ? 'early' : 'late'}`;
   }
   const progName = p => CFG.programs[p] || p || '--';
@@ -63,8 +70,11 @@
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   // Controller text can carry program ids. Show their names instead.
   function plain(t) {
-    // Controller text may join two clauses with a semicolon. Show them as two sentences.
-    let out = String(t).replace(/;\s*(\w)/g, (m, c) => '. ' + c.toUpperCase());
+    // Controller text may join two clauses with a semicolon or a colon. Show them as two sentences.
+    let out = String(t).replace(/[;:]\s*(\w)/g, (m, c) => '. ' + c.toUpperCase());
+    // No process ids or device paths on screen
+    out = out.replace(/\s*\(pid \d+\)/g, '').replace(/link to \/dev\/plc closed/g, 'I/O link closed');
+    out = out.replace(/Runtime stopped \(signal 9\)/g, 'Runtime killed').replace(/\s*\(signal \d+\)/g, '');
     // State names the controller may print, in plain words
     out = out.replace(/\bPLC (RUNNING|STOPPED|TRANSITIONING|FAULT)\b/g, (m, w) => 'PLC ' + { RUNNING: 'running', STOPPED: 'stopped', TRANSITIONING: 'loading a program', FAULT: 'not responding' }[w]);
     for (const id in CFG.programs) out = out.split(id).join(CFG.programs[id].toLowerCase());
@@ -82,6 +92,7 @@
   const text = (x, y, str, cls, parent, anchor) => {
     const n = el('text', { x, y, class: cls || 't-label', 'text-anchor': anchor || 'middle' }, parent);
     n.textContent = str;
+    if (anchor) n.style.textAnchor = anchor;
     return n;
   };
   const Y = { railTop: 62, railBot: 144, beltTop: 64, beltBot: 142, mid: 103, chute: 96, ruler: 262 };
@@ -259,18 +270,27 @@
     return f.plc.state === 'RUNNING' ? 'running' : 'stopped';
   }
 
+  const recentEvent = (f, re, ms) => eventList.some(e => f.t_ms - e.t_ms < ms && re.test(e.text));
+
   function alarmFor(f, stale, b) {
     if (stale) return { level: 'stale', tag: 'No data', text: `No update from the controller since ${clock(f ? f.t_ms : null)}. Values shown are out of date.`, short: 'No update from the controller' };
     if (!f) return { level: 'none', tag: 'Status', text: 'Connecting to the controller', short: 'Connecting' };
     if (b === 'waiting-start') return { level: 'info', tag: 'Press Start', text: 'The runtime is back. The supervisor holds the belt off until an operator presses Start.', short: 'Runtime back. Belt waits for Start.' };
-    if (f.supervisor.state === 'SAFE_STATE') return { level: 'alarm', tag: 'Safe state', text: 'The PLC runtime stopped. The supervisor is holding the belt off and the gate closed.', short: 'Runtime stopped. Outputs held safe.' };
+    if (f.supervisor.state === 'SAFE_STATE') {
+      // The plant makes the outputs safe the moment the runtime's I/O link closes, before the supervisor reacts
+      const closed = /link/i.test(f.supervisor.last_event || '') || recentEvent(f, /link to \/dev\/plc closed|link closed/i, 15000);
+      return closed
+        ? { level: 'alarm', tag: 'Safe state', text: 'The PLC runtime stopped and its I/O link closed. The plant turned the motor off and sent the gate home at once.', short: 'I/O link closed. Outputs safe.' }
+        : { level: 'alarm', tag: 'Safe state', text: 'The PLC runtime stopped. The supervisor is holding the belt off and the gate closed.', short: 'Runtime stopped. Outputs held safe.' };
+    }
     if (f.plc.state === 'FAULT') return { level: 'alarm', tag: 'PLC fault', text: 'The PLC runtime stopped responding.', short: 'Runtime not responding' };
     if (f.supervisor.state === 'RESTARTING') return { level: 'warn', tag: 'Restarting', text: 'The supervisor is starting the runtime again. Outputs stay safe until it runs.', short: 'Restarting the runtime' };
-    if (f.plc.state === 'TRANSITIONING') return { level: 'info', tag: 'Switching program', text: 'Loading the new program. The belt stops for a moment and restarts with it.', short: 'Loading the new program' };
-    if (f.plc.state === 'STOPPED') {
-      const run = f.belt.running ? ' The belt is still running.' : '';
-      return { level: 'info', tag: 'PLC stopped', text: `The PLC stopped its program.${run}`, short: f.belt.running ? 'PLC stopped. Belt running.' : 'PLC stopped. Belt stopped.' };
-    }
+    if (f.plc.state === 'TRANSITIONING') return f.belt.running
+      ? { level: 'info', tag: 'Switching program', text: 'Loading the new program. The outputs are held, so the belt keeps moving.', short: 'Loading program. Belt keeps moving.' }
+      : { level: 'info', tag: 'Switching program', text: 'Loading the new program. The belt is stopped until it runs.', short: 'Loading program. Belt stopped.' };
+    if (f.plc.state === 'STOPPED') return f.belt.running
+      ? { level: 'info', tag: 'PLC stopped', text: 'The PLC paused its program. The outputs are held, so the belt keeps moving.', short: 'PLC paused. Belt keeps moving.' }
+      : { level: 'info', tag: 'PLC stopped', text: 'The PLC stopped its program. The belt is stopped.', short: 'PLC stopped. Belt stopped.' };
     if (b === 'missed') {
       const h = history.get(lastResult.id);
       return { level: 'warn', tag: 'Box missed', text: `Box ${h.id} missed the gate. The gate opened ${offBy(h.fired - layout.gate_mm)}.`, short: `Box ${h.id} missed. Gate opened ${offBy(h.fired - layout.gate_mm)}.` };
@@ -342,7 +362,7 @@
       parts.fireLine.classList.toggle('off', !ok);
       parts.gapLine.setAttribute('x1', xf); parts.gapLine.setAttribute('x2', X(layout.gate_mm));
       parts.gapLine.setAttribute('visibility', ok ? 'hidden' : 'visible');
-      const label = ok ? `Gate opened at ${Math.round(latest.fired)} mm` : `Gate opened at ${Math.round(latest.fired)} mm, ${offBy(err)}`;
+      const label = ok ? `Gate opened at ${Math.round(latest.fired)} mm, ${offset(err)}` : `Gate opened at ${Math.round(latest.fired)} mm, ${offBy(err)}`;
       parts.fireTagText.textContent = label;
       let w = label.length * 9.4 + 36;
       try { w = parts.fireTagText.getComputedTextLength() + 36 || w; } catch (e) { /* keep the estimate */ }
@@ -354,14 +374,14 @@
       v.dataset.result = latest.result === 'pending' ? 'none' : latest.result;
       setText('verdict-box', `Box ${latest.id}, ${progName(latest.program).toLowerCase()}`);
       const word = latest.result === 'pending' ? 'Gate opened' : resultWord(latest.result);
-      const dist = ok ? 'On target' : cap(offBy(err));
+      const dist = offset(err);
       const html = `<span class="chip big ${latest.result}">${word}</span> <span class="dist">${dist}</span>`;
       const big = $('verdict-big');
       if (big.dataset.html !== html) { big.innerHTML = html; big.dataset.html = html; }
       let why;
       if (latest.result === 'missed') why = `The gate opened at ${mm(latest.fired)}, before the box reached it at ${mm(layout.gate_mm)}. The gate had closed again when the box arrived, so the box went past.`;
-      else if (latest.result === 'diverted') why = `The gate opened at ${mm(latest.fired)}, within ${layout.window_mm} mm of the gate. The box went into the chute.`;
-      else why = `The gate opened at ${mm(latest.fired)}. Box ${latest.id} is still on its way to the gate.`;
+      else if (latest.result === 'diverted') why = `The gate opened at ${mm(latest.fired)}, ${offset(err)} from the gate and inside the divert window of ${windowText()}. The box went into the chute.`;
+      else why = `The gate opened at ${mm(latest.fired)}, ${offset(err)} from the gate. Box ${latest.id} is still on its way to the gate.`;
       setText('verdict-why', why);
     } else {
       parts.fire.setAttribute('visibility', 'hidden');
@@ -377,7 +397,7 @@
     const html = rows.length ? rows.map(h => {
       const err = h.fired != null ? h.fired - layout.gate_mm : null;
       return `<tr data-result="${h.result}"><td class="num">${h.id}</td><td>${progName(h.program)}</td>` +
-        `<td class="r num">${h.fired != null ? mm(h.fired) : '--'}</td><td class="r">${err != null ? offBy(err) : '--'}</td>` +
+        `<td class="r num">${h.fired != null ? mm(h.fired) : '--'}</td><td class="r num">${err != null ? offset(err) : '--'}</td>` +
         `<td><span class="chip ${h.result}">${resultWord(h.result)}</span></td></tr>`;
     }).join('') : '<tr class="empty"><td colspan="5">No boxes yet</td></tr>';
     if (tbody.dataset.html !== html) { tbody.innerHTML = html; tbody.dataset.html = html; }
@@ -400,10 +420,13 @@
     const note = $('switch-note');
     if (lastSwitch && f.t_ms - lastSwitch.t_ms < 30000) {
       note.hidden = false;
-      // The belt stop that overlaps the switch, if any (the PLC stops its outputs while it loads)
+      // The plant holds the outputs through a switch, so the belt keeps moving. Report a belt stop only if one was seen.
       const stop = beltStops.find(st => st.from <= lastSwitch.t_ms + 1000 && st.from >= lastSwitch.t_ms - 3000);
-      let belt = '';
+      const pause = eventList.slice().reverse().find(e => Math.abs(e.t_ms - lastSwitch.t_ms) < 5000 && /scan paused (\d+) ms/i.test(e.text));
+      const ms = pause ? +/scan paused (\d+) ms/i.exec(pause.text)[1] : null;
+      let belt;
       if (stop) belt = stop.to ? `The belt stopped for ${((stop.to - stop.from) / 1000).toFixed(1)} s and restarted with it.` : 'The belt is stopped.';
+      else belt = ms != null ? `The scan paused ${(ms / 1000).toFixed(2)} s with the outputs held. The belt kept moving.` : 'The outputs were held, so the belt kept moving.';
       setText('switch-note', `Switched to ${progName(lastSwitch.to).toLowerCase()} at ${clock(lastSwitch.t_ms, true)}.${belt ? ' ' + belt : ''}`);
     } else note.hidden = true;
 
@@ -416,6 +439,9 @@
     setText('scan-period', f.plc.scan_period_us > 0 ? String(Math.round(f.plc.scan_period_us / 1000)) : '--');
     setText('scan-last', scanning && f.plc.last_scan_us > 0 ? String(Math.round(f.plc.last_scan_us)) : '--');
     setText('scan-over', String(f.plc.overruns));
+    setText('scan-why', !scanning ? 'The runtime is not running a program.' : late
+      ? 'A scan started over 1.5× the period after the one before.'
+      : 'No late scans in the last 10 s. A scan is late when it starts over 1.5× the period after the one before.');
     drawTrend(f);
 
     // Supervisor
@@ -427,12 +453,17 @@
     $('sup-restarts').classList.toggle('bumped', recentRestart);
     const le = f.supervisor.last_event || '';
     setText('sup-last', le ? `Last: ${cap(plain(le))}` : '');
+    $('sup-last').dataset.level = /link|safe/i.test(le) && !/until start|released/i.test(le) ? 'alarm' : '';
 
     // Event log, newest first
     const ol = $('events');
     const evHtml = eventList.slice(-14).reverse().map(e => {
       const t = plain(e.text);
-      const level = /until start/i.test(t) ? 'info' : /stopped|killed|safe|fault/i.test(t) ? 'alarm' : /missed|restarting/i.test(t) ? 'warn' : /operator|program|start/i.test(t) ? 'info' : '';
+      const level = /until start/i.test(t) ? 'info'
+        : /interrupted|too long|link closed|stopped \(|unexpectedly|killed|safe|fault/i.test(t) ? 'alarm'
+        : /missed|restarting/i.test(t) ? 'warn'
+        : /^PLC |operator|program|start|kept moving/i.test(t) ? 'info'
+        : /stopped/i.test(t) ? 'alarm' : '';
       return `<li data-level="${level}"><time>${clock(e.t_ms, true)}</time><span>${escapeHtml(t)}</span></li>`;
     }).join('');
     if (ol.dataset.html !== evHtml) { ol.innerHTML = evHtml; ol.dataset.html = evHtml; }
@@ -462,7 +493,8 @@
       if (v % 50 === 0) text(X(v), AX + 28, `${v}`, 'lbl', s);
     }
     el('line', { x1: X(layout.gate_mm), y1: 4, x2: X(layout.gate_mm), y2: AX, class: 'gate' }, s);
-    text(X(layout.gate_mm + layout.window_mm) + 8, 22, 'Gate', 'lbl strong', s, 'start');
+    text(X(layout.gate_mm) - 8, 22, 'Gate', 'lbl strong', s, 'end');
+    text(X(layout.gate_mm + layout.window_mm) + 8, 22, 'Window', 'lbl', s, 'start');
     const placed = [];
     rows.forEach(h => {
       const x = X(h.fired);
@@ -482,7 +514,7 @@
     const rows = [...history.values()].filter(h => h.result === 'missed' || h.result === 'diverted' || h.result === 'passed').sort((a, b) => a.order - b.order).slice(-3);
     const html = rows.length ? rows.map(h => {
       const err = h.fired != null ? h.fired - layout.gate_mm : null;
-      const how = err == null ? '' : onTarget(err) ? 'on target' : offBy(err);
+      const how = err == null ? '' : onTarget(err) ? offset(err) : offBy(err);
       return `<li data-result="${h.result}"><span class="chip ${h.result}">Box ${h.id} ${resultWord(h.result).toLowerCase()}</span> <span class="how">${how}</span></li>`;
     }).join('') : '<li class="empty">No boxes at the gate yet</li>';
     if (ul.dataset.html !== html) { ul.innerHTML = html; ul.dataset.html = html; }

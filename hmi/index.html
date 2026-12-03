@@ -66,7 +66,7 @@
           </figure>
           <table class="boxes">
             <caption>Last boxes at the gate</caption>
-            <thead><tr><th scope="col">Box</th><th scope="col">Program</th><th scope="col" class="r">Gate opened at</th><th scope="col" class="r">Off by</th><th scope="col">Result</th></tr></thead>
+            <thead><tr><th scope="col">Box</th><th scope="col">Program</th><th scope="col" class="r">Gate opened at</th><th scope="col" class="r">Offset from gate</th><th scope="col">Result</th></tr></thead>
             <tbody id="box-rows"><tr class="empty"><td colspan="5">No boxes yet</td></tr></tbody>
           </table>
         </div>
@@ -91,12 +91,12 @@
         <header class="panel-head"><h2 id="scan-h">Scan timing</h2></header>
         <div class="scan-ontime">
           <div class="state-word small" id="scan-word" data-testid="scan" data-state="NONE">--</div>
-          <p class="state-why">Every scan finished before the next one was due</p>
+          <p class="state-why" id="scan-why">No late scans in the last 10 s. A scan is late when it starts over 1.5× the period after the one before.</p>
         </div>
         <dl class="scan-figs">
           <div><dt>Scans every</dt><dd class="num"><span id="scan-period">--</span> <span class="unit">ms</span></dd></div>
           <div><dt>Last scan took</dt><dd class="num"><span id="scan-last">--</span> <span class="unit">µs</span></dd></div>
-          <div><dt>Late scans</dt><dd class="num" id="scan-over">--</dd></div>
+          <div><dt>Late scans</dt><dd class="num" id="scan-over" title="Scans that started more than half a period late, since the runtime started">--</dd><dd class="dd-note">over 1.5× the period</dd></div>
         </dl>
         <figure class="trend">
           <svg id="scan-trend" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Scan time over the last 30 seconds"></svg>
