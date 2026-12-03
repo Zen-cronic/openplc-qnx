@@ -200,7 +200,8 @@
     parts.chuteCount.textContent = chute.length ? `${chute.length} total` : '';
     for (const b of f.boxes || []) {
       if (b.result === 'diverted') continue;
-      const lead = Math.min(X(b.pos_mm), X(beltEnd()) + 12 + w);
+      // Past the belt end the plant has dropped the box: show it in the end bin
+      const lead = b.pos_mm >= beltEnd() ? X(beltEnd()) + 12 + w : X(b.pos_mm);
       if (lead - w < -12) continue;
       draw(b.id, lead - w, Y.mid, b.result);
     }
@@ -290,7 +291,7 @@
       ? { level: 'info', tag: 'Switching program', text: 'Loading the new program. The outputs are held, so the belt keeps moving.', short: 'Loading program. Belt keeps moving.' }
       : { level: 'info', tag: 'Switching program', text: 'Loading the new program. The belt is stopped until it runs.', short: 'Loading program. Belt stopped.' };
     if (f.plc.state === 'STOPPED') return f.belt.running
-      ? { level: 'info', tag: 'PLC stopped', text: 'The PLC paused its program. The outputs are held, so the belt keeps moving.', short: 'PLC paused. Belt keeps moving.' }
+      ? { level: 'info', tag: 'PLC paused', text: 'The PLC paused its program. The outputs are held, so the belt keeps moving.', short: 'PLC paused. Belt keeps moving.' }
       : { level: 'info', tag: 'PLC stopped', text: 'The PLC stopped its program. The belt is stopped.', short: 'PLC stopped. Belt stopped.' };
     if (b === 'missed') {
       const h = history.get(lastResult.id);
@@ -363,7 +364,7 @@
       parts.fireLine.classList.toggle('off', !ok);
       parts.gapLine.setAttribute('x1', xf); parts.gapLine.setAttribute('x2', X(layout.gate_mm));
       parts.gapLine.setAttribute('visibility', ok ? 'hidden' : 'visible');
-      const label = ok ? `Gate opened at ${Math.round(latest.fired)} mm, ${offset(err)}` : `Gate opened at ${Math.round(latest.fired)} mm, ${offBy(err)}`;
+      const label = ok ? `Gate opened at ${Math.round(latest.fired)} mm, ${offset(err)} from the gate` : `Gate opened at ${Math.round(latest.fired)} mm, ${offBy(err)}`;
       parts.fireTagText.textContent = label;
       let w = label.length * 9.4 + 36;
       try { w = parts.fireTagText.getComputedTextLength() + 36 || w; } catch (e) { /* keep the estimate */ }
