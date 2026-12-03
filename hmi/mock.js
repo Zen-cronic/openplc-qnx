@@ -119,7 +119,7 @@
 
   window.HmiMock = {
     start(onState) {
-      const q = new URLSearchParams(location.search);
+      const q = new URLSearchParams(location.search.slice(1) + "&" + location.hash.slice(1));
       const frames = build();
       const rate = Math.max(0.1, parseFloat(q.get('rate') || '1'));
       let i = Math.min(frames.length - 1, Math.max(0, Math.round(parseFloat(q.get('t') || '0') / DT)));

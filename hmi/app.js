@@ -4,7 +4,8 @@
 // Other URL options: ?theme=cabinet|dark|print, ?scan=number|ontime, ?layout=full|compact|stacked.
 (function () {
   const CFG = window.HMI_CONFIG;
-  const q = new URLSearchParams(location.search);
+  // Options come from the query string or the hash (#scan=ontime works where a server refuses query strings)
+  const q = new URLSearchParams(location.search.slice(1) + "&" + location.hash.slice(1));
   const local = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
   const useMock = q.get('mock') === '1' || (local && q.get('live') !== '1');
   if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
@@ -64,6 +65,8 @@
   function plain(t) {
     // Controller text may join two clauses with a semicolon. Show them as two sentences.
     let out = String(t).replace(/;\s*(\w)/g, (m, c) => '. ' + c.toUpperCase());
+    // State names the controller may print, in plain words
+    out = out.replace(/\bPLC (RUNNING|STOPPED|TRANSITIONING|FAULT)\b/g, (m, w) => 'PLC ' + { RUNNING: 'running', STOPPED: 'stopped', TRANSITIONING: 'loading a program', FAULT: 'not responding' }[w]);
     for (const id in CFG.programs) out = out.split(id).join(CFG.programs[id].toLowerCase());
     return out;
   }
@@ -205,7 +208,10 @@
 
     for (const b of f.boxes || []) {
       let h = history.get(b.id);
-      if (!h) { h = { id: b.id, program: null, fired: null, result: b.result, order: order++ }; history.set(b.id, h); }
+      if (!h) {
+        h = { id: b.id, program: null, fired: null, result: b.result, order: order++ }; history.set(b.id, h);
+        if (b.result === 'diverted') chute.push(b.id);  // already in the chute when the page connected
+      }
       // Each box carries its own gate opening and the program that opened it (CONTRACT.md)
       if (b.fired_at_mm != null) h.fired = b.fired_at_mm;
       if (b.program) h.program = b.program;
@@ -220,7 +226,8 @@
     if (p && p.plc.state === 'RUNNING' && changing(f.plc.state) && f.supervisor.state === 'OK') switchStart = { beltKept: f.belt.running };
     if (switchStart && changing(f.plc.state) && !f.belt.running) switchStart.beltKept = false;
     if (f.supervisor.state !== 'OK') switchStart = null;
-    if (p && p.plc.program !== f.plc.program && f.plc.state === 'RUNNING') {
+    // A switch is a program change while the supervisor is OK, not the reload after a restart
+    if (p && p.plc.program && p.plc.program !== f.plc.program && f.plc.state === 'RUNNING' && p.supervisor.state === 'OK' && f.supervisor.state === 'OK') {
       lastSwitch = { to: f.plc.program, t_ms: f.t_ms, beltKept: switchStart ? switchStart.beltKept : f.belt.running };
       switchStart = null;
     }
@@ -425,7 +432,7 @@
     const ol = $('events');
     const evHtml = eventList.slice(-14).reverse().map(e => {
       const t = plain(e.text);
-      const level = /stopped|killed|safe|fault/i.test(t) ? 'alarm' : /missed|restarting/i.test(t) ? 'warn' : /operator|program|start/i.test(t) ? 'info' : '';
+      const level = /until start/i.test(t) ? 'info' : /stopped|killed|safe|fault/i.test(t) ? 'alarm' : /missed|restarting/i.test(t) ? 'warn' : /operator|program|start/i.test(t) ? 'info' : '';
       return `<li data-level="${level}"><time>${clock(e.t_ms, true)}</time><span>${escapeHtml(t)}</span></li>`;
     }).join('');
     if (ol.dataset.html !== evHtml) { ol.innerHTML = evHtml; ol.dataset.html = evHtml; }
@@ -517,6 +524,8 @@
 
   function onState(f, silent) {
     if (f === null) { reset(); return; }
+    // The plant restarted (belt travel went back): box numbers start again, so drop the old history
+    if (prev && f.belt.pos_mm < prev.belt.pos_mm - 1) reset();
     lastUpdateAt = Date.now();
     lastFrame = f;
     ingest(f);
