@@ -21,7 +21,7 @@ With all five, upstream's own host tests pass on QNX: 25 of 25 (`qnx/upstream-te
 | `0004-hmi-sched-other-min-priority` | The HMI plugin's threads ask for `SCHED_OTHER` priority 0, the same problem as 0001 in a place 0001 did not cover, so `start_loop()` fails on QNX. Found by upstream's own HMI tests on QNX (`qnx/upstream-tests.sh`). | Not sent yet |
 | `0005-hmi-socket-dir-fchmod` | The HMI plugin opens its socket folder with `O_DIRECTORY` and then calls `fchmod()` on it. On QNX 8.0 that `fchmod()` fails with `ENOSYS`, so the plugin refuses to start. The `S_ISDIR` check after `fstat()` already covers what `O_DIRECTORY` did. Found the same way. | Not sent yet |
 
-The same three patches and a qnx-ports build recipe are proposed in https://github.com/qnx-ports/build-files/pull/357.
+Patches 0001–0003 and a qnx-ports build recipe are proposed in https://github.com/qnx-ports/build-files/pull/357; 0004 and 0005 are not in that recipe yet.
 
 ## Updating the pin
 
