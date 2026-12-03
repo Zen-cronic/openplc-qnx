@@ -17,12 +17,16 @@ fi
 S="$ROOT/build/stage/$CPU"
 for b in plc_main lineplant linesup linekill hmi-server plcctl; do test -x "$S/bin/$b" || { echo "missing $b"; exit 1; }; done
 # Stop the line first: QNX will not overwrite a binary or library that is loaded.
-ssh "${O[@]}" $T 'slay -f hmi-server linesup plc_main lineplant 2>/dev/null; sleep 0.5' || true
-ssh "${O[@]}" $T 'mkdir -p /data/plc/bin /data/plc/lib /data/plc/plugins /data/plc/programs /data/plc/run /data/plc/build /data/plc/config /data/plc/hmi'
-scp -q "${O[@]}" "$S"/bin/* $T:/data/plc/bin/
-scp -q "${O[@]}" "$S"/lib/* $T:/data/plc/lib/
-scp -q "${O[@]}" "$S"/plugins/* $T:/data/plc/plugins/
-scp -q "${O[@]}" "$S"/programs/* $T:/data/plc/programs/
+# The supervisor goes first, or it would restart the runtime; then wait until all are gone.
+ssh "${O[@]}" $T 'slay -f -s KILL linesup hmi-server 2>/dev/null; slay -f -s KILL plc_main lineplant 2>/dev/null
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  pidin -f an | grep -q -E "bin/(linesup|plc_main|lineplant|hmi-server)" || exit 0; sleep 0.2; done
+echo "line processes still running"; exit 1'
+ssh "${O[@]}" $T 'mkdir -p /data/plc/bin /data/plc/lib /data/plc/plugins /data/plc/programs /data/plc/run /data/plc/build /data/plc/config /data/plc/hmi; rm -rf /data/plc/.incoming; mkdir -p /data/plc/.incoming'
+# Copy beside the live files, then rename into place: a rename works even while
+# an old process still has the previous image mapped.
+scp -q -r "${O[@]}" "$S"/bin "$S"/lib "$S"/plugins "$S"/programs $T:/data/plc/.incoming/
+ssh "${O[@]}" $T 'cd /data/plc/.incoming && for d in bin lib plugins programs; do for f in $d/*; do mv -f $f /data/plc/$f; done; done; cd /data/plc && rm -rf .incoming'
 if [ -d "$ROOT/config" ]; then scp -q "${O[@]}" "$ROOT"/config/* $T:/data/plc/config/; fi
 if [ -d "$ROOT/hmi" ]; then scp -q -r "${O[@]}" "$ROOT"/hmi/. $T:/data/plc/hmi/; fi
 echo "deployed $CPU build to $T:/data/plc"
