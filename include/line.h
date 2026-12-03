@@ -1,0 +1,240 @@
+/* Shared definitions for the conveyor line around the OpenPLC runtime.
+ *
+ * Processes:
+ *   lineplant   the I/O owner. In simulation it is also the conveyor physics; on
+ *               the Pi it becomes the GPIO/PWM layer. It serves /dev/plc, a text
+ *               view of the I/O image that also takes operator commands.
+ *   plc_main    OpenPLC Runtime v4. Its conveyor plugin copies the inputs from
+ *               this block into the PLC image each scan and its outputs back.
+ *   linesup     supervisor: spawns plc_main, watches it, latches safe outputs
+ *               (motor off, gate home) when it dies or stops scanning.
+ *   hmi-server  serves the line state as JSON and SSE from the shared block.
+ *
+ * The shared block /dev/shmem/openplc_line holds the line's I/O and state.
+ * lineplant writes the plant fields, the conveyor plugin the controller fields,
+ * linesup the supervisor fields; hmi-server only reads. */
+#ifndef OPENPLC_QNX_LINE_H
+#define OPENPLC_QNX_LINE_H
+
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <time.h>
+#include <unistd.h>
+
+#define LINE_SHM      "/openplc_line"
+#define LINE_DEV      "/dev/plc"
+#define LINE_MAGIC    0x4f504c4eu   /* "OPLN" */
+#define LINE_VERSION  1
+#define LINE_NBOX     8
+#define LINE_NEV      32
+#define LINE_EVLEN    96
+
+/* PLC state as the plugin reports it (plc.state in the HMI contract). */
+enum { PLC_STOPPED, PLC_RUNNING, PLC_TRANSITIONING, PLC_FAULT };
+/* supervisor.state */
+enum { SUP_OK, SUP_SAFE_STATE, SUP_RESTARTING };
+/* boxes[].result */
+enum { BOX_PENDING, BOX_DIVERTED, BOX_MISSED, BOX_PASSED };
+/* why the outputs were forced safe */
+enum { SAFE_NONE, SAFE_EXIT, SAFE_WATCHDOG, SAFE_SHUTDOWN, SAFE_CRASHLOOP };
+
+/* config/line.conf. Until the operator measures the real conveyor these are
+ * the line-controller spike's numbers. */
+struct line_cfg {
+    double encoder_counts_per_rev;
+    double mm_per_count;
+    double sensor_to_gate_mm;
+    double divert_window_mm;
+    double box_len_mm;
+    double belt_len_mm;
+    double box_start_mm;
+    double gate_swing_ms;
+    double gate_hold_ms;
+    double belt_speed_mm_s;
+    double slow_at_mm;
+    double slow_speed_mm_s;
+    int    watchdog_ms;
+    int    resume_auto;             /* after a restart: 0 = hold outputs safe until Start, 1 = resume */
+    int    restart_delay_ms;
+};
+
+struct line_box {
+    int32_t id;
+    int32_t result;
+    int32_t on_belt;
+    int32_t gate_fired;      /* the gate fired while this box was the one being handled */
+    double  pos_mm;          /* leading edge, mm past the arrival beam */
+    int32_t has_fire, has_beam;     /* encoder latched at the gate firing / at the gate beam */
+    uint32_t enc_fire, enc_beam;
+    float   fired_at_mm;            /* measured: gate position minus encoder travel from fire to beam */
+    float   truth_at_mm;            /* simulation only: the box's true position at the fire */
+};
+
+struct line_event {
+    int64_t t_ns;
+    char    text[LINE_EVLEN];
+};
+
+struct line_state {
+    uint32_t magic, version;
+    pthread_mutex_t ev_mx;            /* process-shared; guards ev[] */
+    struct line_cfg cfg;
+
+    /* plant: what the sensors and actuators see */
+    int64_t  t_ns;                    /* last plant tick */
+    uint32_t encoder;
+    int32_t  arrival, gate_beam, run_switch;
+    double   belt_pos_mm;
+    double   speed_mm_s;
+    double   belt_speed_set;          /* current motor speed (mm/s) when running */
+    int32_t  slowdown;                /* 1: each box slows the belt at slow_at_mm until it clears the gate */
+    int32_t  motor_out, gate_out;     /* applied to the actuators, after the safe override */
+    int32_t  gate_fired_valid;
+    float    gate_fired_at_mm;
+    uint32_t next_box_id;
+    uint32_t box_seq;                 /* boxes[] ring, newest at box_seq - 1 */
+    struct line_box boxes[LINE_NBOX];
+
+    /* controller, written by the conveyor plugin inside plc_main */
+    int32_t  plc_pid;
+    int32_t  plc_state;
+    char     program[48];
+    int32_t  plc_motor_cmd, plc_gate_cmd;
+    int64_t  plc_last_scan_ns;
+    uint64_t plc_scans;
+    uint32_t scan_period_us, last_scan_us, overruns;
+    int32_t  stall_ms;                /* test: the next scan spins this long (a runaway scan) */
+
+    /* supervisor */
+    int32_t  sup_pid, sup_state, child_pid;
+    int32_t  safe_latch;              /* while set, the plant holds motor off and gate home */
+    int32_t  safe_reason;
+    int32_t  start_req;               /* operator Start: release the safe latch after a restart */
+    uint32_t restarts, safe_count;
+    int64_t  fault_ns, safe_ns, spawn_ns, running_ns;
+    char     sup_last[64];
+
+    /* event ring, newest at ev_seq - 1 */
+    uint32_t ev_seq;
+    struct line_event ev[LINE_NEV];
+};
+
+static inline int64_t line_now_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+
+static inline struct line_state *line_map(int create)
+{
+    int fd = shm_open(LINE_SHM, O_RDWR | (create ? O_CREAT : 0), 0666);
+    if (fd == -1) { if (create) perror("shm_open " LINE_SHM); return NULL; }
+    if (create && ftruncate(fd, sizeof(struct line_state)) == -1) { perror("ftruncate"); close(fd); return NULL; }
+    struct line_state *s = mmap(NULL, sizeof *s, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    close(fd);
+    if (s == MAP_FAILED) { perror("mmap"); return NULL; }
+    if (create) {
+        memset(s, 0, sizeof *s);
+        pthread_mutexattr_t ma;
+        pthread_mutexattr_init(&ma);
+        pthread_mutexattr_setpshared(&ma, PTHREAD_PROCESS_SHARED);
+        pthread_mutex_init(&s->ev_mx, &ma);
+        s->version = LINE_VERSION;
+        s->magic = LINE_MAGIC;
+    } else if (s->magic != LINE_MAGIC || s->version != LINE_VERSION) {
+        fprintf(stderr, "%s not initialised: start lineplant first\n", LINE_SHM);
+        munmap(s, sizeof *s);
+        return NULL;
+    }
+    return s;
+}
+
+/* The one place outputs are forced safe: motor off, gate home. The latch makes
+ * the plant keep them there until it is released (a Start, or resume=auto). */
+static inline void line_force_safe(struct line_state *s, int reason)
+{
+    s->safe_latch = 1;
+    s->motor_out = 0;
+    s->gate_out = 0;
+    s->safe_ns = line_now_ns();
+    s->safe_reason = reason;
+    s->safe_count++;
+}
+
+/* Append one line event (also printed to stdout with the process tag). */
+static inline void line_event(struct line_state *s, const char *tag, const char *fmt, ...)
+{
+    char text[LINE_EVLEN];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    int64_t t = line_now_ns();
+    pthread_mutex_lock(&s->ev_mx);
+    struct line_event *e = &s->ev[s->ev_seq % LINE_NEV];
+    e->t_ns = t;
+    memcpy(e->text, text, sizeof text);
+    s->ev_seq++;
+    pthread_mutex_unlock(&s->ev_mx);
+    printf("[%10.3f] %s: %s\n", t / 1e9, tag, text);
+    fflush(stdout);
+}
+
+/* key = value lines; '#' starts a comment. Unknown keys are reported. */
+static inline int line_cfg_load(struct line_cfg *c, const char *path)
+{
+    *c = (struct line_cfg){
+        .encoder_counts_per_rev = 600, .mm_per_count = 0.1, .sensor_to_gate_mm = 300,
+        .divert_window_mm = 20, .box_len_mm = 40, .belt_len_mm = 600, .box_start_mm = -20,
+        .gate_swing_ms = 0, .gate_hold_ms = 200, .belt_speed_mm_s = 200, .slow_at_mm = 150,
+        .slow_speed_mm_s = 100, .watchdog_ms = 50, .resume_auto = 0, .restart_delay_ms = 1500,
+    };
+    FILE *f = fopen(path, "r");
+    if (!f) { fprintf(stderr, "config %s: %s (using defaults)\n", path, strerror(errno)); return -1; }
+    char line[256];
+    while (fgets(line, sizeof line, f)) {
+        char *h = strchr(line, '#');
+        if (h) *h = 0;
+        char k[64], v[64];
+        if (sscanf(line, " %63[a-z_] = %63s", k, v) != 2) continue;
+        double d = atof(v);
+#define K(name) else if (!strcmp(k, #name)) c->name = d
+        if (0) {}
+        K(encoder_counts_per_rev); K(mm_per_count); K(sensor_to_gate_mm); K(divert_window_mm);
+        K(box_len_mm); K(belt_len_mm); K(box_start_mm); K(gate_swing_ms); K(gate_hold_ms);
+        K(belt_speed_mm_s); K(slow_at_mm); K(slow_speed_mm_s);
+        else if (!strcmp(k, "watchdog_ms")) c->watchdog_ms = (int)d;
+        else if (!strcmp(k, "restart_delay_ms")) c->restart_delay_ms = (int)d;
+        else if (!strcmp(k, "resume_after_restart")) c->resume_auto = !strcmp(v, "auto");
+        else fprintf(stderr, "config %s: unknown key %s\n", path, k);
+#undef K
+    }
+    fclose(f);
+    return 0;
+}
+
+static inline const char *plc_state_name(int s)
+{
+    static const char *n[] = { "STOPPED", "RUNNING", "TRANSITIONING", "FAULT" };
+    return s >= 0 && s <= PLC_FAULT ? n[s] : "FAULT";
+}
+static inline const char *sup_state_name(int s)
+{
+    static const char *n[] = { "OK", "SAFE_STATE", "RESTARTING" };
+    return s >= 0 && s <= SUP_RESTARTING ? n[s] : "SAFE_STATE";
+}
+static inline const char *box_result_name(int r)
+{
+    static const char *n[] = { "pending", "diverted", "missed", "passed" };
+    return r >= 0 && r <= BOX_PASSED ? n[r] : "pending";
+}
+
+#endif
