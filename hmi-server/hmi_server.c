@@ -2,6 +2,7 @@
  *
  *   GET  /api/state    one JSON snapshot of the line
  *   GET  /api/events   Server-Sent Events: one `state` event per change, at most 20 per second
+ *                      and at least one per second
  *   GET  /api/config   line geometry from config/line.conf
  *   POST /api/command  body `box`, `start`, `slowdown=1` or `slowdown=0`; written to /dev/plc
  *   POST /api/start    same as the command `start`
@@ -125,14 +126,13 @@ static void serve_events(int fd)
     for (;;) {
         state_body(body, sizeof body);
         int64_t t = line_now_ns();
-        if (strcmp(body, last)) {
+        /* a state event at least once a second: the page marks its values out of
+         * date after a few seconds without one, and an SSE comment never reaches it */
+        if (strcmp(body, last) || t - last_send > 1000000000LL) {
             state_json(doc, sizeof doc, body);
             int k = snprintf(ev, sizeof ev, "event: state\ndata: %s\n\n", doc);
             if (send_all(fd, ev, (size_t)k) < 0) return;
             memcpy(last, body, sizeof last);
-            last_send = t;
-        } else if (t - last_send > 5000000000LL) {
-            if (send_all(fd, ": ping\n\n", 8) < 0) return;
             last_send = t;
         }
         usleep(50000);   /* at most 20 events per second */
