@@ -1,0 +1,562 @@
+// Conveyor HMI. Reads GET /api/state once, then follows GET /api/events (SSE, one "state" event per change).
+// The Start button sends POST /api/start.
+// Served from localhost it replays mock.js unless ?live=1 is set. ?mock=1 forces the replay anywhere.
+// Other URL options: ?theme=cabinet|dark|print, ?scan=number|ontime, ?layout=full|compact|stacked.
+(function () {
+  const CFG = window.HMI_CONFIG;
+  const q = new URLSearchParams(location.search);
+  const local = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
+  const useMock = q.get('mock') === '1' || (local && q.get('live') !== '1');
+  if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+  const scanMode = q.get('scan') || CFG.scanDisplay;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SVGNS = 'http://www.w3.org/2000/svg';
+
+  const $ = id => document.getElementById(id);
+  const screen = $('screen');
+  screen.dataset.scan = scanMode;
+
+  // Layout: "compact" is the 960x540 film half, "stacked" is a narrow portrait screen
+  function pickLayout() {
+    const forced = q.get('layout');
+    const w = innerWidth, h = innerHeight;
+    screen.dataset.layout = forced || (w < 1280 && w / h >= 1.3 ? 'compact' : w < 1100 ? 'stacked' : 'full');
+  }
+  pickLayout();
+  addEventListener('resize', pickLayout);
+
+  // HMI-side memory
+  let layout = { ...CFG.layout };
+  let prev = null;
+  let lastUpdateAt = 0;
+  let lastFrame = null;
+  let history, order, trend, seenEvents, eventList, chute, lastSwitch, switchStart, restartAt, lastResult, lateUntil;
+  function reset() {
+    prev = null; history = new Map(); order = 0; trend = []; seenEvents = new Set(); eventList = [];
+    chute = []; lastSwitch = null; switchStart = null; restartAt = null; lastResult = null; lateUntil = 0;
+  }
+  reset();
+
+  // Formatting
+  const two = n => (n < 10 ? '0' : '') + n;
+  function clock(tms, withTenths) {
+    if (tms == null) return '--';
+    if (tms > 1e12) {
+      const d = new Date(tms);
+      return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}` + (withTenths ? '.' + Math.floor(d.getMilliseconds() / 100) : '');
+    }
+    const s = tms / 1000;
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = Math.floor(s % 60);
+    const base = (h ? `${h}:${two(m)}` : `${m}`) + `:${two(sec)}`;
+    return withTenths ? `${base}.${Math.floor((tms % 1000) / 100)}` : base;
+  }
+  const mm = v => `${Math.round(v)} mm`;
+  const onTarget = err => Math.abs(err) <= layout.window_mm;
+  function offBy(err) {
+    const a = Math.round(Math.abs(err));
+    if (a === 0) return 'on target';
+    return `${a} mm ${err < 0 ? 'early' : 'late'}`;
+  }
+  const progName = p => CFG.programs[p] || p || '--';
+  const resultWord = r => ({ diverted: 'Diverted', missed: 'Missed', passed: 'Passed', pending: 'On belt' }[r] || r);
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  // Controller text can carry program ids. Show their names instead.
+  function plain(t) {
+    let out = String(t);
+    for (const id in CFG.programs) out = out.split(id).join(CFG.programs[id].toLowerCase());
+    return out;
+  }
+
+  // Conveyor drawing, built once
+  const svg = $('line');
+  const el = (tag, attrs, parent) => {
+    const n = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  const text = (x, y, str, cls, parent, anchor) => {
+    const n = el('text', { x, y, class: cls || 't-label', 'text-anchor': anchor || 'middle' }, parent);
+    n.textContent = str;
+    return n;
+  };
+  const Y = { railTop: 62, railBot: 144, beltTop: 64, beltBot: 142, mid: 103, chute: 96, ruler: 262 };
+  const parts = {};
+  // Positions are mm past the arrival beam (CONTRACT.md). The belt is drawn 800 units wide whatever its length.
+  let K = 1, X0 = 0;
+  const X = v => (v + X0) * K;
+  const beltEnd = () => layout.belt_mm - layout.infeed_mm;
+
+  function buildLine() {
+    svg.textContent = '';
+    const L = layout;
+    K = 800 / L.belt_mm; X0 = L.infeed_mm;
+    const xEnd = X(beltEnd()), xGate = X(L.gate_mm), xBeam = X(0), win = L.window_mm * K;
+    svg.setAttribute('viewBox', `-24 0 ${xEnd + 132} 340`);
+    setText('gate-mm-label', String(Math.round(L.gate_mm)));
+    const defs = el('defs', {}, svg);
+    const pat = el('pattern', { id: 'cleats', width: 40, height: 10, patternUnits: 'userSpaceOnUse' }, defs);
+    el('rect', { x: 0, y: 0, width: 40, height: 10, class: 'belt' }, pat);
+    el('line', { x1: 0, y1: 0, x2: 0, y2: 10, class: 'cleat' }, pat);
+    parts.cleats = pat;
+    const hatch = el('pattern', { id: 'hatch', width: 16, height: 16, patternUnits: 'userSpaceOnUse' }, defs);
+    el('path', { d: 'M-4,4 l8,-8 M0,16 l16,-16 M12,20 l8,-8', class: 'hatch-line' }, hatch);
+
+    // Labels above
+    text(xBeam, 30, 'Arrival beam', 't-strong', svg);
+    text(xGate - 30, 30, 'Gate', 't-strong', svg);
+
+    // Chute and end bin
+    const chuteX = xGate - 40;
+    el('path', { d: `M${chuteX},${Y.railBot} v${Y.chute} h150 v-${Y.chute}`, class: 'chute' }, svg);
+    text(chuteX + 162, Y.railBot + 34, 'Diverted', 't-label', svg, 'start');
+    parts.chuteCount = text(chuteX + 162, Y.railBot + 58, '', 't-num', svg, 'start');
+    el('rect', { x: xEnd + 12, y: Y.beltTop, width: 72, height: Y.beltBot - Y.beltTop, class: 'bin' }, svg);
+    text(xEnd + 48, Y.railBot + 28, 'Belt end', 't-label', svg);
+
+    // Belt
+    el('rect', { x: 0, y: Y.beltTop, width: xEnd, height: Y.beltBot - Y.beltTop, fill: 'url(#cleats)' }, svg);
+    el('rect', { x: -12, y: Y.railTop - 2, width: 12, height: Y.railBot - Y.railTop + 4, class: 'pulley' }, svg);
+    el('rect', { x: xEnd, y: Y.railTop - 2, width: 12, height: Y.railBot - Y.railTop + 4, class: 'pulley' }, svg);
+    el('line', { x1: -12, y1: Y.railTop, x2: xEnd + 12, y2: Y.railTop, class: 'rail' }, svg);
+    el('line', { x1: -12, y1: Y.railBot, x2: chuteX, y2: Y.railBot, class: 'rail' }, svg);
+    el('line', { x1: chuteX + 150, y1: Y.railBot, x2: xEnd + 12, y2: Y.railBot, class: 'rail' }, svg);
+    text(xBeam + 30, Y.railBot + 28, 'Belt travel', 't-label', svg, 'start');
+    el('path', { d: `M${xBeam + 165},${Y.railBot + 22} h60 m-10,-6 l10,6 l-10,6`, class: 'flow' }, svg);
+    parts.safe = el('rect', { x: 0, y: Y.beltTop, width: xEnd, height: Y.beltBot - Y.beltTop, class: 'safe-cover', visibility: 'hidden' }, svg);
+
+    // Divert window on the belt: the box's leading edge must be here while the gate is open
+    el('rect', { x: xGate, y: Y.beltTop, width: win, height: Y.beltBot - Y.beltTop, class: 'window' }, svg);
+    el('line', { x1: xGate, y1: Y.beltTop, x2: xGate, y2: Y.beltBot, class: 'gate-ref' }, svg);
+
+    // Arrival beam
+    parts.beam = el('line', { x1: xBeam, y1: Y.railTop - 14, x2: xBeam, y2: Y.railBot + 14, class: 'beam' }, svg);
+    el('rect', { x: xBeam - 8, y: Y.railTop - 22, width: 16, height: 12, class: 'sensor' }, svg);
+    parts.receiver = el('rect', { x: xBeam - 8, y: Y.railBot + 10, width: 16, height: 12, class: 'sensor' }, svg);
+
+    // Where the gate opened, under the boxes
+    parts.fire = el('g', { visibility: 'hidden' }, svg);
+    parts.fireLine = el('line', { y1: Y.beltTop - 6, y2: Y.ruler, class: 'fire' }, parts.fire);
+    parts.gapLine = el('line', { y1: Y.ruler - 16, y2: Y.ruler - 16, class: 'gap-line' }, parts.fire);
+
+    // Boxes
+    parts.boxes = el('g', {}, svg);
+
+    // Gate paddle, pivoted upstream on the far rail. It swings across the belt to push the box into the chute.
+    const px = xGate - 82, py = Y.railTop - 4;
+    parts.paddle = el('g', { class: 'paddle-g', style: `transform-origin: ${px}px ${py}px` }, svg);
+    el('line', { x1: px, y1: py, x2: px + 108, y2: py, class: 'paddle' }, parts.paddle);
+    el('circle', { cx: px, cy: py, r: 7, class: 'pivot' }, svg);
+
+    // Safe-state plate
+    parts.safePlate = el('g', { visibility: 'hidden' }, svg);
+    el('rect', { x: xEnd / 2 - 200, y: Y.mid - 24, width: 330, height: 48, class: 'safe-plate', rx: 2 }, parts.safePlate);
+    text(xEnd / 2 - 35, Y.mid + 10, 'BELT OFF, GATE CLOSED', 'safe-word', parts.safePlate);
+
+    // Ruler: mm past the arrival beam
+    const r = el('g', {}, svg);
+    el('line', { x1: 0, y1: Y.ruler, x2: xEnd, y2: Y.ruler, class: 'ruler' }, r);
+    for (let v = Math.ceil(-L.infeed_mm / 50) * 50; v <= beltEnd(); v += 50) {
+      const big = v % 100 === 0;
+      el('line', { x1: X(v), y1: Y.ruler, x2: X(v), y2: Y.ruler + (big ? 12 : 6), class: 'ruler' }, r);
+      if (big && v >= 0) text(X(v), Y.ruler + 30, String(v), 't-num', r);
+    }
+    text(xEnd + 40, Y.ruler + 30, 'mm', 't-num', r, 'start');
+    el('rect', { x: xGate, y: Y.ruler - 8, width: win, height: 8, class: 'window' }, svg);
+    el('line', { x1: xGate, y1: Y.railBot + Y.chute + 2, x2: xGate, y2: Y.ruler, class: 'gate-ref solid' }, svg);
+
+    // Tag under the ruler: where the gate opened
+    parts.fireTag = el('g', { class: 'fire-tag', visibility: 'hidden' }, svg);
+    parts.fireTagRect = el('rect', { y: Y.ruler + 38, height: 36, rx: 2 }, parts.fireTag);
+    parts.fireTagText = text(0, Y.ruler + 62, '', '', parts.fireTag);
+  }
+
+  // A box is drawn from its leading edge (pos_mm) back one box length
+  function drawBoxes(f) {
+    const g = parts.boxes;
+    g.textContent = '';
+    const L = layout, w = L.box_mm * K;
+    const draw = (id, x, cy, result) => {
+      const b = el('g', { class: `box ${result}` }, g);
+      el('rect', { x, y: cy - 28, width: w, height: 56, rx: 2 }, b);
+      const t = el('text', { x: x + w / 2, y: cy + 1 }, b);
+      t.textContent = String(id);
+    };
+    chute.slice(-2).forEach((id, i) => draw(id, X(L.gate_mm) - 26 + i * 70, Y.railBot + 50, 'diverted'));
+    parts.chuteCount.textContent = chute.length ? `${chute.length} total` : '';
+    for (const b of f.boxes || []) {
+      if (b.result === 'diverted') continue;
+      const lead = Math.min(X(b.pos_mm), X(beltEnd()) + 12 + w);
+      if (lead - w < -12) continue;
+      draw(b.id, lead - w, Y.mid, b.result);
+    }
+  }
+
+  function setText(id, v) { const n = $(id); if (n && n.textContent !== v) n.textContent = v; }
+  function setFlag(id, on, onWord, offWord) { const n = $(id); n.textContent = on ? onWord : offWord; n.dataset.flag = on ? 'on' : 'off'; }
+
+  // Merge one state payload into HMI memory
+  function ingest(f) {
+    const p = prev;
+    for (const e of f.events || []) {
+      const key = `${e.t_ms}|${e.text}`;
+      if (!seenEvents.has(key)) { seenEvents.add(key); eventList.push(e); }
+    }
+    if (eventList.length > 200) eventList = eventList.slice(-200);
+
+    for (const b of f.boxes || []) {
+      let h = history.get(b.id);
+      if (!h) { h = { id: b.id, program: null, fired: null, result: b.result, order: order++ }; history.set(b.id, h); }
+      if (b.fired_at_mm != null) h.fired = b.fired_at_mm;
+      if (b.program) h.program = b.program;
+      if (h.result !== b.result) {
+        h.result = b.result;
+        if (b.result === 'diverted' && !chute.includes(b.id)) chute.push(b.id);
+        if (b.result === 'diverted' || b.result === 'missed') lastResult = { id: b.id, result: b.result, t_ms: f.t_ms };
+      }
+    }
+    // A new gate opening goes to the travelling box nearest where it opened
+    const opened = f.gate && f.gate.fired_at_mm != null &&
+      (!p || p.gate.fired_at_mm !== f.gate.fired_at_mm || (p.gate.cmd !== 'divert' && f.gate.cmd === 'divert'));
+    if (opened) {
+      let best = null;
+      for (const b of f.boxes || []) {
+        const h = history.get(b.id);
+        // Each box gets one opening: skip boxes that already have one, and boxes already past
+        if (b.result === 'passed' || h.fired != null) continue;
+        const d = Math.abs(b.pos_mm - f.gate.fired_at_mm);
+        if (!best || d < best.d) best = { h, d };
+      }
+      if (best) { best.h.fired = f.gate.fired_at_mm; if (!best.h.program) best.h.program = f.plc.program; }
+    }
+    // Program switch, and whether the belt kept running through it
+    const changing = s => s === 'STOPPED' || s === 'TRANSITIONING';
+    if (p && p.plc.state === 'RUNNING' && changing(f.plc.state) && f.supervisor.state === 'OK') switchStart = { beltKept: f.belt.running };
+    if (switchStart && changing(f.plc.state) && !f.belt.running) switchStart.beltKept = false;
+    if (f.supervisor.state !== 'OK') switchStart = null;
+    if (p && p.plc.program !== f.plc.program && f.plc.state === 'RUNNING') {
+      lastSwitch = { to: f.plc.program, t_ms: f.t_ms, beltKept: switchStart ? switchStart.beltKept : f.belt.running };
+      switchStart = null;
+    }
+    if (p && f.supervisor.restarts > p.supervisor.restarts) restartAt = f.t_ms;
+    if (p && f.plc.overruns > p.plc.overruns) lateUntil = f.t_ms + 10000;
+    if (f.plc.state === 'RUNNING' || f.plc.state === 'TRANSITIONING') trend.push({ t: f.t_ms, us: f.plc.last_scan_us });
+    while (trend.length && trend[0].t < f.t_ms - 30000) trend.shift();
+    prev = f;
+  }
+
+  const waitingForStart = f => f.supervisor.state === 'OK' && f.plc.state === 'RUNNING' && !f.belt.running;
+
+  // One word for the moment the film cuts on, kept on #screen[data-state]
+  function beat(f, stale) {
+    if (stale) return 'stale';
+    if (!f) return 'connecting';
+    if (f.supervisor.state === 'SAFE_STATE' || f.plc.state === 'FAULT') return 'safe-state';
+    if (f.supervisor.state === 'RESTARTING') return 'restarting';
+    if (waitingForStart(f)) return 'waiting-start';
+    if (f.plc.state === 'TRANSITIONING') return 'switching';
+    if (f.plc.state === 'STOPPED') return 'stopped';
+    if (restartAt != null && f.t_ms - restartAt < 10000) return 'restarted';
+    if (lastResult && f.t_ms - lastResult.t_ms < 8000) return lastResult.result;
+    return f.plc.state === 'RUNNING' ? 'running' : 'stopped';
+  }
+
+  function alarmFor(f, stale, b) {
+    if (stale) return { level: 'stale', tag: 'No data', text: `No update from the controller since ${clock(f ? f.t_ms : null)}. Values shown are out of date.`, short: 'No update from the controller' };
+    if (!f) return { level: 'none', tag: 'Status', text: 'Connecting to the controller', short: 'Connecting' };
+    if (f.supervisor.state === 'SAFE_STATE') return { level: 'alarm', tag: 'Safe state', text: 'The PLC runtime stopped. The supervisor is holding the belt off and the gate closed.', short: 'Runtime stopped. Outputs held safe.' };
+    if (f.plc.state === 'FAULT') return { level: 'alarm', tag: 'PLC fault', text: 'The PLC runtime stopped responding.', short: 'Runtime not responding' };
+    if (f.supervisor.state === 'RESTARTING') return { level: 'warn', tag: 'Restarting', text: 'The supervisor is starting the runtime again. Outputs stay safe until it runs.', short: 'Restarting the runtime' };
+    if (b === 'waiting-start') return { level: 'info', tag: 'Press Start', text: 'The runtime is back. The belt waits for an operator to press Start.', short: 'Runtime back. Press Start.' };
+    if (f.plc.state === 'TRANSITIONING') return { level: 'info', tag: 'Switching program', text: 'Loading a new program. The belt keeps running.', short: 'New program loading. Belt running.' };
+    if (f.plc.state === 'STOPPED') {
+      const run = f.belt.running ? ' The belt is still running.' : '';
+      return { level: 'info', tag: 'PLC stopped', text: `The PLC stopped its program.${run}`, short: f.belt.running ? 'PLC stopped. Belt running.' : 'PLC stopped' };
+    }
+    if (b === 'missed') {
+      const h = history.get(lastResult.id);
+      return { level: 'warn', tag: 'Box missed', text: `Box ${h.id} missed the gate. The gate opened ${offBy(h.fired - layout.gate_mm)}.`, short: `Box ${h.id} missed. Gate opened ${offBy(h.fired - layout.gate_mm)}.` };
+    }
+    return { level: 'none', tag: 'Normal', text: 'No active alarms', short: 'No active alarms' };
+  }
+
+  const PLC_WORD = { RUNNING: 'Running', STOPPED: 'Stopped', TRANSITIONING: 'Switching', FAULT: 'Stopped' };
+  const PLC_WHY = {
+    RUNNING: 'Running the ladder program',
+    STOPPED: 'Not running the program',
+    TRANSITIONING: 'Loading the new program between scans',
+    FAULT: 'The runtime stopped responding',
+  };
+  const SUP_WORD = { OK: 'Watching', SAFE_STATE: 'Outputs safe', RESTARTING: 'Restarting' };
+
+  function render(f, stale) {
+    const b = beat(f, stale);
+    screen.dataset.state = b;
+    const a = alarmFor(f, stale, b);
+    $('alarm').dataset.level = a.level;
+    setText('alarm-tag', a.tag);
+    setText('alarm-text', a.text);
+    setText('alarm-short', a.short);
+    screen.dataset.link = stale ? 'stale' : (f ? 'live' : 'connecting');
+    const start = $('start');
+    start.disabled = !f || stale || !waitingForStart(f);
+    if (!f) return;
+    screen.dataset.supervisor = f.supervisor.state;
+    screen.dataset.plc = f.plc.state;
+    screen.dataset.program = f.plc.program || '';
+
+    setText('clock', clock(f.t_ms));
+    setText('link-text', stale ? 'No update' : (useMock ? 'Simulated' : 'Live'));
+
+    // Conveyor I/O
+    const waiting = waitingForStart(f);
+    setFlag('belt-state', f.belt.running, 'Running', waiting ? 'Waiting for Start' : 'Stopped');
+    setText('belt-speed', String(Math.round(f.belt.speed_mm_s)));
+    setText('belt-counts', String(f.belt.encoder_counts));
+    setFlag('sensor-arrival', f.sensors.arrival, 'Box present', 'Clear');
+    setFlag('sensor-gate', f.sensors.gate, 'Box present', 'Clear');
+    const divert = f.gate.cmd === 'divert';
+    setFlag('gate-cmd', divert, 'Open', 'Closed');
+    setText('film-belt', f.belt.running ? `Running, ${Math.round(f.belt.speed_mm_s)} mm/s` : (waiting ? 'Waiting for Start' : 'Stopped'));
+
+    // Conveyor drawing
+    if (!reduceMotion) parts.cleats.setAttribute('patternTransform', `translate(${(f.belt.pos_mm % 40).toFixed(1)} 0)`);
+    parts.beam.classList.toggle('on', !!f.sensors.arrival);
+    parts.receiver.classList.toggle('on', !!f.sensors.arrival);
+    parts.paddle.style.transform = divert ? 'rotate(40deg)' : 'rotate(0deg)';
+    const safe = f.supervisor.state === 'SAFE_STATE';
+    parts.safe.setAttribute('visibility', safe ? 'visible' : 'hidden');
+    parts.safePlate.setAttribute('visibility', safe ? 'visible' : 'hidden');
+    drawBoxes(f);
+
+    // Latest box with a gate opening drives the marker and the verdict
+    const latest = [...history.values()].filter(h => h.fired != null).sort((x, y) => y.order - x.order)[0];
+    const v = $('verdict');
+    if (latest) {
+      const err = latest.fired - layout.gate_mm;
+      const ok = onTarget(err);
+      parts.fire.setAttribute('visibility', 'visible');
+      parts.fireTag.setAttribute('visibility', 'visible');
+      const xf = X(latest.fired);
+      parts.fireLine.setAttribute('x1', xf); parts.fireLine.setAttribute('x2', xf);
+      parts.fireLine.classList.toggle('off', !ok);
+      parts.gapLine.setAttribute('x1', xf); parts.gapLine.setAttribute('x2', X(layout.gate_mm));
+      parts.gapLine.setAttribute('visibility', ok ? 'hidden' : 'visible');
+      const label = ok ? `Gate opened at ${Math.round(latest.fired)} mm` : `Gate opened at ${Math.round(latest.fired)} mm, ${offBy(err)}`;
+      parts.fireTagText.textContent = label;
+      let w = label.length * 9.4 + 24;
+      try { w = parts.fireTagText.getComputedTextLength() + 28 || w; } catch (e) { /* keep the estimate */ }
+      const tx = Math.max(0, Math.min(X(beltEnd()) - w, xf - w / 2));
+      parts.fireTagRect.setAttribute('x', tx); parts.fireTagRect.setAttribute('width', w);
+      parts.fireTagText.setAttribute('x', tx + w / 2);
+      parts.fireTag.setAttribute('class', `fire-tag${ok ? '' : ' off'}`);
+
+      v.dataset.result = latest.result === 'pending' ? 'none' : latest.result;
+      setText('verdict-box', `Box ${latest.id}, ${progName(latest.program).toLowerCase()}`);
+      const word = latest.result === 'pending' ? 'Gate opened' : resultWord(latest.result);
+      const dist = ok ? 'On target' : cap(offBy(err));
+      const html = `<span class="chip big ${latest.result}">${word}</span> <span class="dist">${dist}</span>`;
+      const big = $('verdict-big');
+      if (big.dataset.html !== html) { big.innerHTML = html; big.dataset.html = html; }
+      let why;
+      if (latest.result === 'missed') why = `The gate opened at ${mm(latest.fired)}, before the box reached it at ${mm(layout.gate_mm)}. The paddle had closed again when the box arrived, so it went past.`;
+      else if (latest.result === 'diverted') why = `The gate opened at ${mm(latest.fired)}, within ${layout.window_mm} mm of the gate. The box went into the chute.`;
+      else why = `The gate opened at ${mm(latest.fired)}. Box ${latest.id} is still on its way to the gate.`;
+      setText('verdict-why', why);
+    } else {
+      parts.fire.setAttribute('visibility', 'hidden');
+      parts.fireTag.setAttribute('visibility', 'hidden');
+      v.dataset.result = 'none';
+    }
+    drawStrip();
+    drawRecent();
+
+    // Box table, newest first
+    const tbody = $('box-rows');
+    const rows = [...history.values()].filter(h => h.fired != null || h.result !== 'pending').sort((x, y) => y.order - x.order).slice(0, 5);
+    const html = rows.length ? rows.map(h => {
+      const err = h.fired != null ? h.fired - layout.gate_mm : null;
+      return `<tr data-result="${h.result}"><td class="num">${h.id}</td><td>${progName(h.program)}</td>` +
+        `<td class="r num">${h.fired != null ? mm(h.fired) : '--'}</td><td class="r">${err != null ? offBy(err) : '--'}</td>` +
+        `<td><span class="chip ${h.result}">${resultWord(h.result)}</span></td></tr>`;
+    }).join('') : '<tr class="empty"><td colspan="5">No boxes yet</td></tr>';
+    if (tbody.dataset.html !== html) { tbody.innerHTML = html; tbody.dataset.html = html; }
+
+    // PLC
+    const ps = $('plc-state');
+    // TRANSITIONING means loading a program, or starting again under the supervisor
+    const booting = f.plc.state === 'TRANSITIONING' && f.supervisor.state !== 'OK';
+    const swapping = f.plc.state === 'TRANSITIONING' && !booting;
+    ps.dataset.state = booting ? 'STARTING' : f.plc.state;
+    setText('plc-state', booting ? 'Starting' : (PLC_WORD[f.plc.state] || f.plc.state));
+    setText('plc-why', booting ? 'The supervisor is starting the runtime' : (PLC_WHY[f.plc.state] || ''));
+    for (const li of $('programs').children) {
+      li.classList.toggle('active', li.dataset.program === f.plc.program && !swapping);
+      li.classList.toggle('loading', swapping && li.dataset.program !== f.plc.program);
+    }
+    const loading = swapping ? [...$('programs').children].find(li => li.dataset.program !== f.plc.program) : null;
+    setText('film-program', loading ? loading.querySelector('.pname').textContent : progName(f.plc.program));
+    $('film-program').classList.toggle('loading', !!loading);
+    const note = $('switch-note');
+    if (lastSwitch) {
+      note.hidden = false;
+      setText('switch-note', `Switched to ${progName(lastSwitch.to).toLowerCase()} at ${clock(lastSwitch.t_ms, true)}. ${lastSwitch.beltKept ? 'The belt kept running.' : 'The belt stopped during the switch.'}`);
+    } else note.hidden = true;
+
+    // Scan timing
+    const scanning = f.plc.state === 'RUNNING' || swapping;
+    const late = f.t_ms < lateUntil;
+    const sw = $('scan-word');
+    sw.dataset.state = !scanning ? 'NONE' : late ? 'LATE' : 'ON_TIME';
+    setText('scan-word', !scanning ? 'Not scanning' : late ? 'Late' : 'On time');
+    setText('scan-period', f.plc.scan_period_us > 0 ? String(Math.round(f.plc.scan_period_us / 1000)) : '--');
+    setText('scan-last', scanning && f.plc.last_scan_us > 0 ? String(Math.round(f.plc.last_scan_us)) : '--');
+    setText('scan-over', String(f.plc.overruns));
+    drawTrend(f);
+
+    // Supervisor
+    const ss = $('sup-state');
+    const recentRestart = restartAt != null && f.t_ms - restartAt < 10000 && f.supervisor.state === 'OK';
+    ss.dataset.state = recentRestart ? 'RESTARTED' : f.supervisor.state;
+    setText('sup-state', recentRestart ? 'Restarted' : (SUP_WORD[f.supervisor.state] || f.supervisor.state));
+    setText('sup-restarts', String(f.supervisor.restarts));
+    $('sup-restarts').classList.toggle('bumped', recentRestart);
+    const le = f.supervisor.last_event || '';
+    setText('sup-last', le ? `Last: ${cap(plain(le))}` : '');
+
+    // Event log, newest first
+    const ol = $('events');
+    const evHtml = eventList.slice(-14).reverse().map(e => {
+      const t = plain(e.text);
+      const level = /stopped|killed|safe|fault/i.test(t) ? 'alarm' : /missed|restarting/i.test(t) ? 'warn' : /operator|program|start/i.test(t) ? 'info' : '';
+      return `<li data-level="${level}"><time>${clock(e.t_ms, true)}</time><span>${escapeHtml(t)}</span></li>`;
+    }).join('');
+    if (ol.dataset.html !== evHtml) { ol.innerHTML = evHtml; ol.dataset.html = evHtml; }
+    clipLog();
+
+    const counts = { diverted: 0, missed: 0, passed: 0 };
+    for (const h of history.values()) if (counts[h.result] != null) counts[h.result]++;
+    setText('tally', `${counts.diverted} diverted, ${counts.missed} missed, ${counts.passed} passed`);
+    setText('source-text', useMock ? 'Simulated data, replayed in the browser' : `Live from the controller at ${location.host}`);
+  }
+
+  // Where the gate opened for each recent box, against the gate window
+  function drawStrip() {
+    const s = $('fire-strip');
+    const lo = layout.gate_mm - 150, hi = layout.gate_mm + 50, x0 = 20, x1 = 620;
+    const X = v => x0 + ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (x1 - x0);
+    const rows = [...history.values()].filter(h => h.fired != null).sort((a, b) => a.order - b.order).slice(-6);
+    const key = rows.map(h => `${h.id}:${h.fired}:${h.result}`).join('|') + layout.gate_mm;
+    if (s.dataset.key === key) return;
+    s.dataset.key = key;
+    s.textContent = '';
+    el('rect', { x: X(layout.gate_mm), y: 8, width: X(layout.gate_mm + layout.window_mm) - X(layout.gate_mm), height: 64, class: 'win' }, s);
+    el('line', { x1: x0, y1: 72, x2: x1, y2: 72, class: 'axis' }, s);
+    for (let v = lo; v <= hi; v += 25) {
+      el('line', { x1: X(v), y1: 72, x2: X(v), y2: v % 50 === 0 ? 80 : 76, class: 'axis' }, s);
+      if (v % 50 === 0) text(X(v), 96, `${v}`, 'lbl', s);
+    }
+    el('line', { x1: X(layout.gate_mm), y1: 4, x2: X(layout.gate_mm), y2: 72, class: 'gate' }, s);
+    text(X(layout.gate_mm + layout.window_mm) + 8, 22, 'Gate', 'lbl strong', s, 'start');
+    const placed = [];
+    rows.forEach(h => {
+      const x = X(h.fired);
+      let lane = 0;
+      while (placed.some(p => p.lane === lane && Math.abs(p.x - x) < 26)) lane++;
+      placed.push({ x, lane });
+      const y = 56 - lane * 26;
+      const g = el('g', { class: `dot ${h.result}` }, s);
+      el('rect', { x: x - 11, y: y - 11, width: 22, height: 22, rx: 2 }, g);
+      text(x, y + 5, String(h.id), 'id', g);
+    });
+  }
+
+  // Compact layout: the last three boxes as result chips
+  function drawRecent() {
+    const ul = $('recent');
+    const rows = [...history.values()].filter(h => h.result === 'missed' || h.result === 'diverted' || h.result === 'passed').sort((a, b) => a.order - b.order).slice(-3);
+    const html = rows.length ? rows.map(h => {
+      const err = h.fired != null ? h.fired - layout.gate_mm : null;
+      const how = err == null ? '' : onTarget(err) ? 'on target' : offBy(err);
+      return `<li data-result="${h.result}"><span class="chip ${h.result}">Box ${h.id} ${resultWord(h.result).toLowerCase()}</span> <span class="how">${how}</span></li>`;
+    }).join('') : '<li class="empty">No boxes at the gate yet</li>';
+    if (ul.dataset.html !== html) { ul.innerHTML = html; ul.dataset.html = html; }
+  }
+
+  function drawTrend(f) {
+    const s = $('scan-trend');
+    if (!trend.length) { s.textContent = ''; setText('scan-max', '--'); return; }
+    const max = Math.max(...trend.map(p => p.us));
+    const top = Math.max(100, Math.ceil(max * 1.25 / 50) * 50);
+    const t0 = f.t_ms - 30000;
+    const pts = trend.map(p => `${(((p.t - t0) / 30000) * 300).toFixed(1)},${(60 - (p.us / top) * 56).toFixed(1)}`).join(' ');
+    let pl = s.querySelector('polyline');
+    if (!pl) pl = el('polyline', {}, s);
+    pl.setAttribute('points', pts);
+    setText('scan-max', `highest ${Math.round(max)} µs`);
+  }
+
+  // Event log: show only whole rows
+  function clipLog() {
+    const ol = $('events');
+    for (const li of ol.children) li.hidden = false;
+    const bottom = ol.getBoundingClientRect().bottom;
+    let cut = false;
+    for (const li of ol.children) {
+      if (cut || li.getBoundingClientRect().bottom > bottom + 1) { cut = true; li.hidden = true; }
+    }
+  }
+  if (document.fonts) document.fonts.ready.then(clipLog);
+  addEventListener('resize', clipLog);
+
+  function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  function onState(f, silent) {
+    if (f === null) { reset(); return; }
+    lastUpdateAt = Date.now();
+    lastFrame = f;
+    ingest(f);
+    if (!silent) render(f, false);
+  }
+
+  setInterval(() => {
+    if (lastFrame && Date.now() - lastUpdateAt > CFG.staleAfterS * 1000) render(lastFrame, true);
+  }, 1000);
+
+  buildLine();
+  render(null, false);
+
+  // Start button
+  let mock = null;
+  $('start').addEventListener('click', () => {
+    const msg = $('start-msg');
+    msg.textContent = '';
+    if (mock) { mock.pressStart(); return; }
+    fetch('/api/start', { method: 'POST' })
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); })
+      .catch(() => { msg.textContent = 'The controller did not take the Start request. Check the connection, then press Start again.'; });
+  });
+
+  if (useMock) {
+    mock = window.HmiMock.start(onState);
+  } else {
+    fetch('/api/state', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(f => onState(f, false))
+      .catch(() => {});
+    // Line geometry, read once
+    fetch('/api/config', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(c => {
+        const m = { sensor_to_gate_mm: 'gate_mm', divert_window_mm: 'window_mm', box_len_mm: 'box_mm', belt_len_mm: 'belt_mm' };
+        for (const k in m) if (typeof c[k] === 'number') layout[m[k]] = c[k];
+        buildLine();
+        if (lastFrame) render(lastFrame, false);
+      })
+      .catch(() => {});
+    const es = new EventSource('/api/events');
+    const handle = ev => { try { onState(JSON.parse(ev.data), false); } catch (e) { /* skip a malformed frame */ } };
+    es.addEventListener('state', handle);
+    es.onmessage = handle;
+  }
+})();

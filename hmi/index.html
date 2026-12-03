@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="cabinet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conveyor 1 sort station</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div class="screen" id="screen" data-testid="screen" data-state="connecting" data-supervisor="" data-plc="" data-program="" data-link="connecting" data-layout="full">
+
+  <header class="band">
+    <div class="band-title">
+      <h1>Conveyor 1 <span class="band-sub">Sort station</span></h1>
+      <p class="band-runtime">OpenPLC runtime on QNX 8.0</p>
+    </div>
+    <dl class="band-facts">
+      <div><dt>Controller clock</dt><dd class="num" id="clock">--</dd></div>
+      <div><dt>Data</dt><dd id="link-text">Connecting</dd></div>
+    </dl>
+  </header>
+
+  <section class="alarm" id="alarm" data-testid="alarm" data-level="none" aria-live="assertive">
+    <span class="alarm-tag" id="alarm-tag">Status</span>
+    <span class="alarm-text" id="alarm-text">Connecting to the controller</span>
+    <span class="alarm-short" id="alarm-short">Connecting</span>
+    <span class="start-wrap">
+      <span class="start-msg" id="start-msg" role="status"></span>
+      <button type="button" class="start" id="start" data-testid="start" disabled>Start</button>
+    </span>
+  </section>
+
+  <main class="grid">
+
+    <section class="panel mimic" aria-labelledby="mimic-h">
+      <header class="panel-head">
+        <h2 id="mimic-h">Conveyor</h2>
+        <dl class="io-row">
+          <div><dt>Belt</dt><dd id="belt-state" data-testid="belt">--</dd></div>
+          <div><dt>Speed</dt><dd class="num"><span id="belt-speed">--</span> <span class="unit">mm/s</span></dd></div>
+          <div><dt>Encoder</dt><dd class="num"><span id="belt-counts">--</span> <span class="unit">counts</span></dd></div>
+          <div><dt>Arrival beam</dt><dd id="sensor-arrival">--</dd></div>
+          <div><dt>Gate sensor</dt><dd id="sensor-gate">--</dd></div>
+          <div><dt>Gate</dt><dd id="gate-cmd" data-testid="gate">--</dd></div>
+        </dl>
+      </header>
+      <svg id="line" class="line" viewBox="-24 0 932 340" role="img" aria-label="Conveyor drawn to scale, with the arrival beam, the gate and each box"></svg>
+    </section>
+
+    <section class="panel timing" aria-labelledby="timing-h">
+      <header class="panel-head">
+        <h2 id="timing-h">Gate timing</h2>
+        <p class="panel-note">The gate should open when the box reaches it at <span class="num" id="gate-mm-label">500</span> mm</p>
+      </header>
+      <div class="timing-body">
+        <div class="verdict" id="verdict" data-testid="verdict" data-result="none">
+          <p class="verdict-box" id="verdict-box">No box has reached the gate yet</p>
+          <p class="verdict-big" id="verdict-big"></p>
+          <p class="verdict-why" id="verdict-why"></p>
+        </div>
+        <div class="right">
+          <figure class="strip">
+            <figcaption>Where the gate opened, by box (mm along the belt)</figcaption>
+            <svg id="fire-strip" viewBox="0 0 640 104" role="img" aria-label="Where the gate opened for each recent box, compared with the gate"></svg>
+          </figure>
+          <table class="boxes">
+            <caption>Last boxes at the gate</caption>
+            <thead><tr><th scope="col">Box</th><th scope="col">Program</th><th scope="col" class="r">Gate opened at</th><th scope="col" class="r">Off by</th><th scope="col">Result</th></tr></thead>
+            <tbody id="box-rows"><tr class="empty"><td colspan="5">No boxes yet</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel plc" aria-labelledby="plc-h">
+        <header class="panel-head"><h2 id="plc-h">PLC</h2></header>
+        <div class="state-word" id="plc-state" data-testid="plc-state" data-state="">--</div>
+        <p class="state-why" id="plc-why"></p>
+        <p class="film-program" id="film-program" data-testid="program">--</p>
+        <h3 class="sub">Program</h3>
+        <ul class="programs" id="programs">
+          <li data-program="gate_time"><span class="mark" aria-hidden="true"></span><span class="pname">Gate on timer</span><span class="phow">Opens a set time after the box reaches the arrival beam</span></li>
+          <li data-program="gate_position"><span class="mark" aria-hidden="true"></span><span class="pname">Gate on encoder</span><span class="phow">Opens when the encoder shows the box has reached the gate</span></li>
+        </ul>
+        <p class="switch-note" id="switch-note" hidden></p>
+      </section>
+
+      <section class="panel scan" aria-labelledby="scan-h">
+        <header class="panel-head"><h2 id="scan-h">Scan timing</h2></header>
+        <div class="scan-ontime">
+          <div class="state-word small" id="scan-word" data-testid="scan" data-state="NONE">--</div>
+          <p class="state-why">Every scan finished before the next one was due</p>
+        </div>
+        <dl class="scan-figs">
+          <div><dt>Scans every</dt><dd class="num"><span id="scan-period">--</span> <span class="unit">ms</span></dd></div>
+          <div><dt>Last scan took</dt><dd class="num"><span id="scan-last">--</span> <span class="unit">µs</span></dd></div>
+          <div><dt>Late scans</dt><dd class="num" id="scan-over">--</dd></div>
+        </dl>
+        <figure class="trend">
+          <svg id="scan-trend" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Scan time over the last 30 seconds"></svg>
+          <figcaption><span>Scan time, last 30 s</span><span class="num" id="scan-max">--</span></figcaption>
+        </figure>
+      </section>
+
+      <section class="panel sup" aria-labelledby="sup-h">
+        <header class="panel-head"><h2 id="sup-h">Supervisor</h2><p class="panel-note">Holds the outputs safe and restarts the runtime</p></header>
+        <div class="sup-row">
+          <div class="state-word small" id="sup-state" data-testid="supervisor" data-state="">--</div>
+          <dl class="sup-count"><dt>Runtime restarts</dt><dd class="num" id="sup-restarts" data-testid="restarts">--</dd></dl>
+        </div>
+        <p class="sup-last" id="sup-last"></p>
+      </section>
+
+      <section class="panel log" aria-labelledby="log-h">
+        <header class="panel-head"><h2 id="log-h">Event log</h2></header>
+        <ol class="events" id="events" data-testid="events" aria-live="polite"></ol>
+      </section>
+    </aside>
+
+    <section class="film-row" aria-label="Belt and last boxes">
+      <p class="film-belt"><span class="k">Belt</span> <span id="film-belt">--</span></p>
+      <ul class="recent" id="recent" data-testid="recent"></ul>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span id="source-text">Waiting for data</span>
+    <span>Tally <span class="num" id="tally">--</span></span>
+  </footer>
+</div>
+
+<script src="config.js"></script>
+<script src="mock.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
