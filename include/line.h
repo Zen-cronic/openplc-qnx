@@ -166,7 +166,11 @@ static inline struct line_state *line_map(int create)
         pthread_mutexattr_t ma;
         pthread_mutexattr_init(&ma);
         pthread_mutexattr_setpshared(&ma, PTHREAD_PROCESS_SHARED);
+        /* robust: a process that dies holding it (kill -9 of hmi-server mid-read)
+         * must not hang the plant tick and the supervisor; see line_ev_lock */
+        pthread_mutexattr_setrobust(&ma, PTHREAD_MUTEX_ROBUST);
         pthread_mutex_init(&s->ev_mx, &ma);
+        pthread_mutexattr_destroy(&ma);
         s->version = LINE_VERSION;
         s->magic = LINE_MAGIC;
     } else if (s->magic != LINE_MAGIC || s->version != LINE_VERSION) {
@@ -189,6 +193,13 @@ static inline void line_force_safe(struct line_state *s, int reason)
     s->safe_count++;
 }
 
+/* Lock the event ring. If the last holder died with it locked, the ring is at
+ * worst one half-written entry: mark the mutex consistent and carry on. */
+static inline void line_ev_lock(struct line_state *s)
+{
+    if (pthread_mutex_lock(&s->ev_mx) == EOWNERDEAD) pthread_mutex_consistent(&s->ev_mx);
+}
+
 /* Append one line event (also printed to stdout with the process tag). */
 static inline void line_event(struct line_state *s, const char *tag, const char *fmt, ...)
 {
@@ -198,7 +209,7 @@ static inline void line_event(struct line_state *s, const char *tag, const char 
     vsnprintf(text, sizeof text, fmt, ap);
     va_end(ap);
     int64_t t = line_now_ns();
-    pthread_mutex_lock(&s->ev_mx);
+    line_ev_lock(s);
     struct line_event *e = &s->ev[s->ev_seq % LINE_NEV];
     e->t_ns = t;
     memcpy(e->text, text, sizeof text);

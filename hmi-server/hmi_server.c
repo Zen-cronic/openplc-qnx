@@ -94,7 +94,7 @@ static size_t state_body(char *b, size_t cap)
     P("],\"supervisor\":{\"state\":\"%s\",\"restarts\":%u,\"last_event\":\"%s\"},",
       supervised ? sup_state_name(s->sup_state) : "OK", s->restarts, last);
     P("\"events\":[");
-    pthread_mutex_lock(&s->ev_mx);
+    line_ev_lock(s);
     unsigned es = s->ev_seq, n = es < 12 ? es : 12;
     for (unsigned i = es - n; i < es; i++) {
         struct line_event *e = &s->ev[i % LINE_NEV];
