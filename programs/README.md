@@ -29,7 +29,7 @@ real `strucpp` output once it can run; the runtime build does not change.
   (`devices/remote/io_sim.json`, FC2 to %IX0.0, FC15 from %QX0.0). On QNX the Modbus master
   plugin stays off; the QNX I/O plugin drives %IX0.0 and %QX0.0.
 
-Rebuild: `~/Applications/openplc-editor-4.4.0/open-plc-editor --cli compile editor-projects/rung_follow/rung_follow --target "OpenPLC Runtime v4"`,
+Rebuild: `"$OPENPLC_EDITOR" --cli compile editor-projects/rung_follow/rung_follow --target "OpenPLC Runtime v4"` (the Editor v4.4.0's `open-plc-editor`; see `qnx/env.sh`),
 copy `generated.hpp configuration.cpp pou_MAIN.cpp generated_debug.cpp defines.h c_blocks.h` into
 `programs/editor_follow/`, then `make -C qnx/nto-x86_64-o programs` (every folder here becomes
 `build/programs/libplc_<folder>.so`).
