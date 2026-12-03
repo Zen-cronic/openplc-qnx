@@ -1,0 +1,88 @@
+{
+  "name": "io_sim",
+  "protocol": "modbus-tcp",
+  "modbusTcpConfig": {
+    "transport": "tcp",
+    "host": "127.0.0.1",
+    "port": 502,
+    "slaveId": 1,
+    "timeout": 1000,
+    "ioGroups": [
+      {
+        "id": "grp-di",
+        "name": "beams",
+        "functionCode": "2",
+        "offset": "0",
+        "length": 3,
+        "cycleTime": 100,
+        "errorHandling": "keep-last-value",
+        "ioPoints": [
+          {
+            "id": "pt-di0",
+            "name": "di_0",
+            "type": "%IX",
+            "iecLocation": "%IX0.0",
+            "alias": ""
+          },
+          {
+            "id": "pt-di1",
+            "name": "di_1",
+            "type": "%IX",
+            "iecLocation": "%IX0.1",
+            "alias": ""
+          },
+          {
+            "id": "pt-di2",
+            "name": "di_2",
+            "type": "%IX",
+            "iecLocation": "%IX0.2",
+            "alias": ""
+          }
+        ]
+      },
+      {
+        "id": "grp-enc",
+        "name": "encoder",
+        "functionCode": "4",
+        "offset": "0",
+        "length": 2,
+        "cycleTime": 100,
+        "errorHandling": "keep-last-value",
+        "ioPoints": [
+          {
+            "id": "pt-enc",
+            "name": "encoder",
+            "type": "%ID",
+            "iecLocation": "%ID0",
+            "alias": ""
+          }
+        ]
+      },
+      {
+        "id": "grp-do",
+        "name": "actuators",
+        "functionCode": "15",
+        "offset": "0",
+        "length": 2,
+        "cycleTime": 100,
+        "errorHandling": "keep-last-value",
+        "ioPoints": [
+          {
+            "id": "pt-do0",
+            "name": "do_0",
+            "type": "%QX",
+            "iecLocation": "%QX0.0",
+            "alias": ""
+          },
+          {
+            "id": "pt-do1",
+            "name": "do_1",
+            "type": "%QX",
+            "iecLocation": "%QX0.1",
+            "alias": ""
+          }
+        ]
+      }
+    ]
+  }
+}
