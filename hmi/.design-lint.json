@@ -1,0 +1,6 @@
+{
+  "exclude": ["fonts"],
+  "allow": [
+    { "rule": "tilt", "file": "app.js", "match": "rotate(40deg)", "reason": "The divert gate paddle swings 40 degrees when the gate opens. It is the machine's state, not a tilted label." }
+  ]
+}
