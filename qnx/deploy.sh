@@ -1,15 +1,15 @@
 #!/bin/bash
 # Build for x86_64 (the QEMU target), stage, and copy to the target's /data/plc.
-#   qnx/deploy.sh [target-ip]      default 192.168.122.118
+#   qnx/deploy.sh [target-ip]      default $QNX_TARGET_IP (qnx/env.sh)
 # Target layout: /data/plc/{bin,lib,plugins,programs,run,build,config,hmi}
 set -euo pipefail
-IP=${1:-${QNX_TARGET_IP:-192.168.122.118}}
 CPU=${CPU:-x86_64}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-O=(-o BatchMode=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts_qnxvm")
-T=root@$IP
+source "$ROOT/qnx/env.sh"
+qnx_target "${1:-}"
+O=("${SSH_OPTS[@]}")
 case $CPU in x86_64) VARIANT=nto-x86_64-o ;; aarch64le) VARIANT=nto-aarch64-le ;; *) echo "CPU?"; exit 2 ;; esac
-source ~/qnx800/qnxsdp-env.sh >/dev/null
+qnx_sdp
 "$ROOT/scripts/fetch-upstream.sh" >/dev/null
 if ! make -s -C "$ROOT/qnx/$VARIANT" -j8 stage > "$ROOT/build/make-$CPU.log" 2>&1; then
     grep -v 'warning: \(overriding\|ignoring\)' "$ROOT/build/make-$CPU.log" | tail -20; exit 1

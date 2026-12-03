@@ -15,17 +15,19 @@
 #      the next box is diverted.
 # Every check reads the HMI backend (/api/state); exit status 0 only if all beats pass.
 set -euo pipefail
-IP=${1:-${QNX_TARGET_IP:-192.168.122.118}}
 PORT=${HMI_PORT:-8080}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-O=(-o BatchMode=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts_qnxvm")
+source "$ROOT/qnx/env.sh"
+qnx_target "${1:-}"
+IP=$QNX_TARGET_IP
+O=("${SSH_OPTS[@]}")
 API="http://$IP:$PORT/api"
 T0=$(date +%s.%N)
 FAIL=0
 
 ts() { printf '[%s +%6.2fs] ' "$(date '+%H:%M:%S')" "$(echo "$(date +%s.%N) - $T0" | bc)"; }
 say() { ts; echo "$*"; }
-r() { ssh "${O[@]}" root@$IP "cd /data/plc && $*"; }
+r() { ssh "${O[@]}" "$T" "cd $QNX_TARGET_DIR && $*"; }
 state() { curl -s --max-time 2 "$API/state"; }
 field() { state | jq -r "$1"; }
 check() {  # check <label> <jq expression that must be true>

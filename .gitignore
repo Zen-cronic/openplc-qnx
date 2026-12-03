@@ -9,3 +9,5 @@ build/
 *.o
 *.d
 *.so
+# Your own target address, known_hosts and Editor path (qnx/local.env.example)
+qnx/local.env
