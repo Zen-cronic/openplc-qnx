@@ -34,18 +34,27 @@ fetch() {
     test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
 }
 
-# apply_patches <dir> <patch dir>: apply each numbered patch once, in order.
+# apply_patches <dir> <patch dir>: apply the numbered patches in order, once.
+# The series applied is recorded in .git/patch-series. When the series has
+# changed (a patch was added, revised or renamed), the tree goes back to the
+# pinned commit and the whole series is applied again, so an older build/src
+# never needs --clean. build/src is fetched, not edited: local edits there
+# are discarded.
 apply_patches() {
-    local dir=$1 pdir=$2 p
+    local dir=$1 pdir=$2 p want have
+    want=$(for p in "$pdir"/[0-9][0-9][0-9][0-9]-*.patch; do [ -e "$p" ] && basename "$p" && cat "$p"; done | git hash-object --stdin)
+    have=$(cat "$dir/.git/patch-series" 2>/dev/null || true)
+    if [ "$want" = "$have" ]; then
+        echo "   patch series already applied"
+        return 0
+    fi
+    git -C "$dir" checkout -q -- .
     for p in "$pdir"/[0-9][0-9][0-9][0-9]-*.patch; do
         [ -e "$p" ] || continue
-        if git -C "$dir" apply --reverse --check "$p" 2>/dev/null; then
-            echo "   already applied: $(basename "$p")"
-        else
-            git -C "$dir" apply "$p"
-            echo "   applied: $(basename "$p")"
-        fi
+        git -C "$dir" apply "$p"
+        echo "   applied: $(basename "$p")"
     done
+    echo "$want" > "$dir/.git/patch-series"
 }
 
 fetch "$SRC/openplc-runtime" "${OPENPLC_MIRROR:-$OPENPLC_URL}" "$OPENPLC_COMMIT"
