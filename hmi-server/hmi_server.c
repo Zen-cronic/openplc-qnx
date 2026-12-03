@@ -94,7 +94,7 @@ static size_t state_body(char *b, size_t cap)
           box_result_name(x->result), fa, bp);
     }
     P("],\"supervisor\":{\"state\":\"%s\",\"restarts\":%u,\"last_event\":\"%s\"},",
-      supervised ? sup_state_name(s->sup_state) : "OK", s->restarts, last);
+      supervised ? sup_state_name(s->sup_state) : s->safe_latch ? "SAFE_STATE" : "OK", s->restarts, last);
     P("\"events\":[");
     line_ev_lock(s);
     unsigned es = s->ev_seq, n = es < 12 ? es : 12;
