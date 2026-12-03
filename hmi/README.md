@@ -16,6 +16,8 @@ python3 -m http.server 5391 --bind 127.0.0.1
 
 ## URL options
 
+Options work in the query string (`?scan=ontime`) or the hash (`#scan=ontime`). Use the hash against `hmi-server`, which answers 404 to a path with a query string.
+
 | Option | Effect |
 |---|---|
 | `?mock=1` | Play the simulated run anywhere. Localhost plays it by default. |
