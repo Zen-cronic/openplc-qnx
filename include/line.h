@@ -64,6 +64,7 @@ struct line_cfg {
     int    watchdog_ms;
     int    resume_auto;             /* after a restart: 0 = hold outputs safe until Start, 1 = resume */
     int    restart_delay_ms;
+    int    runtime_priority;        /* SCHED_FIFO priority linesup spawns plc_main at */
 };
 
 struct line_box {
@@ -198,6 +199,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
         .divert_window_mm = 20, .box_len_mm = 40, .belt_len_mm = 600, .box_start_mm = -20, .infeed_mm = 100,
         .gate_swing_ms = 0, .gate_hold_ms = 200, .belt_speed_mm_s = 200, .slow_at_mm = 150,
         .slow_speed_mm_s = 100, .watchdog_ms = 50, .resume_auto = 0, .restart_delay_ms = 1500,
+        .runtime_priority = 20,
     };
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "config %s: %s (using defaults)\n", path, strerror(errno)); return -1; }
@@ -215,6 +217,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
         K(belt_speed_mm_s); K(slow_at_mm); K(slow_speed_mm_s);
         else if (!strcmp(k, "watchdog_ms")) c->watchdog_ms = (int)d;
         else if (!strcmp(k, "restart_delay_ms")) c->restart_delay_ms = (int)d;
+        else if (!strcmp(k, "runtime_priority")) c->runtime_priority = (int)d;
         else if (!strcmp(k, "resume_after_restart")) c->resume_auto = !strcmp(v, "auto");
         else fprintf(stderr, "config %s: unknown key %s\n", path, k);
 #undef K

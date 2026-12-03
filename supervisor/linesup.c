@@ -1,6 +1,7 @@
 /* linesup: supervisor for the OpenPLC runtime (plc_main) on the conveyor line.
  *
- * Main thread (SCHED_FIFO 50): spawn plc_main and block in waitpid(). When it
+ * Main thread (SCHED_FIFO 50): spawn plc_main at SCHED_FIFO runtime_priority
+ * (config/line.conf, default 20) and block in waitpid(). When it
  * exits for any reason, force the outputs safe (motor off, gate home) through
  * line_force_safe(), then restart it after restart_delay_ms.
  * Watchdog thread (SCHED_FIFO 50, 5 ms timer pulse): if the runtime is RUNNING
@@ -158,11 +159,23 @@ int main(int argc, char **argv)
         posix_spawn_file_actions_init(&fa);
         posix_spawn_file_actions_addopen(&fa, 1, log, O_WRONLY | O_CREAT | O_APPEND, 0644);
         posix_spawn_file_actions_adddup2(&fa, 1, 2);
+        /* The runtime starts at a stated priority, not the supervisor's own.
+         * OpenPLC then sets its scan task, dispatcher and watchdog threads to
+         * their own SCHED_FIFO levels (plc_state_manager.cpp, task_policy.h). */
+        posix_spawnattr_t sa;
+        posix_spawnattr_init(&sa);
+        struct sched_param rsp = { .sched_priority = s->cfg.runtime_priority };
+        posix_spawnattr_setschedpolicy(&sa, SCHED_FIFO);
+        posix_spawnattr_setschedparam(&sa, &rsp);
+        posix_spawnattr_setflags(&sa, POSIX_SPAWN_SETSCHEDULER | POSIX_SPAWN_SETSCHEDPARAM);
         s->spawn_ns = line_now_ns();
         state(SUP_RESTARTING, nstart > 1 ? "restarting the runtime" : "starting the runtime");
         pid_t pid;
-        int rc = posix_spawn(&pid, cargv[0], &fa, NULL, cargv, NULL);
+        int rc = posix_spawn(&pid, cargv[0], &fa, &sa, cargv, NULL);
         posix_spawn_file_actions_destroy(&fa);
+        posix_spawnattr_destroy(&sa);
+        if (nstart == 1 && !rc)
+            printf("linesup: runtime spawned at SCHED_FIFO %d\n", s->cfg.runtime_priority), fflush(stdout);
         if (rc) {
             line_force_safe(s, SAFE_EXIT);
             line_event(s, "supervisor", "Cannot start %s: %s", cargv[0], strerror(rc));
