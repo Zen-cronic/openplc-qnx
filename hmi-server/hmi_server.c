@@ -12,6 +12,7 @@
  * usage: hmi-server [-b bind-address] [-p port] [-r hmi-folder]   (default 127.0.0.1:8080, ./hmi) */
 #include "line.h"
 #include <arpa/inet.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <signal.h>
@@ -248,11 +249,20 @@ static void *conn_thread(void *arg)
         size_t hlen = (size_t)(eoh - buf) + 4, clen = 0;
         int keep = 1;
         for (char *l = strstr(buf, "\r\n"); l && l < eoh; l = strstr(l + 2, "\r\n")) {
-            if (!strncasecmp(l + 2, "Content-Length:", 15)) clen = strtoul(l + 17, NULL, 10);
+            if (!strncasecmp(l + 2, "Content-Length:", 15)) {
+                /* digits only and no larger than the buffer: strtoul would take
+                 * "-1" as ULONG_MAX, and hlen + clen would wrap */
+                const char *v = l + 17;
+                while (*v == ' ' || *v == '\t') v++;
+                errno = 0;
+                unsigned long cl = (*v >= '0' && *v <= '9') ? strtoul(v, NULL, 10) : ULONG_MAX;
+                if (errno || cl > REQ_MAX) goto done;
+                clen = cl;
+            }
             if (!strncasecmp(l + 2, "Connection:", 11) && strstr(l + 2, "close") && strstr(l + 2, "close") < strstr(l + 2, "\r\n"))
                 keep = 0;
         }
-        if (hlen + clen > REQ_MAX) goto done;
+        if (clen > REQ_MAX - hlen) goto done;
         while (have < hlen + clen) {
             ssize_t r = recv(fd, buf + have, REQ_MAX - have, 0);
             if (r <= 0) goto done;
