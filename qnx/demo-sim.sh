@@ -8,8 +8,10 @@
 # Beats:
 #   1. The Editor-drawn time-based rung (gate_time): the belt slows under load
 #      and the gate fires early; the box is missed. The miss is measured by the encoder.
-#   2. Online change in the same plc_main process to the encoder-position rung
-#      (gate_position); the next box is diverted.
+#   2. Program change in the same plc_main process to the encoder-position rung
+#      (gate_position), with the outputs held so the belt keeps moving (checked
+#      from outside by sampling the HMI backend through the swap); the next box
+#      is diverted.
 #   3. Kill the runtime: the supervisor forces motor off and gate home.
 #   4. The supervisor restarts the runtime; outputs stay safe until Start; Start;
 #      the next box is diverted.
@@ -78,15 +80,28 @@ check "box $id missed" "[.boxes[] | select(.id == $id) | .result] == [\"missed\"
 say "  gate fired at $(field .gate.fired_at_mm) mm by the encoder; the gate is at $(curl -s "$API/config" | jq .sensor_to_gate_mm) mm"
 
 echo
-say "BEAT 2  online change to the encoder-position rung (gate_position), same process"
+say "BEAT 2  program change to the encoder-position rung (gate_position), same process, outputs held"
 pid1=$(r "pidin -f an | awk '/bin\/plc_main/ {print \$1; exit}'")
 t=$(field .t_ms)
+# Sample the belt from outside every 50 ms through the swap.
+SAMPLES=$(mktemp)
+( end=$(( $(date +%s) + 6 )); while [ "$(date +%s)" -lt "$end" ]; do
+    state | jq -r '"\(.plc.state) \(.belt.running)"' >> "$SAMPLES" 2>/dev/null; sleep 0.05; done ) &
+SAMPLER=$!
+sleep 0.3
 if [ -n "${BUILD_RUNG:-}" ]; then "$ROOT/qnx/load-program.sh" gate_position "$IP" | while read -r l; do say "  $l"; done
 else NO_BUILD=1 "$ROOT/qnx/load-program.sh" gate_position "$IP" | while read -r l; do say "  $l"; done; fi
+wait $SAMPLER || true
 pid2=$(r "pidin -f an | awk '/bin\/plc_main/ {print \$1; exit}'")
 wait_for '.plc.state == "RUNNING" and .plc.program == "gate_position"' 5 || true
 check "same plc_main process ($pid1 -> $pid2)" "\"$pid1\" == \"$pid2\""
 check "program gate_position running" '.plc.program == "gate_position" and .plc.state == "RUNNING"'
+n_all=$(wc -l < "$SAMPLES"); n_off=$(grep -c ' false$' "$SAMPLES" || true); n_stopped=$(grep -c -v '^RUNNING' "$SAMPLES" || true)
+if [ "${HOLD:-1}" = 1 ]; then
+    if [ "$n_off" = 0 ] && [ "$n_stopped" -gt 0 ]; then say "  PASS  belt kept moving: $n_all samples, $n_stopped with the PLC stopped for the swap, 0 with the belt off"
+    else say "  FAIL  belt kept moving ($n_all samples, $n_stopped with the PLC stopped, $n_off with the belt off)"; FAIL=1; fi
+else say "  (HOLD=0: $n_off of $n_all samples had the belt off during the swap)"; fi
+rm -f "$SAMPLES"
 read -r id res < <(run_box)
 events_since "$t"
 check "box $id diverted" "[.boxes[] | select(.id == $id) | .result] == [\"diverted\"]"

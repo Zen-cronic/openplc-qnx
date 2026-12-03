@@ -31,7 +31,7 @@
 #define LINE_SHM      "/openplc_line"
 #define LINE_DEV      "/dev/plc"
 #define LINE_MAGIC    0x4f504c4eu   /* "OPLN" */
-#define LINE_VERSION  2
+#define LINE_VERSION  3
 #define LINE_NBOX     8
 #define LINE_NEV      32
 #define LINE_EVLEN    96
@@ -114,6 +114,16 @@ struct line_state {
     uint64_t plc_scans;
     uint32_t scan_period_us, last_scan_us, overruns;
     int32_t  stall_ms;                /* test: the next scan spins this long (a runaway scan) */
+
+    /* program change (qnx/load-program.sh): lineplant holds the outputs at their
+     * last values while the runtime is stopped for the swap, so the belt keeps
+     * moving; the new program's first scan takes them over again */
+    int32_t  hold_req;                /* a hold is active */
+    int32_t  hold_motor, hold_gate;   /* the values held */
+    int32_t  hold_seen_stop;          /* the runtime has left RUNNING since the hold began */
+    int64_t  hold_t0_ns, hold_until_ns;
+    int64_t  hold_last_scan_ns;       /* the old program's last scan */
+    uint32_t swaps, swap_pause_us;    /* completed changes; scan gap of the last one */
 
     /* supervisor */
     int32_t  sup_pid, sup_state, child_pid;

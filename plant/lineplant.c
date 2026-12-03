@@ -2,7 +2,7 @@
  *
  * Tick thread (SCHED_FIFO 60, 1 ms timer pulse): applies the outputs the PLC
  * last wrote (or holds them safe while the supervisor's latch is set or no PLC
- * is running), moves the belt and the boxes, derives the encoder count and the
+ * is running; during a program change it holds their last values), moves the belt and the boxes, derives the encoder count and the
  * two break-beams, measures each gate firing against the encoder, and judges
  * each box at the gate.
  *
@@ -13,6 +13,7 @@
  *   echo start > /dev/plc                operator Start after a runtime restart
  *   echo speed=<mm/s>|run=1|0|clear > /dev/plc
  *   echo stall=<ms> > /dev/plc           test: the PLC's next scan runs away for <ms>
+ *   echo hold=<ms> > /dev/plc            hold the outputs for a program change (at most <ms>)
  * QNX message passing runs each handler at the sender's priority, so a shell's
  * cat never delays the tick or the PLC scan.
  *
@@ -86,10 +87,37 @@ static void tick(double dt, int64_t t)
     static uint32_t enc_hist[SPEED_WIN];
     static unsigned nh;
 
-    /* outputs: the PLC's command only while it runs and the supervisor allows it */
-    int plc_ok = s->plc_state == PLC_RUNNING && !s->safe_latch;
-    int motor = plc_ok ? s->plc_motor_cmd : 0;
-    int gate = plc_ok ? s->plc_gate_cmd : 0;
+    /* program change: hold the outputs at their last values while the runtime
+     * is stopped for the swap. The new program's first scan ends the hold. A
+     * supervisor latch, a runtime fault or the time limit ends it with the
+     * outputs safe. */
+    if (s->hold_req) {
+        if (s->safe_latch || s->plc_state == PLC_FAULT) {
+            s->hold_req = 0;
+            line_event(s, "plant", "Program change interrupted. Outputs safe.");
+        } else if (!s->hold_seen_stop) {
+            if (s->plc_state != PLC_RUNNING) s->hold_seen_stop = 1;
+            else s->hold_last_scan_ns = s->plc_last_scan_ns;
+        } else if (s->plc_state == PLC_RUNNING && s->plc_last_scan_ns > s->hold_last_scan_ns + 1000000LL &&
+                   s->plc_scans > 0) {
+            s->hold_req = 0;
+            s->swaps++;
+            s->swap_pause_us = (uint32_t)((s->plc_last_scan_ns - s->hold_last_scan_ns) / 1000);
+            line_event(s, "plant", "Program changed. Scan paused %.0f ms, outputs held, belt kept moving.",
+                       s->swap_pause_us / 1000.0);
+        }
+        if (s->hold_req && t > s->hold_until_ns) {
+            s->hold_req = 0;
+            line_event(s, "plant", "Program change took too long. Outputs safe.");
+        }
+    }
+
+    /* outputs: the PLC's command only while it runs and the supervisor allows
+     * it, or the held values during a program change */
+    int holding = s->hold_req;
+    int plc_ok = !holding && s->plc_state == PLC_RUNNING && !s->safe_latch;
+    int motor = plc_ok ? s->plc_motor_cmd : holding ? s->hold_motor : 0;
+    int gate = plc_ok ? s->plc_gate_cmd : holding ? s->hold_gate : 0;
     s->motor_out = motor;
     s->gate_out = gate;
     if (gate && !prev_cmd) gate_cmd_since = t;
@@ -225,6 +253,8 @@ static size_t render(char *b, size_t cap)
     P("plc             %s%s%s\n", plc_state_name(s->plc_state), s->program[0] ? ", program " : "", s->program);
     P("supervisor      %s%s\n", sup_state_name(s->sup_state), s->safe_latch ? ", outputs held safe" : "");
     P("restarts        %u\n", s->restarts);
+    if (s->hold_req) P("program change  in progress, outputs held\n");
+    else if (s->swaps) P("program change  last: scan paused %.0f ms, outputs held\n", s->swap_pause_us / 1000.0);
     for (unsigned i = s->box_seq > LINE_NBOX ? s->box_seq - LINE_NBOX : 0; i < s->box_seq; i++) {
         struct line_box *x = &s->boxes[i % LINE_NBOX];
         P("box %-3d         %s at %.0f mm\n", x->id, box_result_name(x->result), x->pos_mm);
@@ -251,6 +281,19 @@ static int command(char *k)
     else if (!strcmp(k, "run") && v) s->run_switch = iv != 0;
     else if (!strcmp(k, "start")) s->start_req = 1;
     else if (!strcmp(k, "stall") && iv > 0) s->stall_ms = iv;
+    else if (!strcmp(k, "hold") && v) {
+        /* hold=<ms>: hold the outputs for a program change, at most <ms>; hold=0 cancels */
+        if (iv > 0 && s->plc_state == PLC_RUNNING && !s->safe_latch) {
+            s->hold_motor = s->motor_out;
+            s->hold_gate = s->gate_out;
+            s->hold_seen_stop = 0;
+            s->hold_last_scan_ns = s->plc_last_scan_ns;
+            s->hold_t0_ns = line_now_ns();
+            s->hold_until_ns = s->hold_t0_ns + (int64_t)iv * 1000000LL;
+            s->hold_req = 1;
+        } else if (iv > 0) rc = EBUSY;
+        else s->hold_req = 0;
+    }
     else if (!strcmp(k, "clear")) {
         memset(s->boxes, 0, sizeof s->boxes);
         s->box_seq = 0;
