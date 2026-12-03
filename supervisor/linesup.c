@@ -74,7 +74,11 @@ static void *watchdog(void *arg)
         pid_t c = child;
         int64_t t = line_now_ns();
         if (c <= 0 || c == tripped || s->plc_pid != c) { if (c <= 0) s->start_req = 0; continue; }
-        int scanning = s->plc_state == PLC_RUNNING && s->plc_last_scan_ns > s->spawn_ns;
+        /* A program (re)start reports RUNNING and zeroes plc_scans before its
+         * first scan, while plc_last_scan_ns still holds the previous program's
+         * last scan: until that first scan the gap is the swap pause, not a
+         * stalled scan. */
+        int scanning = s->plc_state == PLC_RUNNING && s->plc_scans > 0 && s->plc_last_scan_ns > s->spawn_ns;
 
         /* stalled scan: no heartbeat, yet the runtime says it is RUNNING (or has
          * gone silent for 20 watchdog periods) */
