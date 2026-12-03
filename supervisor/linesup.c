@@ -43,7 +43,9 @@ static int runtime_says_running(void)
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
     char buf[64] = "";
     int r = -1;
-    if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0 && write(fd, "STATUS\n", 7) == 7) {
+    /* MSG_NOSIGNAL: a runtime that dies between connect and send must not take
+     * the supervisor down with SIGPIPE */
+    if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0 && send(fd, "STATUS\n", 7, MSG_NOSIGNAL) == 7) {
         ssize_t n = read(fd, buf, sizeof buf - 1);
         if (n > 0) { buf[n] = 0; r = strstr(buf, "STATUS:RUNNING") != NULL; }
     }
