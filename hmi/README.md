@@ -28,7 +28,7 @@ python3 -m http.server 5391 --bind 127.0.0.1
 | `?layout=full`, `compact` or `stacked` | Force a layout. By default the page picks one from the window size: `compact` below 1280 px wide in landscape (the 960x540 film half), `stacked` on narrow portrait screens. |
 | `?theme=cabinet`, `dark` or `print` | Colour options under review. `cabinet` is the default. |
 
-Simulated run, in seconds: box 1 misses at 3.25, program switch 5.0 to 5.8, box 2 diverted at 9.5, runtime killed at 12.0, restart at 15.0, waiting for Start 16.2 to 19.2, box 3 diverted at 20.75.
+Simulated run, in seconds: box 1 misses at 3.05, the belt stops for the program switch from 4.5 to 5.95 (switch 5.0 to 5.8), box 2 diverted at 9.3, runtime killed at 12.0, restart at 15.0, outputs held for Start 16.2 to 19.2, box 3 diverted at 20.7.
 
 ## Selectors for scripted capture
 
@@ -55,17 +55,14 @@ Example: `await page.waitForSelector('#screen[data-state="safe-state"]')`.
 ## Files
 
 - `index.html`, `styles.css`, `app.js`: the page.
-- `config.js`: line geometry (replaced by `GET /api/config` in live mode), program display names, scan panel mode.
+- `config.js`: line geometry, replaced by `GET /api/config` in live mode (gate, window, box, belt, infeed and box start), program display names, scan panel mode.
 - `mock.js`: the simulated run, same payload as `/api/state`.
 - `fonts/`: Barlow Semi Condensed (headings and state words) and B612 (text and numbers), both under the SIL Open Font License (licence files alongside).
 
-## Open questions for the controller side
+## Start and the controller
 
-1. Start button: the page sends `POST /api/start` and enables the button when the supervisor is OK, `plc.state` is `RUNNING` and `belt.running` is false. The contract has no Start yet.
-2. Program switch: is there an endpoint for it, or is the switch only made from the editor? The page shows the switch but has no control for it.
-3. During a switch, does `belt.running` stay true while `plc.state` is `STOPPED`? The page says "The belt kept running" only when it stays true.
-4. Belt slowdown in the demo: is it set from the plant, or should the page offer a control?
-5. Where does the belt start relative to the arrival beam? `config.js` assumes 100 mm before it (`infeed_mm`). Adding it to `/api/config` would remove the guess.
-6. Event text: the page shows `events[].text` as sent, replacing program ids with names. Wording like "Box 2 missed. Gate opened 75 mm early." reads best on camera.
-7. Could `boxes[]` carry `fired_at_mm` and `program` per box? The page now assigns each gate opening to the nearest box that has none yet.
-8. MIME types from `hmi-server` for `.html`, `.css`, `.js`, `.ttf` and `.svg`.
+After a restart the supervisor holds the outputs until an operator presses Start. The page enables Start when `plc.state` is `RUNNING`, `belt.running` is false, `supervisor.state` is `SAFE_STATE` and `supervisor.last_event` says the outputs are held until Start. The button sends `POST /api/start`. If that fails, the page says so under the alarm banner and keeps the button enabled.
+
+Program switches are made from the host (`qnx/load-program.sh`), so the page shows them but has no control for them. The belt slowdown is set with `POST /api/command` (`slowdown=1` or `slowdown=0`) by `qnx/demo-sim.sh`. The page does not offer a control for it.
+
+Each box's gate opening and program come from `boxes[].fired_at_mm` and `boxes[].program`.
