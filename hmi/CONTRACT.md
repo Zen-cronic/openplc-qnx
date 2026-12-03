@@ -9,6 +9,7 @@ The line HMI reads one JSON document. The QNX side (`hmi-server`, C, on the cont
 | `GET /api/state` | One snapshot, `Content-Type: application/json`. |
 | `GET /api/events` | Server-Sent Events, `Content-Type: text/event-stream`. One `event: state` per change, at most 20 per second; `data:` is the same document as `/api/state` on one line. The first event is sent on connect. A `: ping` comment every 5 s keeps idle connections open. `retry: 1000`. |
 | `GET /api/config` | Line geometry, for drawing (additive; see below). |
+| `POST /api/command` | Operator buttons (additive). Body is one of `box`, `start`, `slowdown=1`, `slowdown=0`, plain or as `{"cmd":"start"}`. Answers `{"ok":true}`, or 400 `{"ok":false,"error":"unknown command"}`. `start` releases the outputs after a runtime restart; `slowdown=1` makes every box slow the belt halfway (the repeatable load for the miss); `box` places a box. |
 | `GET /<path>` | Static files from `hmi/`. `GET /` serves `hmi/index.html`. |
 
 The server binds to the controller's address (the QEMU VM on the libvirt NAT during simulation, the Pi on the bench later). There is no auth and no CORS header: the page is served by the same server.
@@ -34,7 +35,7 @@ The server binds to the controller's address (the QEMU VM on the libvirt NAT dur
 | `sensors.arrival` | boolean | Arrival break-beam is blocked. |
 | `sensors.gate` | boolean | Gate break-beam is blocked. |
 | `gate.cmd` | enum | `home` or `divert`: the gate servo command as the gate sees it. |
-| `gate.fired_at_mm` | number or null | Where the box being handled was (mm past the arrival beam) when the gate last went to `divert`. `null` until the first fire. |
+| `gate.fired_at_mm` | number or null | Where the box being handled was (mm past the arrival beam) when the gate last went to `divert`, measured with the encoder: the gate position minus the belt travel between the gate command and that box breaking the gate beam. It updates when both edges are known, so for an early fire it appears when the box reaches the gate beam. `null` until the first measurement. |
 | `boxes[]` | array | Boxes on the belt plus the most recent finished ones, oldest first, at most 8. |
 | `boxes[].id` | integer | Box number, counting from 1 since the plant started. |
 | `boxes[].pos_mm` | number | Leading edge, mm past the arrival beam. A diverted box keeps the position where it left the belt. |
@@ -45,6 +46,8 @@ The server binds to the controller's address (the QEMU VM on the libvirt NAT dur
 | `events[]` | array | Recent line events, oldest first, at most 12. Each is `{t_ms, text}`, `t_ms` on the same clock as the top-level `t_ms`. |
 
 Numbers are plain JSON numbers; no field is ever missing. Booleans are `true`/`false`.
+
+While the PLC runs, `plc.last_scan_us` and the belt fields change every scan, so `/api/events` runs at its 20 per second cap; when nothing changes it sends only the ping.
 
 ## `/api/config` (additive)
 
