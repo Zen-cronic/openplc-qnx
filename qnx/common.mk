@@ -120,7 +120,7 @@ build/bin/lineplant: $(REPO_ROOT)/plant/lineplant.c $(REPO_ROOT)/include/line.h
 
 build/bin/linesup build/bin/linekill: build/bin/%: $(REPO_ROOT)/supervisor/%.c $(REPO_ROOT)/include/line.h
 	@mkdir -p $(dir $@)
-	$(CC_Q) $(QFLAGS) $(LINE_INC) -o $@ $<
+	$(CC_Q) $(QFLAGS) $(LINE_INC) -o $@ $< -lsocket
 
 build/bin/hmi-server: $(REPO_ROOT)/hmi-server/hmi_server.c $(REPO_ROOT)/include/line.h
 	@mkdir -p $(dir $@)
