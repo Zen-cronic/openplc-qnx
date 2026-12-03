@@ -4,9 +4,8 @@ qnxvm/
 *.ifs
 disk-qemu*
 *.qcow2
-# Build output
+# Fetched upstream sources and build output (scripts/fetch-upstream.sh, make -C qnx)
 build/
-build-qnx/
 *.o
 *.d
 *.so
