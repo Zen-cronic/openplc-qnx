@@ -1,0 +1,87 @@
+== scan timing on 192.168.122.118, 2026-12-02 23:26:43 EST, runs of 600 s: load idle
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+CPU:X86_64 Release:8.0.0  FreeMem:830MB/1023MB BootTime:Dec 02 22:38:30 UTC 2026
+Processes: 26, Threads: 139
+Processor1: 10946098 AMD I86 F25M116S1 3294MHz FPU 
+Processor2: 10946098 AMD I86 F25M116S1 3294MHz FPU 
+-- runtime threads (pidin: prio f = SCHED_FIFO)
+     pid tid name                         prio STATE          Blocked                     
+33796119   1 bin/plc_main                  20f NANOSLEEP                                  
+33796119   2 bin/plc_main                  20f NANOSLEEP                                  
+33796119   3 bin/plc_main                  99f NANOSLEEP                                  
+33796119   4 bin/plc_main                  20f REPLY          163853                      
+33796119   6 bin/plc_main                  98f CONDVAR        (0x1587ab8820)              
+33796119   7 bin/plc_main                  48f SEM            3ce4a33a48                  
+[2026-12-03 04:26:14] [INFO] Scheduler set to SCHED_FIFO, priority 20
+[2026-12-03 04:26:14] [INFO] PLC base tick: 10000000 ns across 1 task(s)
+[2026-12-03 04:26:14] [INFO] [task TASK0] SCHED_FIFO priority 48 (IEC priority 1)
+[2026-12-03 04:26:14] [INFO] GCD master-tick dispatcher running (base tick 10000000 ns)
+
+== run: load (600 s)
+STATUS:RUNNING
+plc             RUNNING, program gate_position
+supervisor      OK
+cpuload: 2 threads at SCHED_RR 9 for 610 s
+started 23:26:46
+-- CPU use at the midpoint (top)
+Computing times...2 online CPUs; 27 processes; 142 threads;
+CPU states: 98.8% user, 1.1% kernel
+Memory: 1023M total, 821M avail, page size 4K
+
+      PID   TID PRI STATE    HH:MM:SS    CPU  COMMAND             
+ 34570266     2   9 Run      00:04:57  49.13% cpuload             
+ 34570266     3   9 Rdy      00:04:58  49.02% cpuload             
+        1     5 254 Intr     00:00:50   0.80% kernel              
+        1     6 254 Intr     00:00:52   0.32% kernel              
+ 26988568     2  60 Rcv      00:00:02   0.23% lineplant           
+ 33796119     6  98 CdV      00:00:00   0.13% plc_main            
+ 27013142     2  50 Rcv      00:00:00   0.06% linesup             
+ended 23:36:48
+-- STATS (the runtime's own counters, microseconds)
+{"tasks":[{"name":"TASK0","scan_count":60328,"scan_time_min":0,"scan_time_max":55,"scan_time_avg":1,"cycle_time_min":9683,"cycle_time_max":10314,"cycle_time_avg":10000,"cycle_latency_min":740,"cycle_latency_max":1105,"cycle_latency_avg":798,"overruns":0,"dispatch_delay_min":734,"dispatch_delay_max":1044,"dispatch_delay_avg":792,"wake_latency_min":1,"wake_latency_max":122,"wake_latency_avg":6}],"dispatcher":{"tick_count":60328,"wake_jitter_min":733,"wake_jitter_max":1028,"wake_jitter_avg":791,"cycle_start_time_min":0,"cycle_start_time_max":24,"cycle_start_time_avg":1}}
+SUMMARY load: 60328 scans in 600 s at a 10 ms period; late scans (overruns) 0; scan period min 9.683 ms, max 10.314 ms, avg 10 ms; start latency vs schedule min 0.74 ms, max 1.105 ms, avg 0.798 ms; scan work max 0.055 ms
+
+== run: idle (600 s)
+STATUS:RUNNING
+plc             RUNNING, program gate_position
+supervisor      OK
+started 23:36:50
+-- CPU use at the midpoint (top)
+Computing times...2 online CPUs; 26 processes; 139 threads;
+CPU states: 0.5% user, 1.5% kernel
+Memory: 1023M total, 831M avail, page size 4K
+
+      PID   TID PRI STATE    HH:MM:SS    CPU  COMMAND             
+        1     5 254 Intr     00:01:00   1.09% kernel              
+        1     4 255 Rdy      00:00:10   0.24% kernel              
+ 26988568     2  60 Rcv      00:00:04   0.19% lineplant           
+ 33796119     6  98 CdV      00:00:00   0.16% plc_main            
+        1     6 254 Intr     00:00:54   0.07% kernel              
+        1    13  10 Run      00:00:01   0.06% kernel              
+ 33796119     7  48 Sem      00:00:00   0.04% plc_main            
+ended 23:46:51
+-- STATS (the runtime's own counters, microseconds)
+{"tasks":[{"name":"TASK0","scan_count":60204,"scan_time_min":0,"scan_time_max":1236,"scan_time_avg":3,"cycle_time_min":1031,"cycle_time_max":50635,"cycle_time_avg":9999,"cycle_latency_min":367,"cycle_latency_max":41136,"cycle_latency_avg":529,"overruns":9,"dispatch_delay_min":364,"dispatch_delay_max":41117,"dispatch_delay_avg":503,"wake_latency_min":1,"wake_latency_max":1714,"wake_latency_avg":25}],"dispatcher":{"tick_count":60218,"wake_jitter_min":363,"wake_jitter_max":41110,"wake_jitter_avg":496,"cycle_start_time_min":0,"cycle_start_time_max":189,"cycle_start_time_avg":3}}
+SUMMARY idle: 60204 scans in 600 s at a 10 ms period; late scans (overruns) 9; scan period min 1.031 ms, max 50.635 ms, avg 9.999 ms; start latency vs schedule min 0.367 ms, max 41.136 ms, avg 0.529 ms; scan work max 1.236 ms
+
+== addendum: a program change under full CPU load (2026-12-02, about 23:24 EST, same target)
+The first attempt of this script restarted the program while cpuload was already
+running. The STOP never completed and the supervisor stopped the runtime:
+  [ 20704.201] supervisor: Scan stalled 1003 ms. Runtime stopped. Motor off, gate home.
+Reproduced by hand with cpuload at SCHED_RR 9 and one `plcctl STOP`; pidin 0.5 s later:
+     pid tid name                         prio STATE          Blocked
+31023130   1 bin/plc_main                  20f NANOSLEEP
+31023130   2 bin/plc_main                  20f NANOSLEEP
+31023130   3 bin/plc_main                  99f NANOSLEEP
+31023130   4 bin/plc_main                  20f REPLY          163853
+31023130   5 bin/plc_main                   1o READY
+31023130   6 bin/plc_main                  98f NANOSLEEP
+Thread 5 is OpenPLC's state-change worker at SCHED_OTHER priority 1 (patch 0001), READY
+but below the load, so it never runs. The supervisor then stopped the runtime:
+  [ 20821.486] supervisor: Scan stalled 1001 ms. Runtime stopped. Motor off, gate home.
+  [ 20827.126] supervisor: Runtime restarted (restart 3).          <- once cpuload ended
+Kills under the same load, from `linekill -w 4000`:
+  runtime pid 33632279 killed (signal 9): outputs safe 0.962 ms later (motor off, gate home)
+  runtime not scanning again within 4000 ms
+  runtime pid 33738775 killed (signal 9): outputs safe 1.035 ms later (motor off, gate home)
+  runtime restarted as pid 33796119, scanning 1661.9 ms after the kill
