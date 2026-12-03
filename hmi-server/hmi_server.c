@@ -4,6 +4,7 @@
  *   GET  /api/events   Server-Sent Events: one `state` event per change, at most 20 per second
  *   GET  /api/config   line geometry from config/line.conf
  *   POST /api/command  body `box`, `start`, `slowdown=1` or `slowdown=0`; written to /dev/plc
+ *   POST /api/start    same as the command `start`
  *   GET  /<file>       static files from the HMI folder (`/` -> index.html)
  *
  * Reads the shared line block only; commands go through /dev/plc like a shell's.
@@ -84,7 +85,10 @@ static size_t state_body(char *b, size_t cap)
     unsigned first = s->box_seq > LINE_NBOX ? s->box_seq - LINE_NBOX : 0;
     for (unsigned i = first; i < s->box_seq; i++) {
         struct line_box *x = &s->boxes[i % LINE_NBOX];
-        P("%s{\"id\":%d,\"pos_mm\":%.1f,\"result\":\"%s\"}", i > first ? "," : "", x->id, x->pos_mm, box_result_name(x->result));
+        char fa[24] = "null";
+        if (x->has_fire && x->has_beam) snprintf(fa, sizeof fa, "%.1f", x->fired_at_mm);
+        P("%s{\"id\":%d,\"pos_mm\":%.1f,\"result\":\"%s\",\"fired_at_mm\":%s}", i > first ? "," : "", x->id, x->pos_mm,
+          box_result_name(x->result), fa);
     }
     P("],\"supervisor\":{\"state\":\"%s\",\"restarts\":%u,\"last_event\":\"%s\"},",
       supervised ? sup_state_name(s->sup_state) : "OK", s->restarts, last);
@@ -204,12 +208,12 @@ static void handle(int fd, const char *method, const char *path, const char *bod
         const struct line_cfg *c = &s->cfg;
         int n = snprintf(doc, sizeof doc,
                          "{\"sensor_to_gate_mm\":%.1f,\"divert_window_mm\":%.1f,\"box_len_mm\":%.1f,\"belt_len_mm\":%.1f,"
-                         "\"mm_per_count\":%g,\"nominal_speed_mm_s\":%.1f}",
+                         "\"mm_per_count\":%g,\"nominal_speed_mm_s\":%.1f,\"box_start_mm\":%.1f}",
                          c->sensor_to_gate_mm, c->divert_window_mm, c->box_len_mm, c->belt_len_mm, c->mm_per_count,
-                         c->belt_speed_mm_s);
+                         c->belt_speed_mm_s, c->box_start_mm);
         reply(fd, 200, "OK", "application/json", doc, (size_t)n, keep);
-    } else if (!strcmp(method, "POST") && !strcmp(path, "/api/command")) {
-        int rc = command(body);
+    } else if (!strcmp(method, "POST") && (!strcmp(path, "/api/command") || !strcmp(path, "/api/start"))) {
+        int rc = command(strcmp(path, "/api/start") ? body : "start");
         if (rc == 0) reply(fd, 200, "OK", "application/json", "{\"ok\":true}", 11, keep);
         else if (rc == -1) reply(fd, 400, "Bad Request", "application/json", "{\"ok\":false,\"error\":\"unknown command\"}", 38, keep);
         else reply(fd, 503, "Service Unavailable", "application/json", "{\"ok\":false,\"error\":\"line not running\"}", 39, keep);

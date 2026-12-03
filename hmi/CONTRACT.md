@@ -10,7 +10,8 @@ The line HMI reads one JSON document. The QNX side (`hmi-server`, C, on the cont
 | `GET /api/events` | Server-Sent Events, `Content-Type: text/event-stream`. One `event: state` per change, at most 20 per second; `data:` is the same document as `/api/state` on one line. The first event is sent on connect. A `: ping` comment every 5 s keeps idle connections open. `retry: 1000`. |
 | `GET /api/config` | Line geometry, for drawing (additive; see below). |
 | `POST /api/command` | Operator buttons (additive). Body is one of `box`, `start`, `slowdown=1`, `slowdown=0`, plain or as `{"cmd":"start"}`. Answers `{"ok":true}`, or 400 `{"ok":false,"error":"unknown command"}`. `start` releases the outputs after a runtime restart; `slowdown=1` makes every box slow the belt halfway (the repeatable load for the miss); `box` places a box. |
-| `GET /<path>` | Static files from `hmi/`. `GET /` serves `hmi/index.html`. |
+| `POST /api/start` | Same as `POST /api/command` with `start` (additive). |
+| `GET /<path>` | Static files from `hmi/`. `GET /` serves `hmi/index.html`. Types: `.html` `text/html`, `.css` `text/css`, `.js`/`.mjs` `text/javascript` (all `; charset=utf-8`), `.svg` `image/svg+xml`, `.ttf` `font/ttf`, `.woff2` `font/woff2`, `.woff` `font/woff`, `.otf` `font/otf`, `.png`, `.jpg`, `.ico`, `.json`. |
 
 The server binds to the controller's address (the QEMU VM on the libvirt NAT during simulation, the Pi on the bench later). There is no auth and no CORS header: the page is served by the same server.
 
@@ -39,6 +40,7 @@ The server binds to the controller's address (the QEMU VM on the libvirt NAT dur
 | `boxes[]` | array | Boxes on the belt plus the most recent finished ones, oldest first, at most 8. |
 | `boxes[].id` | integer | Box number, counting from 1 since the plant started. |
 | `boxes[].pos_mm` | number | Leading edge, mm past the arrival beam. A diverted box keeps the position where it left the belt. |
+| `boxes[].fired_at_mm` | number or null | Additive. This box's own encoder-measured gate opening (same meaning as `gate.fired_at_mm`); `null` until the gate fired for it and it reached the gate beam, and stays `null` for a box that `passed`. |
 | `boxes[].result` | enum | `pending` (still before or in the gate window), `diverted` (the gate was in `divert` while the box was in the window), `missed` (the gate fired for this box but not while it was in the window), `passed` (it went through with no gate fire). |
 | `supervisor.state` | enum | `OK` (runtime up and scanning), `SAFE_STATE` (runtime dead or stalled; motor off and gate home are being forced), `RESTARTING` (spawning the runtime, waiting for its first scan). |
 | `supervisor.restarts` | integer | Runtime restarts since the supervisor started. |
@@ -54,8 +56,10 @@ While the PLC runs, `plc.last_scan_us` and the belt fields change every scan, so
 Static per run; read once on page load. Values come from `config/line.conf`.
 
 ```json
-{"sensor_to_gate_mm":300.0,"divert_window_mm":20.0,"box_len_mm":40.0,"belt_len_mm":600.0,"mm_per_count":0.1,"nominal_speed_mm_s":200.0}
+{"sensor_to_gate_mm":300.0,"divert_window_mm":20.0,"box_len_mm":40.0,"belt_len_mm":600.0,"mm_per_count":0.1,"nominal_speed_mm_s":200.0,"box_start_mm":-20.0}
 ```
+
+`box_start_mm` (additive): where a new box's leading edge is placed, mm past the arrival beam (negative = before it). The belt drawn before the arrival beam is the page's choice; the plant only needs `box_start_mm`.
 
 Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the gate at `sensor_to_gate_mm`, and a box is diverted if the gate is in `divert` while the box's leading edge is between `sensor_to_gate_mm` and `sensor_to_gate_mm + divert_window_mm`.
 
@@ -65,3 +69,14 @@ Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the g
 2. `plc.state` goes `RUNNING` → `STOPPED` → `TRANSITIONING` → `RUNNING` with `plc.program` changing to `gate_position`; the next box ends `diverted` with `fired_at_mm` ≈ 300.
 3. The runtime is killed: `plc.state` = `FAULT`, `supervisor.state` = `SAFE_STATE`, `belt.running` = false, `gate.cmd` = `home`.
 4. Restart: `supervisor.state` `RESTARTING` → `OK`, `supervisor.restarts` + 1.
+
+## Answers to the page's open questions (controller side, 2026-12-02)
+
+1. Start: `POST /api/start` (or `/api/command` with `start`). After a restart the supervisor holds the outputs, so the right moment for the button is `plc.state` = `RUNNING`, `belt.running` = false and `supervisor.state` = `SAFE_STATE` with `last_event` = `runtime restarted; outputs held until Start`. `supervisor.state` is not `OK` while held. With `resume_after_restart = auto` in `config/line.conf` it never waits.
+2. Program switch: made from the host with `qnx/load-program.sh <program>` (it builds the module, so it cannot run on the controller). No HMI endpoint.
+3. During a switch the belt stops. OpenPLC's STOP forces every output to 0, so `belt.running` goes false about 0.5 s before `plc.state` reads `STOPPED`, and comes back with the new program. Measured on the simulator: motor off for about 0.6 s, belt back at full speed about 0.15 s after `RUNNING`. Do not say "the belt kept running".
+4. Slowdown: `POST /api/command` with `slowdown=1` or `slowdown=0`. `qnx/demo-sim.sh` sets it before beat 1. The page may offer it.
+5. Infeed: see `box_start_mm` in `/api/config`.
+6. Event wording already reads "Box 2 missed. Gate opened 75 mm early." and "Box 3 diverted. Gate on target (+2 mm)." The number is the run's own measurement.
+7. `boxes[].fired_at_mm` added. Per-box `program` is not available yet; the event "PLC running program X" marks each switch.
+8. Types listed under Endpoints.
