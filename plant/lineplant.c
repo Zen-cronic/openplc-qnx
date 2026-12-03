@@ -410,7 +410,10 @@ static int command(char *k)
         /* hold=<ms>: hold the outputs for a program change, at most <ms>; hold=0 cancels */
         if (iv > 0 && s->plc_state == PLC_RUNNING && !s->safe_latch) {
             s->hold_motor = s->motor_out;
-            s->hold_gate = s->gate_out;
+            /* the gate goes home for the swap: no program can end a divert pulse
+             * while the runtime is stopped, so a held gate would divert every box
+             * that reaches it until the new program's first scan */
+            s->hold_gate = 0;
             s->hold_seen_stop = 0;
             s->hold_last_scan_ns = s->plc_last_scan_ns;
             s->hold_t0_ns = line_now_ns();
