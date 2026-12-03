@@ -19,7 +19,9 @@ qnx_target "${2:-}"
 HOLD=${HOLD:-1}
 HOLD_MS=${HOLD_MS:-3000}
 [ -n "${NO_BUILD:-}" ] || "$ROOT/qnx/build-program.sh" "$NAME" >/dev/null
-SO="$ROOT/qnx/nto-x86_64-o/build/programs/libplc_$NAME.so"
+CPU=${CPU:-x86_64}
+case $CPU in x86_64) VARIANT=nto-x86_64-o ;; aarch64le) VARIANT=nto-aarch64-le ;; *) echo "CPU?"; exit 2 ;; esac
+SO="$ROOT/qnx/$VARIANT/build/programs/libplc_$NAME.so"
 test -f "$SO" || { echo "no built module $SO: run qnx/build-program.sh $NAME"; exit 1; }
 scp -q "${SSH_OPTS[@]}" "$SO" "$T:$QNX_TARGET_DIR/programs/"
 ssh "${SSH_OPTS[@]}" "$T" "N=$NAME HOLD=$HOLD HOLD_MS=$HOLD_MS; cd $QNX_TARGET_DIR"'
