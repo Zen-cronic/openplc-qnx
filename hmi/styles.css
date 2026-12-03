@@ -189,7 +189,6 @@ ul, ol { list-style: none; }
 .line .belt { fill: var(--belt); }
 .line .cleat { stroke: var(--belt-line); stroke-width: 3; }
 .line .hatch-line { stroke: var(--alarm-fill); stroke-width: 3; opacity: 0.55; }
-.line .flow { fill: none; stroke: var(--muted); stroke-width: 2; }
 .line .gate-ref { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 4; }
 .line .gate-ref.solid { stroke-dasharray: none; }
 .line .pulley { fill: var(--rule-strong); }
@@ -223,7 +222,7 @@ ul, ol { list-style: none; }
 
 /* Gate timing */
 .timing-body { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 1.25rem; min-height: 0; flex: 1; }
-.verdict { border-left: 6px solid var(--rule); padding: 0.25rem 0 0.25rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.verdict { border-left: 6px solid var(--rule); padding: 0.25rem 0 0.25rem 1rem; align-self: start; display: flex; flex-direction: column; gap: 0.5rem; }
 .verdict[data-result="missed"] { border-color: var(--warn-fill); }
 .verdict[data-result="diverted"] { border-color: var(--ink); }
 .verdict-box { font-size: 1.125rem; color: var(--muted); }
@@ -233,14 +232,14 @@ ul, ol { list-style: none; }
 
 .right { display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; }
 .strip figcaption { font-size: 0.8125rem; color: var(--muted); margin-bottom: 0.2rem; }
-.strip svg { width: 100%; height: auto; max-height: 7rem; display: block; }
+.strip svg { width: 100%; height: auto; max-height: 8.5rem; display: block; }
 .strip .win { fill: var(--ink); opacity: 0.14; }
 .strip .axis { stroke: var(--muted); stroke-width: 1.5; }
 .strip .gate { stroke: var(--ink); stroke-width: 2; }
 .strip text { font-family: var(--f-text); fill: var(--muted); font-size: 14px; text-anchor: middle; }
 .strip text.strong { fill: var(--ink); font-weight: 700; }
 .strip .dot rect { fill: var(--box); stroke: var(--ink); stroke-width: 2; }
-.strip .dot text { fill: var(--ink); font-weight: 700; font-size: 14px; }
+.strip .dot text { fill: var(--ink); font-weight: 700; font-size: 17px; }
 .strip .dot.missed rect { fill: var(--warn-fill); stroke: var(--on-warn); }
 .strip .dot.missed text { fill: var(--on-warn); }
 .strip .dot.diverted rect { fill: var(--ink); }
@@ -324,6 +323,8 @@ ul, ol { list-style: none; }
 .events li[data-level="warn"] span { font-weight: 700; }
 .events li[data-level="warn"] span::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.45em; background: var(--warn-fill); border: 1.5px solid var(--on-warn); vertical-align: -0.05em; }
 .events li[data-level="info"] span { color: var(--info-text); }
+.events li[data-level="info"] span::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.45em; background: var(--info-fill); vertical-align: -0.05em; }
+.events li[data-level="alarm"] span::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.45em; background: var(--alarm-fill); vertical-align: -0.05em; }
 
 /* Status bar */
 .statusbar {

@@ -121,8 +121,7 @@
     el('line', { x1: -12, y1: Y.railTop, x2: xEnd + 12, y2: Y.railTop, class: 'rail' }, svg);
     el('line', { x1: -12, y1: Y.railBot, x2: chuteX, y2: Y.railBot, class: 'rail' }, svg);
     el('line', { x1: chuteX + 150, y1: Y.railBot, x2: xEnd + 12, y2: Y.railBot, class: 'rail' }, svg);
-    text(xBeam + 30, Y.railBot + 28, 'Belt travel', 't-label', svg, 'start');
-    el('path', { d: `M${xBeam + 165},${Y.railBot + 22} h60 m-10,-6 l10,6 l-10,6`, class: 'flow' }, svg);
+    text(xBeam + 30, Y.railBot + 28, 'Belt runs left to right', 't-label', svg, 'start');
     parts.safe = el('rect', { x: 0, y: Y.beltTop, width: xEnd, height: Y.beltBot - Y.beltTop, class: 'safe-cover', visibility: 'hidden' }, svg);
 
     // Divert window on the belt: the box's leading edge must be here while the gate is open
@@ -162,7 +161,6 @@
       if (big && v >= 0) text(X(v), Y.ruler + 30, String(v), 't-num', r);
     }
     text(xEnd + 40, Y.ruler + 30, 'mm', 't-num', r, 'start');
-    el('rect', { x: xGate, y: Y.ruler - 8, width: win, height: 8, class: 'window' }, svg);
     el('line', { x1: xGate, y1: Y.railBot + Y.chute + 2, x2: xGate, y2: Y.ruler, class: 'gate-ref solid' }, svg);
 
     // Tag under the ruler: where the gate opened
@@ -240,7 +238,7 @@
     }
     if (p && f.supervisor.restarts > p.supervisor.restarts) restartAt = f.t_ms;
     if (p && f.plc.overruns > p.plc.overruns) lateUntil = f.t_ms + 10000;
-    if (f.plc.state === 'RUNNING' || f.plc.state === 'TRANSITIONING') trend.push({ t: f.t_ms, us: f.plc.last_scan_us });
+    if (f.plc.state === 'RUNNING' && f.plc.last_scan_us > 0) trend.push({ t: f.t_ms, us: f.plc.last_scan_us });
     while (trend.length && trend[0].t < f.t_ms - 30000) trend.shift();
     prev = f;
   }
@@ -267,7 +265,7 @@
     if (f.supervisor.state === 'SAFE_STATE') return { level: 'alarm', tag: 'Safe state', text: 'The PLC runtime stopped. The supervisor is holding the belt off and the gate closed.', short: 'Runtime stopped. Outputs held safe.' };
     if (f.plc.state === 'FAULT') return { level: 'alarm', tag: 'PLC fault', text: 'The PLC runtime stopped responding.', short: 'Runtime not responding' };
     if (f.supervisor.state === 'RESTARTING') return { level: 'warn', tag: 'Restarting', text: 'The supervisor is starting the runtime again. Outputs stay safe until it runs.', short: 'Restarting the runtime' };
-    if (b === 'waiting-start') return { level: 'info', tag: 'Press Start', text: 'The runtime is back. The belt waits for an operator to press Start.', short: 'Runtime back. Press Start.' };
+    if (b === 'waiting-start') return { level: 'info', tag: 'Press Start', text: 'The runtime is back. The belt waits for an operator to press Start.', short: 'Runtime back. Belt waits for Start.' };
     if (f.plc.state === 'TRANSITIONING') return { level: 'info', tag: 'Switching program', text: 'Loading a new program. The belt keeps running.', short: 'New program loading. Belt running.' };
     if (f.plc.state === 'STOPPED') {
       const run = f.belt.running ? ' The belt is still running.' : '';
@@ -344,8 +342,8 @@
       parts.gapLine.setAttribute('visibility', ok ? 'hidden' : 'visible');
       const label = ok ? `Gate opened at ${Math.round(latest.fired)} mm` : `Gate opened at ${Math.round(latest.fired)} mm, ${offBy(err)}`;
       parts.fireTagText.textContent = label;
-      let w = label.length * 9.4 + 24;
-      try { w = parts.fireTagText.getComputedTextLength() + 28 || w; } catch (e) { /* keep the estimate */ }
+      let w = label.length * 9.4 + 36;
+      try { w = parts.fireTagText.getComputedTextLength() + 36 || w; } catch (e) { /* keep the estimate */ }
       const tx = Math.max(0, Math.min(X(beltEnd()) - w, xf - w / 2));
       parts.fireTagRect.setAttribute('x', tx); parts.fireTagRect.setAttribute('width', w);
       parts.fireTagText.setAttribute('x', tx + w / 2);
@@ -359,7 +357,7 @@
       const big = $('verdict-big');
       if (big.dataset.html !== html) { big.innerHTML = html; big.dataset.html = html; }
       let why;
-      if (latest.result === 'missed') why = `The gate opened at ${mm(latest.fired)}, before the box reached it at ${mm(layout.gate_mm)}. The paddle had closed again when the box arrived, so it went past.`;
+      if (latest.result === 'missed') why = `The gate opened at ${mm(latest.fired)}, before the box reached it at ${mm(layout.gate_mm)}. The gate had closed again when the box arrived, so the box went past.`;
       else if (latest.result === 'diverted') why = `The gate opened at ${mm(latest.fired)}, within ${layout.window_mm} mm of the gate. The box went into the chute.`;
       else why = `The gate opened at ${mm(latest.fired)}. Box ${latest.id} is still on its way to the gate.`;
       setText('verdict-why', why);
@@ -373,7 +371,7 @@
 
     // Box table, newest first
     const tbody = $('box-rows');
-    const rows = [...history.values()].filter(h => h.fired != null || h.result !== 'pending').sort((x, y) => y.order - x.order).slice(0, 5);
+    const rows = [...history.values()].filter(h => h.fired != null || h.result !== 'pending').sort((x, y) => y.order - x.order).slice(0, 3);
     const html = rows.length ? rows.map(h => {
       const err = h.fired != null ? h.fired - layout.gate_mm : null;
       return `<tr data-result="${h.result}"><td class="num">${h.id}</td><td>${progName(h.program)}</td>` +
@@ -398,7 +396,7 @@
     setText('film-program', loading ? loading.querySelector('.pname').textContent : progName(f.plc.program));
     $('film-program').classList.toggle('loading', !!loading);
     const note = $('switch-note');
-    if (lastSwitch) {
+    if (lastSwitch && f.t_ms - lastSwitch.t_ms < 30000) {
       note.hidden = false;
       setText('switch-note', `Switched to ${progName(lastSwitch.to).toLowerCase()} at ${clock(lastSwitch.t_ms, true)}. ${lastSwitch.beltKept ? 'The belt kept running.' : 'The belt stopped during the switch.'}`);
     } else note.hidden = true;
@@ -437,7 +435,7 @@
     const counts = { diverted: 0, missed: 0, passed: 0 };
     for (const h of history.values()) if (counts[h.result] != null) counts[h.result]++;
     setText('tally', `${counts.diverted} diverted, ${counts.missed} missed, ${counts.passed} passed`);
-    setText('source-text', useMock ? 'Simulated data, replayed in the browser' : `Live from the controller at ${location.host}`);
+    setText('source-text', useMock ? '' : `Controller at ${location.host}`);
   }
 
   // Where the gate opened for each recent box, against the gate window
@@ -450,24 +448,25 @@
     if (s.dataset.key === key) return;
     s.dataset.key = key;
     s.textContent = '';
-    el('rect', { x: X(layout.gate_mm), y: 8, width: X(layout.gate_mm + layout.window_mm) - X(layout.gate_mm), height: 64, class: 'win' }, s);
-    el('line', { x1: x0, y1: 72, x2: x1, y2: 72, class: 'axis' }, s);
+    const AX = 124;
+    el('rect', { x: X(layout.gate_mm), y: 8, width: X(layout.gate_mm + layout.window_mm) - X(layout.gate_mm), height: AX - 8, class: 'win' }, s);
+    el('line', { x1: x0, y1: AX, x2: x1, y2: AX, class: 'axis' }, s);
     for (let v = lo; v <= hi; v += 25) {
-      el('line', { x1: X(v), y1: 72, x2: X(v), y2: v % 50 === 0 ? 80 : 76, class: 'axis' }, s);
-      if (v % 50 === 0) text(X(v), 96, `${v}`, 'lbl', s);
+      el('line', { x1: X(v), y1: AX, x2: X(v), y2: v % 50 === 0 ? AX + 8 : AX + 4, class: 'axis' }, s);
+      if (v % 50 === 0) text(X(v), AX + 28, `${v}`, 'lbl', s);
     }
-    el('line', { x1: X(layout.gate_mm), y1: 4, x2: X(layout.gate_mm), y2: 72, class: 'gate' }, s);
+    el('line', { x1: X(layout.gate_mm), y1: 4, x2: X(layout.gate_mm), y2: AX, class: 'gate' }, s);
     text(X(layout.gate_mm + layout.window_mm) + 8, 22, 'Gate', 'lbl strong', s, 'start');
     const placed = [];
     rows.forEach(h => {
       const x = X(h.fired);
       let lane = 0;
-      while (placed.some(p => p.lane === lane && Math.abs(p.x - x) < 26)) lane++;
+      while (placed.some(p => p.lane === lane && Math.abs(p.x - x) < 32)) lane++;
       placed.push({ x, lane });
-      const y = 56 - lane * 26;
+      const y = AX - 20 - lane * 34;
       const g = el('g', { class: `dot ${h.result}` }, s);
-      el('rect', { x: x - 11, y: y - 11, width: 22, height: 22, rx: 2 }, g);
-      text(x, y + 5, String(h.id), 'id', g);
+      el('rect', { x: x - 14, y: y - 14, width: 28, height: 28, rx: 2 }, g);
+      text(x, y + 6, String(h.id), 'id', g);
     });
   }
 
@@ -483,16 +482,22 @@
     if (ul.dataset.html !== html) { ul.innerHTML = html; ul.dataset.html = html; }
   }
 
+  // Scan time trend. A stretch with no scans is left as a gap, not joined up.
   function drawTrend(f) {
     const s = $('scan-trend');
     if (!trend.length) { s.textContent = ''; setText('scan-max', '--'); return; }
     const max = Math.max(...trend.map(p => p.us));
     const top = Math.max(100, Math.ceil(max * 1.25 / 50) * 50);
-    const t0 = f.t_ms - 30000;
-    const pts = trend.map(p => `${(((p.t - t0) / 30000) * 300).toFixed(1)},${(60 - (p.us / top) * 56).toFixed(1)}`).join(' ');
-    let pl = s.querySelector('polyline');
-    if (!pl) pl = el('polyline', {}, s);
-    pl.setAttribute('points', pts);
+    const span = Math.min(30000, Math.max(5000, f.t_ms - trend[0].t));
+    const t0 = f.t_ms - span;
+    const segs = [[]];
+    trend.forEach((p, i) => {
+      if (i && p.t - trend[i - 1].t > 500) segs.push([]);
+      segs[segs.length - 1].push(`${(((p.t - t0) / span) * 300).toFixed(1)},${(60 - (p.us / top) * 56).toFixed(1)}`);
+    });
+    s.textContent = '';
+    for (const seg of segs) el('polyline', { points: seg.join(' ') }, s);
+    setText('scan-span', `Scan time, last ${Math.round(span / 1000)} s`);
     setText('scan-max', `highest ${Math.round(max)} µs`);
   }
 
@@ -506,7 +511,7 @@
       if (cut || li.getBoundingClientRect().bottom > bottom + 1) { cut = true; li.hidden = true; }
     }
   }
-  if (document.fonts) document.fonts.ready.then(clipLog);
+  if (document.fonts) document.fonts.ready.then(() => { if (lastFrame) render(lastFrame, false); clipLog(); });
   addEventListener('resize', clipLog);
 
   function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }

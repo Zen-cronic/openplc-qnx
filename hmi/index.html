@@ -62,7 +62,7 @@
         <div class="right">
           <figure class="strip">
             <figcaption>Where the gate opened, by box (mm along the belt)</figcaption>
-            <svg id="fire-strip" viewBox="0 0 640 104" role="img" aria-label="Where the gate opened for each recent box, compared with the gate"></svg>
+            <svg id="fire-strip" viewBox="0 0 640 160" role="img" aria-label="Where the gate opened for each recent box, compared with the gate"></svg>
           </figure>
           <table class="boxes">
             <caption>Last boxes at the gate</caption>
@@ -100,7 +100,7 @@
         </dl>
         <figure class="trend">
           <svg id="scan-trend" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Scan time over the last 30 seconds"></svg>
-          <figcaption><span>Scan time, last 30 s</span><span class="num" id="scan-max">--</span></figcaption>
+          <figcaption><span id="scan-span">Scan time</span><span class="num" id="scan-max">--</span></figcaption>
         </figure>
       </section>
 
@@ -126,7 +126,7 @@
   </main>
 
   <footer class="statusbar">
-    <span id="source-text">Waiting for data</span>
+    <span id="source-text"></span>
     <span>Tally <span class="num" id="tally">--</span></span>
   </footer>
 </div>
