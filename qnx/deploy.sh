@@ -11,9 +11,13 @@ T=root@$IP
 case $CPU in x86_64) VARIANT=nto-x86_64-o ;; aarch64le) VARIANT=nto-aarch64-le ;; *) echo "CPU?"; exit 2 ;; esac
 source ~/qnx800/qnxsdp-env.sh >/dev/null
 "$ROOT/scripts/fetch-upstream.sh" >/dev/null
-make -s -C "$ROOT/qnx/$VARIANT" -j8 stage 2>&1 | grep -v 'warning: \(overriding\|ignoring\)' || true
+if ! make -s -C "$ROOT/qnx/$VARIANT" -j8 stage > "$ROOT/build/make-$CPU.log" 2>&1; then
+    grep -v 'warning: \(overriding\|ignoring\)' "$ROOT/build/make-$CPU.log" | tail -20; exit 1
+fi
 S="$ROOT/build/stage/$CPU"
-test -x "$S/bin/plc_main"
+for b in plc_main lineplant linesup linekill hmi-server plcctl; do test -x "$S/bin/$b" || { echo "missing $b"; exit 1; }; done
+# Stop the line first: QNX will not overwrite a binary or library that is loaded.
+ssh "${O[@]}" $T 'slay -f hmi-server linesup plc_main lineplant 2>/dev/null; sleep 0.5' || true
 ssh "${O[@]}" $T 'mkdir -p /data/plc/bin /data/plc/lib /data/plc/plugins /data/plc/programs /data/plc/run /data/plc/build /data/plc/config /data/plc/hmi'
 scp -q "${O[@]}" "$S"/bin/* $T:/data/plc/bin/
 scp -q "${O[@]}" "$S"/lib/* $T:/data/plc/lib/

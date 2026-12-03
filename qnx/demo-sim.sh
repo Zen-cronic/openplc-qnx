@@ -1,0 +1,123 @@
+#!/bin/bash
+# The four demo beats, end to end, on the QEMU target with the simulated conveyor.
+#   qnx/demo-sim.sh [target-ip]
+#   NO_DEPLOY=1      skip the build and copy (use what is on the target)
+#   BUILD_RUNG=1     rebuild gate_position through the Editor CLI in beat 2
+#   SUPERVISOR=0     run plc_main without linesup (beats 3 and 4 are skipped)
+#   KEEP=1           leave the line running at the end (for the HMI)
+# Beats:
+#   1. The Editor-drawn time-based rung (gate_time): the belt slows under load
+#      and the gate fires early; the box is missed. The miss is measured by the encoder.
+#   2. Online change in the same plc_main process to the encoder-position rung
+#      (gate_position); the next box is diverted.
+#   3. Kill the runtime: the supervisor forces motor off and gate home.
+#   4. The supervisor restarts the runtime; outputs stay safe until Start; Start;
+#      the next box is diverted.
+# Every check reads the HMI backend (/api/state); exit status 0 only if all beats pass.
+set -euo pipefail
+IP=${1:-${QNX_TARGET_IP:-192.168.122.118}}
+PORT=${HMI_PORT:-8080}
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+O=(-o BatchMode=yes -o UserKnownHostsFile="$HOME/.ssh/known_hosts_qnxvm")
+API="http://$IP:$PORT/api"
+T0=$(date +%s.%N)
+FAIL=0
+
+ts() { printf '[%s +%6.2fs] ' "$(date '+%H:%M:%S')" "$(echo "$(date +%s.%N) - $T0" | bc)"; }
+say() { ts; echo "$*"; }
+r() { ssh "${O[@]}" root@$IP "cd /data/plc && $*"; }
+state() { curl -s --max-time 2 "$API/state"; }
+field() { state | jq -r "$1"; }
+check() {  # check <label> <jq expression that must be true>
+    if [ "$(state | jq -r "$2")" = "true" ]; then say "  PASS  $1"; else say "  FAIL  $1  ($(state | jq -c "$2 // ."))"; FAIL=1; fi
+}
+# Place a box and wait until the plant has judged it; prints its result.
+run_box() {
+    local before id
+    before=$(field '[.boxes[].id] | max // 0')
+    curl -s --max-time 2 -X POST --data box "$API/command" >/dev/null
+    id=$((before + 1))
+    for _ in $(seq 1 100); do
+        res=$(field ".boxes[] | select(.id == $id) | .result")
+        [ -n "$res" ] && [ "$res" != pending ] && break
+        sleep 0.1
+    done
+    echo "$id $res"
+}
+# Wait until a jq expression on /api/state is true (up to $2 seconds).
+wait_for() {
+    for _ in $(seq 1 $(( ${2:-5} * 10 ))); do [ "$(state | jq -r "$1")" = "true" ] && return 0; sleep 0.1; done
+    return 1
+}
+events_since() { state | jq -r --argjson t "$1" '.events[] | select(.t_ms > $t) | "        " + .text'; }
+
+[ -n "${NO_DEPLOY:-}" ] || { say "build and deploy to $IP"; "$ROOT/qnx/deploy.sh" "$IP" | tail -1; }
+
+say "start the line: lineplant, linesup (SUPERVISOR=${SUPERVISOR:-1}), plc_main with gate_time, hmi-server on $IP:$PORT"
+SUP=${SUPERVISOR:-1}
+r "slay -f hmi-server linesup plc_main lineplant 2>/dev/null; sleep 0.5; rm -f /dev/shmem/openplc_line
+printf 'conveyor,./plugins/libconveyor_plugin.so,1,1,./plugins/conveyor.json,\n' > plugins.conf; echo '{}' > plugins/conveyor.json
+rm -f build/libplc_*.so; cp programs/libplc_gate_time.so build/; rm -f plc_main.log plant.log sup.log hmi.log
+export LD_LIBRARY_PATH=/data/plc/lib
+(bin/lineplant -c config/line.conf > plant.log 2>&1 &); sleep 0.3
+if [ $SUP = 1 ]; then (bin/linesup -l plc_main.log -- bin/plc_main --print-logs > sup.log 2>&1 &)
+else (bin/plc_main --print-logs > plc_main.log 2>&1 &); fi
+(bin/hmi-server -b $IP -p $PORT -r hmi > hmi.log 2>&1 &)"
+wait_for '.plc.state == "RUNNING" and .belt.running' 10 || { say "line did not come up"; r "tail -20 plc_main.log"; exit 1; }
+say "line up: $(field '"PLC " + .plc.state + ", program " + .plc.program + ", belt " + (.belt.speed_mm_s|tostring) + " mm/s"')"
+
+echo
+say "BEAT 1  time-based rung (gate_time), belt slows to $(r "grep -E '^slow_speed' config/line.conf" | awk '{print $3}') mm/s under load"
+curl -s --max-time 2 -X POST --data slowdown=1 "$API/command" >/dev/null
+t=$(field .t_ms)
+read -r id res < <(run_box)
+events_since "$t"
+check "box $id missed" "[.boxes[] | select(.id == $id) | .result] == [\"missed\"]"
+say "  gate fired at $(field .gate.fired_at_mm) mm by the encoder; the gate is at $(curl -s "$API/config" | jq .sensor_to_gate_mm) mm"
+
+echo
+say "BEAT 2  online change to the encoder-position rung (gate_position), same process"
+pid1=$(r "pidin -f an | awk '/bin\/plc_main/ {print \$1; exit}'")
+t=$(field .t_ms)
+if [ -n "${BUILD_RUNG:-}" ]; then "$ROOT/qnx/load-program.sh" gate_position "$IP" | while read -r l; do say "  $l"; done
+else NO_BUILD=1 "$ROOT/qnx/load-program.sh" gate_position "$IP" | while read -r l; do say "  $l"; done; fi
+pid2=$(r "pidin -f an | awk '/bin\/plc_main/ {print \$1; exit}'")
+wait_for '.plc.state == "RUNNING" and .plc.program == "gate_position"' 5 || true
+check "same plc_main process ($pid1 -> $pid2)" "\"$pid1\" == \"$pid2\""
+check "program gate_position running" '.plc.program == "gate_position" and .plc.state == "RUNNING"'
+read -r id res < <(run_box)
+events_since "$t"
+check "box $id diverted" "[.boxes[] | select(.id == $id) | .result] == [\"diverted\"]"
+
+if [ "$SUP" = 1 ]; then
+    echo
+    say "BEAT 3  kill the runtime"
+    t=$(field .t_ms)
+    r "bin/linekill" | while read -r l; do say "  $l"; done
+    sleep 0.2
+    events_since "$t"
+    check "outputs safe: motor off, gate home" '(.belt.running | not) and .gate.cmd == "home"'
+    check "supervisor SAFE_STATE, PLC FAULT" '.supervisor.state == "SAFE_STATE" and .plc.state == "FAULT"'
+
+    echo
+    say "BEAT 4  restart"
+    t=$(field .t_ms)
+    wait_for '.plc.state == "RUNNING"' 10 || true
+    events_since "$t"
+    check "runtime restarted, outputs held until Start" '.plc.state == "RUNNING" and (.belt.running | not) and .supervisor.state == "SAFE_STATE"'
+    say "  Start"
+    t=$(field .t_ms)
+    curl -s --max-time 2 -X POST --data start "$API/command" >/dev/null
+    wait_for '.supervisor.state == "OK" and .belt.running' 3 || true
+    check "supervisor OK, belt running, restarts $(field .supervisor.restarts)" '.supervisor.state == "OK" and .belt.running'
+    read -r id res < <(run_box)
+    events_since "$t"
+    check "box $id diverted after the restart" "[.boxes[] | select(.id == $id) | .result] == [\"diverted\"]"
+fi
+
+echo
+[ -n "${KEEP:-}" ] || r "slay -f hmi-server linesup plc_main lineplant 2>/dev/null" || true
+say "$("$ROOT/qnx/upstream-tests.sh")"
+if [ $FAIL = 0 ]; then say "ALL BEATS PASS"; else say "SOME BEATS FAILED"; fi
+[ -n "${KEEP:-}" ] && say "line left running; HMI at http://$IP:$PORT/"
+exit $FAIL
