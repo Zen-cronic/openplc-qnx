@@ -74,7 +74,7 @@ PLUGIN_INC = -I$(OPENPLC_SRC)/drivers -I$(OPENPLC_SRC)/plc_app -I$(OPENPLC_SRC)/
 PLUGINS   = $(patsubst $(QNX_DIR)/plugins/%_plugin.c,build/plugins/lib%_plugin.so,$(wildcard $(QNX_DIR)/plugins/*_plugin.c))
 # plcio_rm (the port trial's /dev/plc/in0, out0) is not built by default, so
 # /dev/plc has one owner: lineplant. WITH_PLCIO_RM=1 builds it.
-TOOLS     = build/bin/plcctl $(if $(WITH_PLCIO_RM),build/bin/plcio_rm)
+TOOLS     = build/bin/plcctl build/bin/cpuload $(if $(WITH_PLCIO_RM),build/bin/plcio_rm)
 LINE_BINS = $(if $(wildcard $(REPO_ROOT)/plant/lineplant.c),build/bin/lineplant) \
 	$(if $(wildcard $(REPO_ROOT)/supervisor/linesup.c),build/bin/linesup build/bin/linekill) \
 	$(if $(wildcard $(REPO_ROOT)/hmi-server/hmi_server.c),build/bin/hmi-server)
@@ -111,6 +111,10 @@ build/plugins/lib%_plugin.so: $(QNX_DIR)/plugins/%_plugin.c $(wildcard $(REPO_RO
 build/bin/plcctl: $(QNX_DIR)/tools/plcctl.c
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) -o $@ $< -lsocket
+
+build/bin/cpuload: $(QNX_DIR)/tools/cpuload.c
+	@mkdir -p $(dir $@)
+	$(CC_Q) $(QFLAGS) -o $@ $<
 
 build/bin/plcio_rm: $(QNX_DIR)/tools/plcio_rm.c
 	@mkdir -p $(dir $@)
