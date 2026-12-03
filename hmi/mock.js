@@ -98,7 +98,7 @@
       if (gateCmd === 'divert' && t >= gateUntil) gateCmd = 'home';
       for (let k = boxes.length - 1; k >= 0; k--) {
         const b = boxes[k];
-        if (b.pos > L.belt_mm - L.infeed_mm + 60 || (b.result !== 'pending' && t - b.doneT > 14)) boxes.splice(k, 1);
+        if (b.pos > L.belt_mm + 60 || (b.result !== 'pending' && t - b.doneT > 14)) boxes.splice(k, 1);
       }
 
       const covers = x => boxes.some(b => b.result !== 'diverted' && b.pos >= x && b.pos - L.box_mm <= x);

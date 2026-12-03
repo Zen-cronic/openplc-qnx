@@ -100,12 +100,13 @@
   // Positions are mm past the arrival beam (CONTRACT.md). The belt is drawn 800 units wide whatever its length.
   let K = 1, X0 = 0;
   const X = v => (v + X0) * K;
-  const beltEnd = () => layout.belt_mm - layout.infeed_mm;
+  // The plant drops a box once its leading edge passes belt_mm past the arrival beam
+  const beltEnd = () => layout.belt_mm;
 
   function buildLine() {
     svg.textContent = '';
     const L = layout;
-    K = 800 / L.belt_mm; X0 = L.infeed_mm;
+    K = 800 / (L.belt_mm + L.infeed_mm); X0 = L.infeed_mm;
     const xEnd = X(beltEnd()), xGate = X(L.gate_mm), xBeam = X(0), win = L.window_mm * K;
     svg.setAttribute('viewBox', `-24 0 ${xEnd + 132} 340`);
     setText('gate-mm-label', String(Math.round(L.gate_mm)));
