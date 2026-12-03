@@ -1,0 +1,43 @@
+== Second loaded run, with the H1 build (runtime I/O through devctl on /dev/plc, ac77336), 2026-12-03 00:09-00:19 EST, same QEMU target
+== scan timing on 192.168.122.118, 2026-12-03 00:09:35 EST, runs of 600 s: load
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+CPU:X86_64 Release:8.0.0  FreeMem:829MB/1023MB BootTime:Dec 02 22:38:30 UTC 2026
+Processes: 26, Threads: 139
+Processor1: 10946098 AMD I86 F25M116S1 3294MHz FPU 
+Processor2: 10946098 AMD I86 F25M116S1 3294MHz FPU 
+-- runtime threads (pidin: prio f = SCHED_FIFO)
+     pid tid name                         prio STATE          Blocked                     
+77713410   1 bin/plc_main                  20f NANOSLEEP                                  
+77713410   2 bin/plc_main                  20f NANOSLEEP                                  
+77713410   3 bin/plc_main                  99f NANOSLEEP                                  
+77713410   4 bin/plc_main                  20f REPLY          163853                      
+77713410   6 bin/plc_main                  98f CONDVAR        (0x41acab1820)              
+77713410   7 bin/plc_main                  48f SEM            27d2130a48                  
+[2026-12-03 05:09:29] [INFO] [CONVEYOR] init: /dev/plc, base tick 20000000 ns
+[2026-12-03 05:09:29] [INFO] Scheduler set to SCHED_FIFO, priority 20
+[2026-12-03 05:09:29] [INFO] PLC base tick: 10000000 ns across 1 task(s)
+[2026-12-03 05:09:29] [INFO] [task TASK0] SCHED_FIFO priority 48 (IEC priority 1)
+
+== run: load (600 s)
+STATUS:RUNNING
+plc             RUNNING, program gate_position
+supervisor      OK
+cpuload: 2 threads at SCHED_RR 9 for 610 s
+started 00:09:39
+-- CPU use at the midpoint (top)
+Computing times...2 online CPUs; 27 processes; 142 threads;
+CPU states: 99.1% user, 0.8% kernel
+Memory: 1023M total, 821M avail, page size 4K
+
+      PID   TID PRI STATE    HH:MM:SS    CPU  COMMAND             
+ 78430234     3   9 Rdy      00:04:57  49.39% cpuload             
+ 78430234     2   9 Run      00:04:57  49.25% cpuload             
+        1     6 254 Intr     00:01:05   0.55% kernel              
+        1     5 254 Intr     00:01:42   0.24% kernel              
+ 76791830     2  60 Rcv      00:00:01   0.13% lineplant           
+   163853    20  21 CdV      00:00:14   0.10% io-sock             
+ 77713410     6  98 CdV      00:00:00   0.08% plc_main            
+ended 00:19:40
+-- STATS (the runtime's own counters, microseconds)
+{"tasks":[{"name":"TASK0","scan_count":60329,"scan_time_min":0,"scan_time_max":139,"scan_time_avg":1,"cycle_time_min":3788,"cycle_time_max":16263,"cycle_time_avg":10000,"cycle_latency_min":382,"cycle_latency_max":6688,"cycle_latency_avg":457,"overruns":0,"dispatch_delay_min":379,"dispatch_delay_max":6663,"dispatch_delay_avg":450,"wake_latency_min":1,"wake_latency_max":148,"wake_latency_avg":7}],"dispatcher":{"tick_count":60329,"wake_jitter_min":374,"wake_jitter_max":6631,"wake_jitter_avg":436,"cycle_start_time_min":2,"cycle_start_time_max":195,"cycle_start_time_avg":12}}
+SUMMARY load: 60329 scans in 600 s at a 10 ms period; late scans (overruns) 0; scan period min 3.788 ms, max 16.263 ms, avg 10 ms; start latency vs schedule min 0.382 ms, max 6.688 ms, avg 0.457 ms; scan work max 0.139 ms

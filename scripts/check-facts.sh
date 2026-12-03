@@ -10,18 +10,24 @@ cd "$ROOT"
 
 # reference -> text that must appear in those lines
 declare -A WANT=(
-  [plant/lineplant.c:69-78]='measured('
-  [plant/lineplant.c:94-113]='hold_req'
-  [plant/lineplant.c:118-120]='plc_ok'
-  [plant/lineplant.c:210-221]='MsgReceivePulse'
-  [plant/lineplant.c:355-365]='resmgr_attach'
-  [supervisor/linekill.c:23-27]='kill(pid'
+  [plant/lineplant.c:85-94]='measured('
+  [plant/lineplant.c:105-128]='hold_req'
+  [plant/lineplant.c:132-135]='plc_ok'
+  [plant/lineplant.c:225-236]='MsgReceivePulse'
+  [plant/lineplant.c:482-495]='resmgr_attach'
+  [plant/lineplant.c:508]='RESMGR_PRIO'
+  [plant/lineplant.c:269-296]='line_force_safe(s, SAFE_CLOSE)'
+  [plant/lineplant.c:299-330]='DCMD_PLC_OUTPUTS'
+  [plant/lineplant.c:38-43]='struct plc_ocb {'
+  [supervisor/linekill.c:22-34]='kill(pid'
   [supervisor/linesup.c:62-72]='timer_create'
-  [supervisor/linesup.c:93-109]='Start'
-  [supervisor/linesup.c:164-176]='posix_spawnattr'
-  [supervisor/linesup.c:193]='waitpid'
-  [include/line.h:175]='line_force_safe'
-  [qnx/plugins/conveyor_plugin.c:107-138]='cycle_end'
+  [supervisor/linesup.c:103-119]='Start'
+  [supervisor/linesup.c:175-186]='posix_spawnattr'
+  [supervisor/linesup.c:203]='waitpid'
+  [supervisor/linesup.c:205-212]='by_close'
+  [include/line.h:182]='line_force_safe'
+  [qnx/plugins/conveyor_plugin.c:159-215]='DCMD_PLC_OUTPUTS'
+  [qnx/plugins/conveyor_plugin.c:44-59]='O_CLOEXEC'
 )
 
 fail=0; n=0

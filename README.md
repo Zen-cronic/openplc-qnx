@@ -1,6 +1,6 @@
 # OpenPLC Runtime v4 on QNX 8.0, running a conveyor
 
-**25 of 25 of OpenPLC's own tests pass on QNX 8.0. Kill the runtime and the conveyor's outputs are off in under 1 ms. With every CPU busy for 10 minutes, 0 of 60,328 scans ran late.**
+**25 of 25 of OpenPLC's own tests pass on QNX 8.0. Kill the runtime and the conveyor's outputs are off in under 0.2 ms. With every CPU busy for 10 minutes, 0 of 60,328 scans ran late.**
 
 All of it is on a simulated conveyor in a QNX 8.0 virtual machine today; the Raspberry Pi 5 and the real belt come next. Every number links to how it was measured in [FACTS.md](FACTS.md).
 
@@ -12,11 +12,12 @@ Demo video: _coming soon (YouTube link goes here)._
 
 | QNX feature | What it does in this port | Where | Our number (simulated line, QEMU) |
 |---|---|---|---|
-| Process isolation, `waitpid()` | The OpenPLC runtime, the conveyor I/O, the supervisor and the operator screen are separate processes. When the runtime dies, the supervisor wakes from `waitpid()` and latches the outputs off | `supervisor/linesup.c:193`, `include/line.h:175` | outputs safe 0.57 to 0.96 ms after `kill -9` (6 kills); about 1.0 ms with every CPU busy ([F3](FACTS.md#the-line)) |
-| SCHED_FIFO priorities, `posix_spawnattr` | The supervisor starts the runtime at FIFO 20; OpenPLC puts its scan task at FIFO 48 and its dispatcher at 98 | `supervisor/linesup.c:164-176` | 10 min with every CPU busy: 0 late scans of 60,328; scan period 9.68 to 10.31 ms ([F10](FACTS.md#real-time)) |
-| Resource manager (`resmgr_attach`, `iofunc_*`) | `/dev/plc` is the line's I/O as a file. `cat /dev/plc` prints beams, encoder, motor, gate and PLC state in plain words; `echo box > /dev/plc` places a box | `plant/lineplant.c:355-365` | answers while the line runs; 1 owner of `/dev/plc` |
-| Timer pulses (`timer_create`, `MsgReceivePulse`) | The conveyor ticks every 1 ms at FIFO 60. The supervisor's watchdog checks the scan every 5 ms at FIFO 50 | `plant/lineplant.c:210-221`, `supervisor/linesup.c:62-72` | the watchdog stops a scan that has not reported for 50 ms |
-| Shared memory (`shm_open`) | One block holds the line's inputs, outputs and state for the plant, the PLC's I/O plugin, the supervisor and the HMI server | `include/line.h:151`, `qnx/plugins/conveyor_plugin.c:107-138` | |
+| `io_close_ocb` in a resource manager | lineplant owns the outputs. When the runtime's connection to `/dev/plc` closes, for any reason including `kill -9`, lineplant switches them off itself. No other process has to notice the death first | `plant/lineplant.c:269-296` | outputs safe 0.11 to 0.15 ms after `kill -9`, 15 kills, 10 of them with every CPU busy ([F3](FACTS.md#the-line), [F22](FACTS.md#qnx-features-used)) |
+| `devctl()` | The OpenPLC runtime's I/O plugin sends two messages per scan: inputs in, outputs out. It never maps the line's shared memory. Only the connection that claimed the outputs may set them | `qnx/plugins/conveyor_plugin.c:159-215`, `plant/lineplant.c:299-330` | 2 messages per 10 ms scan; demo-sim checks the runtime has no mapping of the block ([F21](FACTS.md#qnx-features-used)) |
+| Process isolation, `waitpid()` | The runtime, the plant, the supervisor and the operator screen are separate processes. The supervisor wakes from `waitpid()` as the second line: it latches the outputs off if lineplant hasn't, restarts the runtime and holds the belt until Start | `supervisor/linesup.c:203`, `include/line.h:182` | 0.59 ms with the close path switched off ([F3a](FACTS.md#the-line)) |
+| SCHED_FIFO priorities, `posix_spawnattr` | The supervisor starts the runtime at FIFO 20; OpenPLC puts its scan task at FIFO 48 and its dispatcher at 98; lineplant answers `/dev/plc` at 49 | `supervisor/linesup.c:175-186` | 10 min with every CPU busy: 0 late scans of 60,328; scan period 9.68 to 10.31 ms. Again after the I/O moved to `devctl()`: 0 late of 60,329, period 3.79 to 16.26 ms ([F10, F10b](FACTS.md#real-time)) |
+| Resource manager (`resmgr_attach`, `iofunc_*`) | `/dev/plc` is also the line's I/O as text. `cat /dev/plc` prints beams, encoder, motor, gate, PLC state and the outputs' owner in plain words; `echo box > /dev/plc` places a box | `plant/lineplant.c:482-495` | answers while the line runs |
+| Timer pulses (`timer_create`, `MsgReceivePulse`) | The conveyor ticks every 1 ms at FIFO 60. The supervisor's watchdog checks the scan every 5 ms at FIFO 50 | `plant/lineplant.c:225-236`, `supervisor/linesup.c:62-72` | the watchdog stops a scan that has not reported for 50 ms |
 | `qcc`/`q++`, qnx-ports layout | Upstream is fetched at a pinned commit and patched, then built for x86_64 and aarch64le with the qnx-ports `common.mk` layout | `qnx/common.mk`, `patches/` | 0 warnings; OpenPLC's own tests on QNX: 25 of 25 ([F12](FACTS.md#the-port)) |
 
 Upstream: a pull request and two issues to OpenPLC ([PR 288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) and a build recipe for QNX's open-source ports ([build-files PR 357](https://github.com/qnx-ports/build-files/pull/357)). All open as of 2026-12-02.
@@ -31,7 +32,7 @@ The line follows the usual machine rule against unexpected start-up (the idea be
 
 1. The timer rung (`gate_time`): when a box breaks the arrival beam, wait 1.5 s, then open the gate. That works at full speed. When the belt slows under load, the timer doesn't know, the gate opens 74-75 mm early and the box goes past.
 2. One command swaps in the encoder rung (`gate_position`): open the gate when the encoder says the belt has moved 300 mm. It loads into the same `plc_main` process. The outputs hold their last values for the 0.6 s the scan is paused, so the belt keeps moving. The next box is diverted within 2 mm of the gate.
-3. `kill -9` the runtime. The supervisor sees it die and the outputs are off in under 1 ms: motor off, gate home.
+3. `kill -9` the runtime. QNX closes its connection to `/dev/plc`, and lineplant switches the outputs off in under 0.2 ms: motor off, gate home. The supervisor sees the death a moment later.
 4. The supervisor restarts the runtime. The belt waits until Start is pressed, then sorts again.
 
 `qnx/demo-sim.sh` runs all four and checks each one from outside, through the HMI backend. Output from six runs: [docs/evidence/demo-sim-5-runs.txt](docs/evidence/demo-sim-5-runs.txt).
@@ -77,9 +78,9 @@ You need a Linux x86_64 host with KVM, QEMU and libvirt (for the `virbr0` networ
 | Process | What it does |
 |---|---|
 | `plc_main` | The OpenPLC runtime core, unmodified apart from `patches/`, built with `qcc`/`q++`. Loads the program module, scans it every 10 ms, takes STOP/START on its control socket. |
-| `libconveyor_plugin.so` | OpenPLC native plugin: each scan copies the beams, run switch and encoder into the PLC's inputs and the motor and gate outputs back out. |
-| `lineplant` | The conveyor's I/O owner, and in simulation its physics. Serves `/dev/plc`. On the Pi it becomes the GPIO layer. Holds the outputs at their last values during a program change. |
-| `linesup` | Supervisor: starts the runtime at a stated priority; if it dies or its scan stalls, latches motor off and gate home, restarts it and holds the outputs until Start. |
+| `libconveyor_plugin.so` | OpenPLC native plugin: claims the outputs on `/dev/plc`, then each scan fetches the beams, run switch and encoder with one `devctl()` and sends the motor and gate back with another. |
+| `lineplant` | The conveyor's I/O owner, and in simulation its physics. Serves `/dev/plc`. Switches the outputs off when the runtime's connection closes. Holds them at their last values during a program change. On the Pi it becomes the GPIO layer. |
+| `linesup` | Supervisor: starts the runtime at a stated priority; if it dies or its scan stalls, makes sure motor and gate are off, restarts it and holds the outputs until Start. |
 | `hmi-server` | Serves the operator screen in `hmi/` and the line state as JSON and Server-Sent Events ([hmi/CONTRACT.md](hmi/CONTRACT.md)). |
 
 ## The ladder programs
@@ -100,7 +101,7 @@ scripts/       fetch-upstream.sh and the upstream pins, check-facts.sh
 patches/       the patch series applied to openplc-runtime
 qnx/           QNX build (Makefile, common.mk, nto-x86_64-o, nto-aarch64-le), the plugins, tools,
                env.sh, deploy, demo, upstream-test and measurement scripts
-include/       line.h, shared by the plant, the plugin, the supervisor and the HMI server
+include/       line.h, the shared block (plant, supervisor, HMI server); plcdev.h, the /dev/plc devctl messages
 plant/         lineplant (simulated conveyor, /dev/plc)
 supervisor/    linesup, linekill
 hmi-server/    the HMI backend
@@ -113,7 +114,9 @@ docs/          the screen capture and the evidence logs behind FACTS.md
 ## What we'll tell you before you find it
 
 - **The conveyor is simulated today.** The Raspberry Pi 5 and the belt are being built. The aarch64le build has not run on a Pi yet, and the numbers in `config/line.conf` are placeholders until the belt is measured.
-- **"Safe" is a software latch.** The supervisor sets a flag in shared memory and the plant drives the outputs off while it is set. It is not a safety function and nothing certifies it; on a real machine the emergency stop stays in hardware. [FACTS.md](FACTS.md#what-safe-means-here) says exactly what it does.
+- **"Safe" is a software latch.** lineplant (or the supervisor, as the second line) sets a flag and the plant drives the outputs off while it is set. It is not a safety function and nothing certifies it; on a real machine the emergency stop stays in hardware. [FACTS.md](FACTS.md#what-safe-means-here) says exactly what it does.
+- **The runtime still runs as root.** It no longer maps the line's shared memory and the block is mode 0600, but as root it could still open it. Running it as its own user is not done yet.
+- **Two switches turn the new paths off:** `QNX_IO_DEVCTL=0` (the runtime's plugin uses shared memory again) and `QNX_SAFE_ON_CLOSE=0` (only the supervisor makes the outputs safe). `qnx/demo-sim.sh` passes all beats either way.
 - **The scan pauses for about 0.6 s during a program change.** The outputs hold their last values, so the belt keeps moving, but a box that reaches the arrival beam in that window is seen by neither program.
 - **With every CPU busy, a program change or a restart waits until the load stops.** OpenPLC starts its state-change thread at the lowest normal priority, which on QNX is below the load. The scan and the kill-to-safe path are not affected ([F11](FACTS.md#real-time)).
 - **OpenPLC's own tests: the 25 host tests pass on QNX, after two more small patches the tests turned up (0004, 0005).** The Unity/CMock unit tests in `tests/*.c` are not run: they need Ceedling, which is not in upstream's tree, and I have not installed it. The Python and web tests don't apply, because the web stack isn't ported.
