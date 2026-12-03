@@ -1,47 +1,105 @@
 # OpenPLC Runtime v4 on QNX 8.0, running a conveyor
 
-Same belt, same slowdown: the timer rung opened the sorting gate 75 mm early and missed the box; the encoder rung opened it within 2 mm and diverted it. Both rungs were drawn as ladder in the OpenPLC Editor and run by the OpenPLC runtime on QNX 8.0 (simulated conveyor, QEMU; `qnx/demo-sim.sh` reproduces it).
+**25 of 25 of OpenPLC's own tests pass on QNX 8.0. Kill the runtime and the conveyor's outputs are off in under 1 ms. With every CPU busy for 10 minutes, 0 of 60,328 scans ran late.**
 
-This repo is a port, not a copy: it pins [OpenPLC Runtime v4](https://github.com/Autonomy-Logic/openplc-runtime) at `v4.4.0` (`4bae930`), fetches it at build time and applies three small patches. See [UPSTREAM.md](UPSTREAM.md) for the pins, the patches and their upstream PR and issues.
+All of it is on a simulated conveyor in a QNX 8.0 virtual machine today; the Raspberry Pi 5 and the real belt come next. Every number links to how it was measured in [FACTS.md](FACTS.md).
+
+![The line's operator screen, live from the QNX target: the encoder rung has just diverted a box on target, after the timer rung missed one by 75 mm](docs/hmi-live.png)
+
+Demo video: _coming soon (YouTube link goes here)._
+
+## For judges
+
+| QNX feature | What it does in this port | Where | Our number (simulated line, QEMU) |
+|---|---|---|---|
+| Process isolation, `waitpid()` | The OpenPLC runtime, the conveyor I/O, the supervisor and the operator screen are separate processes. When the runtime dies, the supervisor wakes from `waitpid()` and latches the outputs off | `supervisor/linesup.c:193`, `include/line.h:175` | outputs safe 0.57 to 0.96 ms after `kill -9` (6 kills); about 1.0 ms with every CPU busy ([F3](FACTS.md#the-line)) |
+| SCHED_FIFO priorities, `posix_spawnattr` | The supervisor starts the runtime at FIFO 20; OpenPLC puts its scan task at FIFO 48 and its dispatcher at 98 | `supervisor/linesup.c:164-176` | 10 min with every CPU busy: 0 late scans of 60,328; scan period 9.68 to 10.31 ms ([F10](FACTS.md#real-time)) |
+| Resource manager (`resmgr_attach`, `iofunc_*`) | `/dev/plc` is the line's I/O as a file. `cat /dev/plc` prints beams, encoder, motor, gate and PLC state in plain words; `echo box > /dev/plc` places a box | `plant/lineplant.c:355-365` | answers while the line runs; 1 owner of `/dev/plc` |
+| Timer pulses (`timer_create`, `MsgReceivePulse`) | The conveyor ticks every 1 ms at FIFO 60. The supervisor's watchdog checks the scan every 5 ms at FIFO 50 | `plant/lineplant.c:210-221`, `supervisor/linesup.c:62-72` | the watchdog stops a scan that has not reported for 50 ms |
+| Shared memory (`shm_open`) | One block holds the line's inputs, outputs and state for the plant, the PLC's I/O plugin, the supervisor and the HMI server | `include/line.h:151`, `qnx/plugins/conveyor_plugin.c:107-138` | |
+| `qcc`/`q++`, qnx-ports layout | Upstream is fetched at a pinned commit and patched, then built for x86_64 and aarch64le with the qnx-ports `common.mk` layout | `qnx/common.mk`, `patches/` | 0 warnings; OpenPLC's own tests on QNX: 25 of 25 ([F12](FACTS.md#the-port)) |
+
+Upstream: a pull request and two issues to OpenPLC ([PR 288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) and a build recipe for QNX's open-source ports ([build-files PR 357](https://github.com/qnx-ports/build-files/pull/357)). All open as of 2026-12-02.
+
+## Who it's for
+
+A controls integrator who builds small sorting and packaging lines, and wants the open-source PLC runtime on a real-time OS without giving up the OpenPLC Editor. Also a college PLC lab that teaches ladder logic and wants students to see what the operating system does underneath it.
+
+The line follows the usual machine rule against unexpected start-up (the idea behind ISO 14118): when the runtime dies, the outputs go off, the supervisor restarts the runtime, and **the belt stays stopped until a person presses Start**. It never starts by itself after a fault.
+
+## What you see in the demo
+
+1. The timer rung (`gate_time`): when a box breaks the arrival beam, wait 1.5 s, then open the gate. That works at full speed. When the belt slows under load, the timer doesn't know, the gate opens 74-75 mm early and the box goes past.
+2. One command swaps in the encoder rung (`gate_position`): open the gate when the encoder says the belt has moved 300 mm. It loads into the same `plc_main` process. The outputs hold their last values for the 0.6 s the scan is paused, so the belt keeps moving. The next box is diverted within 2 mm of the gate.
+3. `kill -9` the runtime. The supervisor sees it die and the outputs are off in under 1 ms: motor off, gate home.
+4. The supervisor restarts the runtime. The belt waits until Start is pressed, then sorts again.
+
+`qnx/demo-sim.sh` runs all four and checks each one from outside, through the HMI backend. Output from six runs: [docs/evidence/demo-sim-5-runs.txt](docs/evidence/demo-sim-5-runs.txt).
+
+## Words used here
+
+- **PLC** (programmable logic controller): the computer that runs a machine. It reads sensors, runs its program, sets outputs like motors and valves, and repeats.
+- **Ladder logic**: the drawing language most PLC programs are written in. It looks like an electrical diagram: contacts on the left, outputs on the right.
+- **Rung**: one line of a ladder program, one rule. "When the beam is blocked, wait 1.5 s, then open the gate" is one rung.
+- **Scan**: one pass of the program: read inputs, run every rung, write outputs. Here it repeats every 10 ms.
+- **OpenPLC**: an open-source PLC. The Editor draws the program on your computer; the runtime runs it on the controller.
+- **QNX**: a real-time operating system. Its microkernel runs drivers and services as separate processes.
+
+## Run it yourself
+
+You need a Linux x86_64 host with KVM, QEMU and libvirt (for the `virbr0` network bridge the VM joins). I use Ubuntu 24.04. Allow about an hour the first time.
+
+1. **QNX SDP 8.0.** Get a free QNX Everywhere licence at https://www.qnx.com/products/everywhere/, install QNX Software Center, and install SDP 8.0 (8.0.5 or later; I used 8.0.6) into `~/qnx800`. Elsewhere is fine; set `QNX_SDP`.
+2. **A QEMU target.** In an empty folder outside this repo:
+   ```bash
+   source ~/qnx800/qnxsdp-env.sh
+   mkqnximage --type=qemu --arch=x86_64 --ssh-ident=$HOME/.ssh/id_ed25519.pub --build
+   mkqnximage --run          # boots in about 20 s; find its address with: ip neigh show dev virbr0
+   ```
+   The image has a `/data` partition, which is where the line lives (`/data/plc`).
+3. **Tell the scripts where things are.** Copy `qnx/local.env.example` to `qnx/local.env` and set `QNX_TARGET_IP`. If you keep the VM's host key in its own file (it changes when you rebuild the image), set `QNX_KNOWN_HOSTS` too. Every setting and its default is listed in `qnx/env.sh`.
+4. **Build.** Host tools needed: `git`, `make`, `ssh`, `curl`, `jq`.
+   ```bash
+   source ~/qnx800/qnxsdp-env.sh
+   scripts/fetch-upstream.sh     # clones OpenPLC at the pinned commit into build/src and applies patches/
+   make -C qnx                   # x86_64 and aarch64le; writes nothing into the SDP
+   ```
+5. **Run the demo.**
+   ```bash
+   KEEP=1 qnx/demo-sim.sh        # copies the build to the target, runs the four beats, leaves the line running
+   ```
+   It ends with `ALL BEATS PASS`. The operator screen is then at `http://<target-ip>:8080/`.
+6. **Optional, to change a rung.** Install the OpenPLC Editor v4.4.0 AppImage (https://github.com/Autonomy-Logic/openplc-editor/releases), extract it, and put its `open-plc-editor` on `PATH` or set `OPENPLC_EDITOR`. Then `qnx/load-program.sh gate_position` compiles the Editor project and loads it into the running line. Without the Editor, the compiled programs in `programs/` are used (`NO_BUILD=1`).
+7. **Optional, the measurements.** `qnx/upstream-tests.sh run` builds and runs OpenPLC's own tests on the target. `qnx/scan-under-load.sh` measures the scan with every CPU busy and without (20 minutes). `scripts/check-facts.sh` checks that every file:line in FACTS.md and this README still points at the code it describes.
 
 ## What runs where
 
 | Process | What it does |
 |---|---|
-| `plc_main` | The unmodified OpenPLC runtime core (plus `patches/`), built with `qcc`/`q++`. Loads the program module, scans it every 10 ms, takes STOP/START on its control socket. |
-| `libconveyor_plugin.so` | OpenPLC native plugin: each scan copies the break-beams, run switch and encoder into the PLC image and the motor and gate coils back out. |
-| `lineplant` | The conveyor's I/O owner. In simulation it is also the belt physics (1 ms timer pulse). Serves `/dev/plc`, a QNX resource manager: `cat /dev/plc` shows the I/O in plain words, `echo box > /dev/plc` places a box. On the Pi it becomes the GPIO layer. |
-| `linesup` | Supervisor: if `plc_main` dies or its scan stalls, it forces motor off and gate home, restarts the runtime and holds the outputs until Start. |
+| `plc_main` | The OpenPLC runtime core, unmodified apart from `patches/`, built with `qcc`/`q++`. Loads the program module, scans it every 10 ms, takes STOP/START on its control socket. |
+| `libconveyor_plugin.so` | OpenPLC native plugin: each scan copies the beams, run switch and encoder into the PLC's inputs and the motor and gate outputs back out. |
+| `lineplant` | The conveyor's I/O owner, and in simulation its physics. Serves `/dev/plc`. On the Pi it becomes the GPIO layer. Holds the outputs at their last values during a program change. |
+| `linesup` | Supervisor: starts the runtime at a stated priority; if it dies or its scan stalls, latches motor off and gate home, restarts it and holds the outputs until Start. |
 | `hmi-server` | Serves the operator screen in `hmi/` and the line state as JSON and Server-Sent Events ([hmi/CONTRACT.md](hmi/CONTRACT.md)). |
 
 ## The ladder programs
 
 | Program | Rung | I/O |
 |---|---|---|
-| `gate_time` | On the arrival edge, start tracking; a 1.5 s `TON` (300 mm at 200 mm/s) opens the gate for 200 ms. | `%IX0.0` arrival beam, `%IX0.1` gate beam, `%IX0.2` run switch, `%ID0` encoder, `%QX0.0` motor, `%QX0.1` gate |
-| `gate_position` | On the arrival edge, latch `encoder + 3000` (300 mm); open the gate when the encoder reaches it. | same |
+| `gate_time` | On the arrival edge, a 1.5 s `TON` timer (300 mm at 200 mm/s) opens the gate for 200 ms. | `%IX0.0` arrival beam, `%IX0.1` gate beam, `%IX0.2` run switch, `%ID0` encoder, `%QX0.0` motor, `%QX0.1` gate |
+| `gate_position` | On the arrival edge, store `encoder + 3000` (300 mm); open the gate when the encoder reaches it. | same |
 
-The Editor projects are in `editor-projects/`; `programs/` holds what the Editor CLI generated from them.
+The Editor projects are in `editor-projects/`; `programs/` holds what the Editor's compiler generated from them.
 
-## Build and run (Linux host with QNX SDP 8.0)
-
-```bash
-source ~/qnx800/qnxsdp-env.sh
-scripts/fetch-upstream.sh            # clone the pinned upstream into build/src and apply patches/
-make -C qnx                          # x86_64 and aarch64le; nothing is written into the SDP
-qnx/build-program.sh gate_position   # Editor CLI: LD -> ST -> C++, then q++ -> libplc_gate_position.so
-qnx/demo-sim.sh 192.168.122.118      # deploy to the QEMU target and run the four beats
-```
-
-`qnx/run-trial.sh` reruns the port trial: the program loads, then STOP, START, and a program swap in the same process.
-`qnx/load-program.sh <program>` changes the running program in one command (STOP, swap, START, same process).
+This repo is a port, not a copy: it pins [OpenPLC Runtime v4](https://github.com/Autonomy-Logic/openplc-runtime) at `v4.4.0` (`4bae930`), fetches it at build time and applies five small patches. [UPSTREAM.md](UPSTREAM.md) has the pins, the patches and their upstream PR and issues.
 
 ## Layout
 
 ```
-scripts/       fetch-upstream.sh and the upstream pins
+scripts/       fetch-upstream.sh and the upstream pins, check-facts.sh
 patches/       the patch series applied to openplc-runtime
-qnx/           QNX build (Makefile, common.mk, nto-x86_64-o, nto-aarch64-le), the plugins, tools, deploy and demo scripts
+qnx/           QNX build (Makefile, common.mk, nto-x86_64-o, nto-aarch64-le), the plugins, tools,
+               env.sh, deploy, demo, upstream-test and measurement scripts
 include/       line.h, shared by the plant, the plugin, the supervisor and the HMI server
 plant/         lineplant (simulated conveyor, /dev/plc)
 supervisor/    linesup, linekill
@@ -49,17 +107,24 @@ hmi-server/    the HMI backend
 hmi/           the operator screen
 config/        line.conf: every number of the line in one place
 editor-projects/, programs/   the ladder programs, as drawn and as compiled
+docs/          the screen capture and the evidence logs behind FACTS.md
 ```
 
 ## What we'll tell you before you find it
 
-- The conveyor is simulated today. The Raspberry Pi 5 and the belt are being built; the line numbers in `config/line.conf` are placeholders until they are measured.
-- The ladder projects were written with `editor-projects/ldgen.py` in the Editor's file format and compiled by the Editor's own CLI. They have not yet been redrawn in the Editor GUI.
-- The OpenPLC web server and its Python plugins do not run on QNX; programs are compiled on the host and copied over, and START/STOP go through `plcctl`.
-- The runtime logs `Log socket connection failed` once a second, because the web server's log listener is not there. It is harmless.
-- Each project declares a placeholder Modbus device so the Editor accepts the located I/O; it is never started.
-- OpenPLC's own tests have not been run on QNX yet (`qnx/upstream-tests.sh` says pending).
-- Timings shown by the HMI and the tools are our own measurements on our own setup.
+- **The conveyor is simulated today.** The Raspberry Pi 5 and the belt are being built. The aarch64le build has not run on a Pi yet, and the numbers in `config/line.conf` are placeholders until the belt is measured.
+- **"Safe" is a software latch.** The supervisor sets a flag in shared memory and the plant drives the outputs off while it is set. It is not a safety function and nothing certifies it; on a real machine the emergency stop stays in hardware. [FACTS.md](FACTS.md#what-safe-means-here) says exactly what it does.
+- **The scan pauses for about 0.6 s during a program change.** The outputs hold their last values, so the belt keeps moving, but a box that reaches the arrival beam in that window is seen by neither program.
+- **With every CPU busy, a program change or a restart waits until the load stops.** OpenPLC starts its state-change thread at the lowest normal priority, which on QNX is below the load. The scan and the kill-to-safe path are not affected ([F11](FACTS.md#real-time)).
+- **OpenPLC's own tests: the 25 host tests pass on QNX, after two more small patches the tests turned up (0004, 0005).** The Unity/CMock unit tests in `tests/*.c` are not run: they need Ceedling, which is not in upstream's tree, and I have not installed it. The Python and web tests don't apply, because the web stack isn't ported.
+- **The rungs were not drawn by hand in the Editor's window yet.** The projects were written by `editor-projects/ldgen.py` in the Editor's file format and compiled by the Editor's own CLI.
+- **The OpenPLC web server and its Python plugins don't run on QNX,** and there is no fieldbus (Modbus, EtherCAT) on this line. Programs are compiled on the host and copied over, and START/STOP go through `plcctl`. Each project declares a placeholder Modbus device so the Editor accepts its I/O; it is never started.
+- The runtime logs `Log socket connection failed` once a second, because the web server's log listener isn't there. It is harmless.
+- Every timing here is this project's own, on my setup. None is a comparison with another operating system.
+
+## How this was built
+
+I built this with Claude Code, an AI coding agent, doing most of the typing: the port's build files and patches, the plant, the supervisor, the scripts, and the measurements. Every claim had to survive a run on the QNX target, and the numbers in FACTS.md come from commands you can run again. The OpenPLC runtime itself is upstream's code; this repo only adds five small patches to it. The operator screen was designed and built the same way, from screenshots of the running line.
 
 ## Licence
 
