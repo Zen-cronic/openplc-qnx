@@ -244,6 +244,7 @@ static void *conn_thread(void *arg)
         }
         char method[8] = "", path[256] = "";
         if (sscanf(buf, "%7s %255s", method, path) != 2) goto done;
+        path[strcspn(path, "?#")] = 0;   /* route on the path only: /?live=1 is / */
         size_t hlen = (size_t)(eoh - buf) + 4, clen = 0;
         int keep = 1;
         for (char *l = strstr(buf, "\r\n"); l && l < eoh; l = strstr(l + 2, "\r\n")) {
