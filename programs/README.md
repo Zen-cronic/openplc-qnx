@@ -2,7 +2,8 @@
 
 Each folder is one PLC program in the layout the OpenPLC Editor uploads as
 `core/generated/`: `generated.hpp`, one or more `.cpp` files, `generated_debug.cpp`
-and `defines.h`. The STruC++ runtime headers come from `upstream/strucpp-runtime/include`.
+and `defines.h`. The STruC++ runtime headers are STruC++ v0.8.1 `src/runtime/include`, fetched by
+`scripts/fetch-upstream.sh` into `build/src/strucpp/`.
 
 `main.st` is the IEC 61131-3 source. The C++ beside it is **hand-written in the shape
 STruC++ v0.8.1 emits** (class `Program_MAIN : ProgramBase`, `Configuration_CONFIG0`,
@@ -17,7 +18,7 @@ real `strucpp` output once it can run; the runtime build does not change.
 
 - `editor_follow`, `editor_inverted`: the real output of OpenPLC Editor v4.4.0 (bundled
   STruC++ 0.8.1), copied from `editor-projects/<rung>/<rung>/build/OpenPLC Runtime v4/src/`.
-  Their `strucpp_runtime/include` is byte-identical to `upstream/strucpp-runtime/include`.
+  Their `strucpp_runtime/include` is byte-identical to STruC++ v0.8.1 `src/runtime/include`.
 - Source projects: `editor-projects/rung_follow` and `editor-projects/rung_inverted`, made with
   `open-plc-editor --cli create ... --language ld`. The LD rung (left rail, contact `Button`,
   coil `Lamp`, right rail) was adapted from the Editor repo's `e2e/fixtures/project-search/motor_ladder.ld`
@@ -30,4 +31,5 @@ real `strucpp` output once it can run; the runtime build does not change.
 
 Rebuild: `~/Applications/openplc-editor-4.4.0/open-plc-editor --cli compile editor-projects/rung_follow/rung_follow --target "OpenPLC Runtime v4"`,
 copy `generated.hpp configuration.cpp pou_MAIN.cpp generated_debug.cpp defines.h c_blocks.h` into
-`programs/editor_follow/`, then `make -C qnx program PROGRAM=editor_follow`.
+`programs/editor_follow/`, then `make -C qnx/nto-x86_64-o programs` (every folder here becomes
+`build/programs/libplc_<folder>.so`).

@@ -12,7 +12,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "../../upstream/openplc-runtime/core/src/drivers/plugin_types.h"
+#include "plugin_types.h"   /* openplc-runtime core/src/drivers, from scripts/fetch-upstream.sh */
 
 /* The runtime frees the args struct after init() returns: keep a copy. */
 static plugin_runtime_args_t g_args_copy;
