@@ -24,7 +24,7 @@
 
   const S = {
     spawns: [ { id: 1, t: 0.5, slow: true }, { id: 2, t: 7.0, slow: true }, { id: 3, t: 11.95, slow: false } ],
-    switchStop: 5.0, switchLoad: 5.05, switchRun: 5.15,
+    switchStop: 5.0, switchLoad: 5.5, switchRun: 5.6,
     killAt: 12.0, restartAt: 15.0, runningAt: 16.2, startAt: 19.2,
   };
   const at = (t, x) => Math.abs(t - x) < 1e-9;
@@ -49,24 +49,28 @@
       const waitStart = t >= S.runningAt && t < S.startAt;
       if (waitStart) sup = 'SAFE_STATE';
       const runtimeUp = sup === 'OK';
-      // The PLC drops its outputs about 0.5 s before it reports STOPPED and brings them back just after RUNNING
-      const switchOff = t >= S.switchStop - 0.5 && t < S.switchRun + 0.15;
 
       if (at(t, S.switchStop)) ev(t, 'Operator loading the gate on encoder program');
-      if (at(t, S.switchRun)) { program = 'gate_position'; ev(t, 'PLC running the gate on encoder program'); }
+      if (at(t, S.switchRun)) {
+        program = 'gate_position';
+        ev(t, 'PLC running the gate on encoder program');
+        ev(t + 0.001, `Program changed. Scan paused ${Math.round((S.switchRun - S.switchStop) * 1000)} ms, outputs held, belt kept moving.`);
+      }
       if (at(t, S.killAt)) {
-        ev(t, 'Runtime stopped unexpectedly');
-        ev(t + 0.001, 'Outputs safe. Belt off, gate closed.');
-        lastEvent = 'runtime killed, outputs safe';
+        // The plant makes the outputs safe when the runtime's I/O link closes, then the supervisor reacts
+        ev(t, "Runtime's link to /dev/plc closed (pid 4211). Motor off, gate home.");
+        ev(t + 0.001, 'Outputs held safe until Start.');
+        ev(t + 0.05, 'Runtime stopped (signal 9). Motor off, gate home.');
+        lastEvent = 'runtime closed its I/O link: outputs safe';
         gateCmd = 'home'; gateUntil = -1;
       }
       if (at(t, S.restartAt)) ev(t, 'Supervisor restarting the runtime');
-      if (at(t, S.runningAt)) { restarts += 1; lastEvent = 'runtime restarted; outputs held until Start'; ev(t, 'Runtime restarted. Outputs held until Start.'); }
+      if (at(t, S.runningAt)) { restarts += 1; lastEvent = 'runtime restarted; outputs held until Start'; ev(t, 'Runtime restarted. Outputs held safe until Start.'); }
       if (at(t, S.startAt)) { lastEvent = 'outputs released by Start'; ev(t, 'Operator pressed Start. Belt running.'); }
       for (const s of S.spawns) if (at(t, s.t)) boxes.push({ id: s.id, pos: SPAWN_MM, result: 'pending', latchT: null, fired: null, slow: s.slow, doneT: null });
 
-      // Belt: stops briefly for a program change, stops in safe state, waits for Start after a restart
-      const running = runtimeUp && !switchOff;
+      // Belt: keeps moving through a program change (outputs held), stops in safe state, waits for Start after a restart
+      const running = runtimeUp;
       const slowing = boxes.some(b => b.slow && b.result === 'pending' && b.pos >= SLOW_AT);
       const target = running ? (slowing ? SLOW : SPEED) : 0;
       if (target === SLOW && speed !== SLOW) ev(t, `Belt slowed to ${SLOW} mm/s`);
@@ -77,14 +81,14 @@
       for (const b of boxes) {
         if (b.result === 'diverted') continue;
         if (i > 0) b.pos += speed * DT;
-        if (!running && !(switchOff && runtimeUp)) continue;
+        if (!running) continue;
         if (b.result === 'pending' && b.latchT == null && b.pos >= 0 && b.pos < L.box_mm) { b.latchT = t; ev(t, `Box ${b.id} reached the arrival beam`); }
         if (scanning && b.result === 'pending' && b.latchT != null && b.fired == null) {
-          const fire = program === 'gate_time' ? t - b.latchT >= TIME_RUNG_S - 1e-9 : b.pos >= L.gate_mm - 2;
+          const fire = program === 'gate_time' ? t - b.latchT >= TIME_RUNG_S - 1e-9 : b.pos >= L.gate_mm + 1;
           if (fire) { b.fired = +b.pos.toFixed(1); b.program = program; firedAt = b.fired; gateCmd = 'divert'; gateUntil = t + GATE_OPEN_S; ev(t, `Gate opened with box ${b.id} at ${Math.round(b.fired)} mm`); }
         }
         if (b.result === 'pending' && gateCmd === 'divert' && b.pos >= L.gate_mm && b.pos <= L.gate_mm + L.window_mm) {
-          b.result = 'diverted'; b.doneT = t; ev(t, `Box ${b.id} diverted. Gate on target.`);
+          b.result = 'diverted'; b.doneT = t; { const o = Math.round(firedAt - L.gate_mm); ev(t, `Box ${b.id} diverted. Gate on target (${o < 0 ? "-" : "+"}${Math.abs(o)} mm).`); }
         } else if (b.result === 'pending' && b.pos > L.gate_mm + L.window_mm) {
           b.doneT = t;
           if (b.fired != null) { b.result = 'missed'; ev(t, `Box ${b.id} missed. Gate opened ${Math.round(L.gate_mm - b.fired)} mm early.`); }
