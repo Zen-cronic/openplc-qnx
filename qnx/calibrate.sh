@@ -7,7 +7,8 @@
 #     turns    encoder counts per roller turn: you turn the roller N times by hand
 #     travel   mm per count and belt speed: the belt runs 3 s, you measure how far a mark moved
 #     servo    the gate servo's home and divert pulse widths: try values until they look right
-#     swing    gate swing time: the paddle crosses the gate beam (or you enter it)
+#     swing    gate swing time: you enter it from a phone's slow-motion video of a swing
+#              (the gate arm sits above both beams, so the gate beam cannot time it)
 #     gate     arrival beam to gate: a box runs through both beams, measured by the encoder
 #     infeed   belt length before the arrival beam, and belt length: tape measure
 #   qnx/calibrate.sh travel gate     only those steps
@@ -21,6 +22,7 @@
 #
 #   CONF=<file>          write another file instead of config/line.conf
 #   TURNS=<n>            roller turns for the turns step (default 10)
+#   SWING_BEAM=1         time the swing with the gate beam instead, if the paddle crosses it
 #   QNX_BOARD=vm         against the QEMU VM in simulation (a smoke test of this script)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -152,7 +154,11 @@ step_servo() {
 step_swing() {
     local out ms
     echo "== swing: time from the divert command until the paddle is across the belt"
-    if [ "$PLANT" = pi ] && confirm "Does the paddle break the gate beam when it swings out (no box on the belt)?"; then
+    # The gate arm is mounted above both beams, so a normal run never breaks the
+    # gate beam with the paddle. That also means the beam cannot time a swing:
+    # by default the time is entered by hand. SWING_BEAM=1 keeps the beam path
+    # for a gate whose paddle does cross the beam.
+    if [ "$PLANT" = pi ] && [ "${SWING_BEAM:-0}" = 1 ] && confirm "Does the paddle break the gate beam when it swings out (no box on the belt)?"; then
         plc clear
         plc swing=600
         sleep 1.5
@@ -163,7 +169,13 @@ step_swing() {
         else echo "  the gate beam did not see the paddle within 1 s"; fi
     fi
     if [ -z "${ms:-}" ]; then
-        ms=$(ask "Swing time in ms (e.g. from a slow-motion phone video of a swing=600; blank = keep $(get gate_swing_ms)):")
+        echo "  Manual entry. Film the paddle side on with the phone's slow motion (240 fps if it has it)."
+        if [ "$PLANT" = pi ]; then
+            while confirm "Swing the paddle out for 600 ms now?"; do plc swing=600; sleep 1.5; done
+        fi
+        echo "  Count the frames from the paddle's first movement until it is across the belt."
+        echo "  ms = frames x 1000 / fps (at 240 fps, frames x 4.17)."
+        ms=$(ask "Swing time in ms, manual entry from the phone slow-motion count (blank = keep $(get gate_swing_ms)):")
         num "$ms" || { echo "  kept gate_swing_ms = $(get gate_swing_ms)"; return 0; }
     fi
     set_key gate_swing_ms "$ms"

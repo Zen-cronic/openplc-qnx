@@ -65,7 +65,7 @@ Placeholders. Each row gets its value from the run named in "How to get it" on t
 | P4 | mm of belt per encoder count, and the belt speed at `motor_duty_pct` | [HW pending] | `qnx/calibrate.sh travel` (a 3 s run, the distance a mark moved) | HW |
 | P5 | Every encoder edge is counted at full belt speed | [HW pending] | the logic analyzer's count on header pin 11 against lineplant's `encoder` over the same run | HW |
 | P6 | The gate servo runs on `rpi_gpio`'s PWM (or on pulses lineplant times, if PWM is refused) | [HW pending] | `qnx/pi-check.sh` step 6; `cat /dev/plc` line `plant` | HW |
-| P7 | Gate swing time, from the divert command to the paddle across the belt | [HW pending] | `qnx/calibrate.sh swing` (the paddle crossing the gate beam) | HW |
+| P7 | Gate swing time, from the divert command to the paddle across the belt | [HW pending] | `qnx/calibrate.sh swing` (entered from a phone slow-motion count: the gate arm sits above both beams) | HW |
 | P8 | Arrival beam to gate, measured by the encoder | [HW pending] | `qnx/calibrate.sh gate` | HW |
 | P9 | Kill the runtime and lineplant has **written motor off and gate home to the pins** within a stated time | [HW pending] | `qnx/pi-check.sh` step 7 (`bin/linekill`, line `pins written safe`) | HW |
 | P10 | After that kill the belt stops: encoder edges per second before and after | [HW pending] | `qnx/pi-check.sh` step 7 | HW |

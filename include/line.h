@@ -250,7 +250,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
 {
     *c = (struct line_cfg){
         .encoder_counts_per_rev = 600, .mm_per_count = 0.1, .sensor_to_gate_mm = 300,
-        .divert_window_mm = 20, .box_len_mm = 40, .belt_len_mm = 600, .box_start_mm = -20, .infeed_mm = 100,
+        .divert_window_mm = 20, .box_len_mm = 40, .belt_len_mm = 530, .box_start_mm = -20, .infeed_mm = 100,
         .gate_swing_ms = 0, .gate_hold_ms = 200, .belt_speed_mm_s = 200, .slow_at_mm = 150,
         .slow_speed_mm_s = 100, .watchdog_ms = 50, .resume_auto = 0, .restart_delay_ms = 1500,
         .runtime_priority = 20,

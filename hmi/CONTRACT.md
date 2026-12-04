@@ -57,7 +57,7 @@ While the PLC runs, `plc.last_scan_us` and the belt fields change every scan, so
 Static per run; read once on page load. Values come from `config/line.conf`.
 
 ```json
-{"sensor_to_gate_mm":300.0,"divert_window_mm":20.0,"box_len_mm":40.0,"belt_len_mm":600.0,"mm_per_count":0.1,"nominal_speed_mm_s":200.0,"box_start_mm":-20.0,"infeed_mm":100.0,"plant":"sim"}
+{"sensor_to_gate_mm":300.0,"divert_window_mm":20.0,"box_len_mm":40.0,"belt_len_mm":530.0,"mm_per_count":0.1,"nominal_speed_mm_s":200.0,"box_start_mm":-20.0,"infeed_mm":100.0,"plant":"sim"}
 ```
 
 Additive fields: `box_start_mm` is where a new box's leading edge is placed, mm past the arrival beam (negative = before it). `infeed_mm` is the belt length before the arrival beam, for drawing (`infeed_mm` in `config/line.conf`; 100 until the conveyor is measured).
