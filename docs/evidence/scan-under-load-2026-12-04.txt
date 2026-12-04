@@ -1,0 +1,77 @@
+== How this was run: qnx/scan-under-load.sh on the QEMU target, 2026-12-04 12:25-12:46 EST, binaries built and deployed at openplc-qnx "fix(qnx): keep a slash in a run's name out of its log path in close-path-set" (the current I/O path: devctl on /dev/plc, close path on)
+The line was started by KEEP=1 NO_DEPLOY=1 qnx/demo-sim.sh (ALL BEATS PASS just before). One 10-minute run with cpuload on
+both CPUs at SCHED_RR 9, then the same 10 minutes with no load (the control). Right after the run the host had one QEMU VM running (pgrep qemu-system: 1).
+"late scans" is the operator screen's count (plc.overruns): scans that started more than 1.5 times the scan period after the
+one before, counted by the conveyor plugin inside plc_main and read from /dev/plc with lineplant's count of scans received
+(read a moment after the runtime's STATS, so it is a few scans higher than the runtime's scan_count). OpenPLC's own
+overrun counter (a scan that ended after its next start was due) is a different rule and is printed under its own name.
+
+== scan timing on 192.168.122.118, 2026-12-04 12:25:46 EST, runs of 600 s: load idle
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+CPU:X86_64 Release:8.0.0  FreeMem:835MB/1023MB BootTime:Dec 04 16:08:31 UTC 2026
+Processes: 26, Threads: 132
+Processor1: 10946098 AMD I86 F25M116S1 3293MHz FPU 
+Processor2: 10946098 AMD I86 F25M116S1 3293MHz FPU 
+-- runtime threads (pidin: prio f = SCHED_FIFO)
+     pid tid name                         prio STATE          Blocked                     
+41082882   1 bin/plc_main                  20f NANOSLEEP                                  
+41082882   2 bin/plc_main                  20f NANOSLEEP                                  
+41082882   3 bin/plc_main                  99f NANOSLEEP                                  
+41082882   4 bin/plc_main                  20f REPLY          163853                      
+41082882   6 bin/plc_main                  98f CONDVAR        (0x3c1fffc820)              
+41082882   7 bin/plc_main                  48f SEM            4780805a48                  
+[2026-12-04 17:25:41] [INFO] [CONVEYOR] init: /dev/plc, base tick 20000000 ns
+[2026-12-04 17:25:41] [INFO] Scheduler set to SCHED_FIFO, priority 20
+[2026-12-04 17:25:41] [INFO] PLC base tick: 10000000 ns across 1 task(s)
+[2026-12-04 17:25:41] [INFO] [task TASK0] SCHED_FIFO priority 48 (IEC priority 1)
+
+== run: load (600 s)
+STATUS:RUNNING
+plc             RUNNING, program gate_position
+supervisor      OK
+cpuload: 2 threads at SCHED_RR 9 for 610 s
+started 12:25:49
+-- CPU use at the midpoint (top)
+Computing times...2 online CPUs; 27 processes; 135 threads;
+CPU states: 99.2% user, 0.7% kernel
+Memory: 1023M total, 826M avail, page size 4K
+
+      PID   TID PRI STATE    HH:MM:SS    CPU  COMMAND             
+ 41816090     3   9 Rdy      00:04:58  49.53% cpuload             
+ 41816090     2   9 Run      00:04:58  49.37% cpuload             
+        1     5 254 Intr     00:00:13   0.49% kernel              
+        1     6 254 Intr     00:00:15   0.25% kernel              
+ 40153110     2  60 Rcv      00:00:00   0.11% lineplant           
+ 41082882     6  98 CdV      00:00:00   0.05% plc_main            
+        1    15  10 Run      00:00:01   0.03% kernel              
+ended 12:35:50
+-- STATS (the runtime's own counters, microseconds)
+{"tasks":[{"name":"TASK0","scan_count":60337,"scan_time_min":0,"scan_time_max":58,"scan_time_avg":1,"cycle_time_min":9656,"cycle_time_max":10382,"cycle_time_avg":10000,"cycle_latency_min":627,"cycle_latency_max":1093,"cycle_latency_avg":635,"overruns":0,"dispatch_delay_min":624,"dispatch_delay_max":1046,"dispatch_delay_avg":631,"wake_latency_min":1,"wake_latency_max":101,"wake_latency_avg":4}],"dispatcher":{"tick_count":60337,"wake_jitter_min":619,"wake_jitter_max":962,"wake_jitter_avg":623,"cycle_start_time_min":2,"cycle_start_time_max":123,"cycle_start_time_avg":7}}
+-- /dev/plc (the conveyor plugin's late count, as on the operator screen)
+scans           60347 since the program started, 0 late (more than 1.5x the scan period after the one before)
+SUMMARY load: 60337 scans in 600 s at a 10 ms period; late scans (more than 1.5x the period after the one before) 0 of 60347; scan period min 9.656 ms, max 10.382 ms, avg 10 ms; start latency vs schedule min 0.627 ms, max 1.093 ms, avg 0.635 ms; scan work max 0.058 ms; OpenPLC overrun counter (ended after the next start was due) 0
+
+== run: idle (600 s)
+STATUS:RUNNING
+plc             RUNNING, program gate_position
+supervisor      OK
+started 12:35:52
+-- CPU use at the midpoint (top)
+Computing times...2 online CPUs; 26 processes; 132 threads;
+CPU states: 0.4% user, 1.2% kernel
+Memory: 1023M total, 835M avail, page size 4K
+
+      PID   TID PRI STATE    HH:MM:SS    CPU  COMMAND             
+        1     5 254 Intr     00:00:22   0.88% kernel              
+        1     4 255 Intr     00:00:04   0.17% kernel              
+ 40153110     2  60 Rcv      00:00:02   0.14% lineplant           
+ 41082882     6  98 CdV      00:00:00   0.10% plc_main            
+        1    15  10 Run      00:00:01   0.09% kernel              
+        1     6 254 Intr     00:00:17   0.08% kernel              
+ 40153110     1  98 Rcv      00:00:00   0.04% lineplant           
+ended 12:45:53
+-- STATS (the runtime's own counters, microseconds)
+{"tasks":[{"name":"TASK0","scan_count":60226,"scan_time_min":0,"scan_time_max":71,"scan_time_avg":1,"cycle_time_min":7671,"cycle_time_max":12379,"cycle_time_avg":9999,"cycle_latency_min":453,"cycle_latency_max":2892,"cycle_latency_avg":478,"overruns":0,"dispatch_delay_min":450,"dispatch_delay_max":2879,"dispatch_delay_avg":472,"wake_latency_min":1,"wake_latency_max":175,"wake_latency_avg":6}],"dispatcher":{"tick_count":60226,"wake_jitter_min":446,"wake_jitter_max":2837,"wake_jitter_avg":461,"cycle_start_time_min":2,"cycle_start_time_max":205,"cycle_start_time_avg":10}}
+-- /dev/plc (the conveyor plugin's late count, as on the operator screen)
+scans           60236 since the program started, 0 late (more than 1.5x the scan period after the one before)
+SUMMARY idle: 60226 scans in 600 s at a 10 ms period; late scans (more than 1.5x the period after the one before) 0 of 60236; scan period min 7.671 ms, max 12.379 ms, avg 9.999 ms; start latency vs schedule min 0.453 ms, max 2.892 ms, avg 0.478 ms; scan work max 0.071 ms; OpenPLC overrun counter (ended after the next start was due) 0
