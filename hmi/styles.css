@@ -394,6 +394,7 @@ ul, ol { list-style: none; }
 [data-layout="compact"] .panel h2 { font-size: 20px; }
 [data-layout="compact"] .side .panel-head { margin-bottom: 2px; }
 [data-layout="compact"] .state-word, [data-layout="compact"] .state-word.small { font-size: 32px; }
+[data-layout="compact"] .state-word.long { font-size: 28px; white-space: nowrap; }
 [data-layout="compact"] .compact-program { display: block; font-weight: 700; font-size: 24px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-layout="compact"] .sup-row { flex-direction: column; align-items: flex-start; gap: 6px; }
 [data-layout="compact"] .sup-count { display: flex; align-items: baseline; gap: 10px; }

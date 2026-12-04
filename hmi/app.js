@@ -88,6 +88,9 @@
     // Never "restarted" on its own, which reads as the machine starting by itself.
     out = out.replace(/^Runtime restarted \(restart \d+\)\.?$/i, 'Runtime starting again. Belt stays stopped.');
     out = out.replace(/^Runtime restarted\. Outputs held (safe )?until Start\.?$/i, 'Runtime back. Belt stays stopped until an operator presses Start.');
+    // "Held" is controller wording. On screen, say what the outputs and the belt do.
+    out = out.replace(/^Outputs held safe until Start\.?$/i, 'Outputs stay safe until an operator presses Start.');
+    out = out.replace(/\boutputs held, belt kept moving\b/i, 'outputs kept their last values, belt kept moving');
     // State names the controller may print, in plain words
     out = out.replace(/\bPLC (RUNNING|STOPPED|TRANSITIONING|FAULT)\b/g, (m, w) => 'PLC ' + { RUNNING: 'running', STOPPED: 'stopped', TRANSITIONING: 'loading a program', FAULT: 'not responding' }[w]);
     for (const id in CFG.programs) out = out.split(id).join(CFG.programs[id].toLowerCase());
@@ -290,21 +293,21 @@
   function alarmFor(f, stale, b) {
     if (stale) return { level: 'stale', tag: 'No data', text: `No update from the controller since ${clock(f ? f.t_ms : null)}. Values shown are out of date.`, short: 'No update from the controller' };
     if (!f) return { level: 'none', tag: 'Status', text: 'Connecting to the controller', short: 'Connecting' };
-    if (b === 'waiting-start') return { level: 'info', tag: 'Press Start', text: 'The runtime is back. The supervisor holds the belt off until an operator presses Start.', short: 'Runtime back. Belt waits for Start.' };
+    if (b === 'waiting-start') return { level: 'info', tag: 'Press Start', text: 'The runtime is back. The belt stays stopped until an operator presses Start.', short: 'Runtime back. Belt waits for Start.' };
     if (f.supervisor.state === 'SAFE_STATE') {
       // The plant makes the outputs safe the moment the runtime's I/O link closes, before the supervisor reacts
       const closed = /link/i.test(f.supervisor.last_event || '') || recentEvent(f, /link to \/dev\/plc closed|link closed/i, 15000);
       return closed
         ? { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The plant turned the motor off and sent the gate home at once.', short: 'Controller software stopped. Motor off, gate home.' }
-        : { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The supervisor is holding the belt off and the gate closed.', short: 'Runtime stopped. Outputs held safe.' };
+        : { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The supervisor turned the motor off and sent the gate home.', short: 'Runtime stopped. Motor off, gate home.' };
     }
     if (f.plc.state === 'FAULT') return { level: 'alarm', tag: 'PLC fault', text: 'The PLC runtime stopped responding.', short: 'Runtime not responding' };
     if (f.supervisor.state === 'RESTARTING') return { level: 'warn', tag: 'Restarting', text: 'The supervisor is starting the runtime again. Outputs stay safe until it runs.', short: 'Restarting the runtime' };
     if (f.plc.state === 'TRANSITIONING') return f.belt.running
-      ? { level: 'info', tag: 'Switching program', text: 'Loading the new program. The outputs are held, so the belt keeps moving.', short: 'Loading program. Belt keeps moving.' }
+      ? { level: 'info', tag: 'Switching program', text: 'Loading the new program. The outputs keep their last values, so the belt keeps moving.', short: 'Loading program. Belt keeps moving.' }
       : { level: 'info', tag: 'Switching program', text: 'Loading the new program. The belt is stopped until it runs.', short: 'Loading program. Belt stopped.' };
     if (f.plc.state === 'STOPPED') return f.belt.running
-      ? { level: 'info', tag: 'PLC paused', text: 'The PLC paused its program. The outputs are held, so the belt keeps moving.', short: 'PLC paused. Belt keeps moving.' }
+      ? { level: 'info', tag: 'PLC paused', text: 'The PLC paused its program. The outputs keep their last values, so the belt keeps moving.', short: 'PLC paused. Belt keeps moving.' }
       : { level: 'info', tag: 'PLC stopped', text: 'The PLC stopped its program. The belt is stopped.', short: 'PLC stopped. Belt stopped.' };
     if (b === 'missed') {
       const h = history.get(lastResult.id);
@@ -448,7 +451,7 @@
       const ms = pause ? +/scan paused (\d+) ms/i.exec(pause.text)[1] : null;
       let belt;
       if (stop) belt = stop.to ? `The belt stopped for ${((stop.to - stop.from) / 1000).toFixed(1)} s and restarted with it.` : 'The belt is stopped.';
-      else belt = ms != null ? `The scan paused ${(ms / 1000).toFixed(2)} s with the outputs held. The belt kept moving.` : 'The outputs were held, so the belt kept moving.';
+      else belt = ms != null ? `The scan paused ${(ms / 1000).toFixed(2)} s. The outputs kept their last values, so the belt kept moving.` : 'The outputs kept their last values, so the belt kept moving.';
       setText('switch-note', `Switched to ${progName(lastSwitch.to).toLowerCase()} at ${clock(lastSwitch.t_ms, true)}.${belt ? ' ' + belt : ''}`);
     } else note.hidden = true;
 
@@ -471,7 +474,9 @@
     const recentRestart = heldForStart(f) || (restartAt != null && f.t_ms - restartAt < 10000 && f.supervisor.state === 'OK');
     ss.dataset.state = recentRestart ? 'RESTARTED' : f.supervisor.state;
     // While it waits for Start, say what the belt is doing, not that something restarted
-    setText('sup-state', heldForStart(f) ? 'Belt held' : recentRestart ? 'Restarted' : (SUP_WORD[f.supervisor.state] || f.supervisor.state));
+    // The longest state word: the compact layout sets it smaller so it stays on one line (styles.css)
+    ss.classList.toggle('long', heldForStart(f));
+    setText('sup-state', heldForStart(f) ? 'Waiting for Start' : recentRestart ? 'Restarted' : (SUP_WORD[f.supervisor.state] || f.supervisor.state));
     setText('sup-restarts', String(f.supervisor.restarts));
     $('sup-restarts').classList.toggle('bumped', recentRestart);
     const le = f.supervisor.last_event || '';
@@ -482,7 +487,7 @@
     const ol = $('events');
     const evHtml = eventList.slice(-14).reverse().map(e => {
       const t = plain(e.text);
-      const level = /until start/i.test(t) ? 'info'
+      const level = /until (an operator presses )?start/i.test(t) ? 'info'
         : /interrupted|too long|link closed|software stopped|stopped \(|unexpectedly|terminated|killed|safe|fault/i.test(t) ? 'alarm'
         : /missed|restarting/i.test(t) ? 'warn'
         : /^PLC |operator|program|start|kept moving/i.test(t) ? 'info'
