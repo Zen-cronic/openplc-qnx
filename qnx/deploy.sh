@@ -1,32 +1,46 @@
 #!/bin/bash
-# Build for x86_64 (the QEMU target), stage, and copy to the target's /data/plc.
-#   qnx/deploy.sh [target-ip]      default $QNX_TARGET_IP (qnx/env.sh)
-# Target layout: /data/plc/{bin,lib,plugins,programs,run,build,config,hmi}
+# Build for the target's CPU, stage, and copy to the target's $QNX_TARGET_DIR.
+#   qnx/deploy.sh [target]            the QEMU VM: x86_64, default $QNX_TARGET_IP (qnx/env.sh)
+#   QNX_BOARD=pi qnx/deploy.sh        the Raspberry Pi 5: aarch64le, $QNX_PI_HOST (default qnxpi.local),
+#                                     logged in as root, and plant = pi in the Pi's copy of config/line.conf
+# Target layout: $QNX_TARGET_DIR/{bin,lib,plugins,programs,run,build,config,hmi}
 set -euo pipefail
-CPU=${CPU:-x86_64}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/qnx/env.sh"
 qnx_target "${1:-}"
 O=("${SSH_OPTS[@]}")
-case $CPU in x86_64) VARIANT=nto-x86_64-o ;; aarch64le) VARIANT=nto-aarch64-le ;; *) echo "CPU?"; exit 2 ;; esac
+D=$QNX_TARGET_DIR
+[ "$QNX_BOARD" = pi ] && qnx_root
 qnx_sdp
 "$ROOT/scripts/fetch-upstream.sh" >/dev/null
+mkdir -p "$ROOT/build"
 if ! make -s -C "$ROOT/qnx/$VARIANT" -j8 stage > "$ROOT/build/make-$CPU.log" 2>&1; then
     grep -v 'warning: \(overriding\|ignoring\)' "$ROOT/build/make-$CPU.log" | tail -20; exit 1
 fi
 S="$ROOT/build/stage/$CPU"
 for b in plc_main lineplant linesup linekill hmi-server plcctl; do test -x "$S/bin/$b" || { echo "missing $b"; exit 1; }; done
 # Stop the line first: QNX will not overwrite a binary or library that is loaded.
-# The supervisor goes first, or it would restart the runtime; then wait until all are gone.
-ssh "${O[@]}" $T 'slay -f -s KILL linesup hmi-server 2>/dev/null; slay -f -s KILL plc_main lineplant 2>/dev/null
+# The supervisor goes first, or it would restart the runtime. lineplant gets
+# SIGTERM, so on the Pi it leaves the pins safe; then wait until all are gone.
+ssh "${O[@]}" $T 'slay -f -s KILL linesup hmi-server 2>/dev/null; slay -f -s KILL plc_main 2>/dev/null; slay -f -s TERM lineplant 2>/dev/null
 for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   pidin -f an | grep -q -E "bin/(linesup|plc_main|lineplant|hmi-server)" || exit 0; sleep 0.2; done
+slay -f -s KILL lineplant 2>/dev/null; sleep 0.5
+pidin -f an | grep -q -E "bin/(linesup|plc_main|lineplant|hmi-server)" || exit 0
 echo "line processes still running"; exit 1'
-ssh "${O[@]}" $T 'mkdir -p /data/plc/bin /data/plc/lib /data/plc/plugins /data/plc/programs /data/plc/run /data/plc/build /data/plc/config /data/plc/hmi; rm -rf /data/plc/.incoming; mkdir -p /data/plc/.incoming'
+ssh "${O[@]}" $T "mkdir -p $D/bin $D/lib $D/plugins $D/programs $D/run $D/build $D/config $D/hmi; rm -rf $D/.incoming; mkdir -p $D/.incoming"
 # Copy beside the live files, then rename into place: a rename works even while
 # an old process still has the previous image mapped.
-scp -q -r "${O[@]}" "$S"/bin "$S"/lib "$S"/plugins "$S"/programs $T:/data/plc/.incoming/
-ssh "${O[@]}" $T 'cd /data/plc/.incoming && for d in bin lib plugins programs; do for f in $d/*; do mv -f $f /data/plc/$f; done; done; cd /data/plc && rm -rf .incoming'
-if [ -d "$ROOT/config" ]; then scp -q "${O[@]}" "$ROOT"/config/* $T:/data/plc/config/; fi
-if [ -d "$ROOT/hmi" ]; then scp -q -r "${O[@]}" "$ROOT"/hmi/. $T:/data/plc/hmi/; fi
-echo "deployed $CPU build to $T:/data/plc"
+scp -q -r "${O[@]}" "$S"/bin "$S"/lib "$S"/plugins "$S"/programs $T:$D/.incoming/
+ssh "${O[@]}" $T "cd $D/.incoming && for d in bin lib plugins programs; do for f in \$d/*; do mv -f \$f $D/\$f; done; done; cd $D && rm -rf .incoming"
+if [ -d "$ROOT/config" ]; then
+    scp -q "${O[@]}" "$ROOT"/config/* $T:$D/config/
+    # The target's copy says which plant it drives; the repo's copy stays sim.
+    if [ "$PLANT" = pi ]; then
+        sed 's/^plant = sim/plant = pi/' "$ROOT/config/line.conf" > "$ROOT/build/line-pi.conf"
+        grep -q '^plant = pi' "$ROOT/build/line-pi.conf" || { echo "no 'plant = ' line in config/line.conf"; exit 1; }
+        scp -q "${O[@]}" "$ROOT/build/line-pi.conf" $T:$D/config/line.conf
+    fi
+fi
+if [ -d "$ROOT/hmi" ]; then scp -q -r "${O[@]}" "$ROOT"/hmi/. $T:$D/hmi/; fi
+echo "deployed $CPU build to $T:$D (plant = $PLANT)"
