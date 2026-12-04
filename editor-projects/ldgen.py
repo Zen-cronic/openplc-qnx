@@ -8,6 +8,7 @@ rungs in the Editor GUI; the Editor CLI then compiles them
 writes ST or C++.
 
     python3 editor-projects/ldgen.py      # writes editor-projects/gate_time and gate_position
+    LINE_CONF=other.conf python3 editor-projects/ldgen.py   # from another line.conf
 
 I/O map (the conveyor plugin, qnx/plugins/conveyor_plugin.c):
     %IX0.0 Arrival   arrival break-beam      %QX0.0 Motor  belt motor run
@@ -15,10 +16,14 @@ I/O map (the conveyor plugin, qnx/plugins/conveyor_plugin.c):
     %IX0.2 Run       run switch
     %ID0   Encoder   belt encoder counts (UDINT)
 
-Constants derived from config/line.conf (update both when the numbers change):
-    gate_time      DelayT.PT  = sensor_to_gate_mm / belt_speed_mm_s = 300 / 200 = T#1500ms
-    gate_position  GateCounts = sensor_to_gate_mm / mm_per_count    = 300 / 0.1 = 3000
+Constants, read from config/line.conf each run (qnx/calibrate.sh changes it;
+then run this, and qnx/build-program.sh for each program):
+    lead           = gate_swing_ms * belt_speed_mm_s: the gate is told this early so
+                     the paddle is across the belt when the box arrives
+    gate_time      DelayT.PT  = (sensor_to_gate_mm - lead) / belt_speed_mm_s = 300 / 200 = T#1500ms
+    gate_position  GateCounts = (sensor_to_gate_mm - lead) / mm_per_count    = 300 / 0.1 = 3000
     both           HoldT.PT   = gate_hold_ms = T#200ms
+(the values after "=" are today's, with gate_swing_ms = 0)
 """
 import itertools
 import json
@@ -27,6 +32,30 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCAN = "T#10ms"
+
+
+def line_conf(path):
+    """key = value pairs from config/line.conf ('#' starts a comment)."""
+    conf = {}
+    with open(path) as f:
+        for line in f:
+            line = line.split("#", 1)[0].strip()
+            if "=" in line:
+                k, v = (x.strip() for x in line.split("=", 1))
+                conf[k] = v
+    return conf
+
+
+CONF = line_conf(os.environ.get("LINE_CONF", os.path.join(HERE, "..", "config", "line.conf")))
+G_MM = float(CONF["sensor_to_gate_mm"])
+V_MM_S = float(CONF["belt_speed_mm_s"])
+MM_PER_COUNT = float(CONF["mm_per_count"])
+SWING_MS = float(CONF.get("gate_swing_ms", "0"))
+HOLD_MS = round(float(CONF["gate_hold_ms"]))
+LEAD_MM = SWING_MS / 1000 * V_MM_S
+DELAY_MS = round((G_MM - LEAD_MM) / V_MM_S * 1000)
+GATE_COUNTS = round((G_MM - LEAD_MM) / MM_PER_COUNT)
+LEAD_NOTE = f", {SWING_MS:g} ms early for the gate's swing" if LEAD_MM > 0 else ""
 _ids = itertools.count(7100001)
 
 
@@ -150,9 +179,9 @@ def common_rungs(rungs, start):
 
 
 def hold_rung(rungs, n):
-    r = Rung(f"rung_{n}", "Hold the gate out for 200 ms, then finish with this box")
+    r = Rung(f"rung_{n}", f"Hold the gate out for {HOLD_MS} ms, then finish with this box")
     b = r.block("TON", "function-block", "HoldT", TON, x=300)
-    r.var(b, "PT", "T#200ms", "TIME", "input", 74)
+    r.var(b, "PT", f"T#{HOLD_MS}ms", "TIME", "input", 74)
     r.chain(r.contact("Gate", x=80), (b, "IN", "Q"), r.coil("Tracking", "reset"))
     rungs.append(r)
 
@@ -163,9 +192,10 @@ def gate_time():
     r = Rung("rung_2", "A box breaks the arrival beam: start tracking it")
     r.chain(r.contact("Arrival", "risingEdge"), r.coil("Tracking", "set"))
     rungs.append(r)
-    r = Rung("rung_3", "Calibrated timer: open the gate 1.5 s after arrival (300 mm at 200 mm/s)")
+    r = Rung("rung_3", f"Calibrated timer: open the gate {DELAY_MS / 1000:g} s after arrival "
+                       f"({G_MM:g} mm at {V_MM_S:g} mm/s{LEAD_NOTE})")
     b = r.block("TON", "function-block", "DelayT", TON, x=300)
-    r.var(b, "PT", "T#1500ms", "TIME", "input", 74)
+    r.var(b, "PT", f"T#{DELAY_MS}ms", "TIME", "input", 74)
     r.chain(r.contact("Tracking"), (b, "IN", "Q"), r.coil("Gate"))
     rungs.append(r)
     hold_rung(rungs, 4)
@@ -184,7 +214,8 @@ def gate_time():
 def gate_position():
     rungs = []
     common_rungs(rungs, 1)
-    r = Rung("rung_2", "A box breaks the arrival beam: latch the gate position as encoder count + 3000 (300 mm)")
+    r = Rung("rung_2", f"A box breaks the arrival beam: latch the gate position as encoder count + {GATE_COUNTS} "
+                       f"({G_MM - LEAD_MM:g} mm{LEAD_NOTE})")
     add = r.block("ADD", "function", "", [("IN1", "input", "UDINT"), ("IN2", "input", "UDINT"), ("OUT", "output", "UDINT")], x=200, y=110)
     r.var(add, "IN1", "Encoder", "UDINT", "input", 140)
     r.var(add, "IN2", "GateCounts", "UDINT", "input", 164)
@@ -217,7 +248,7 @@ def gate_position():
     Tracking : BOOL;
     AtGate : BOOL;
     Target : UDINT;
-    GateCounts : UDINT := 3000;
+    GateCounts : UDINT := """ + str(GATE_COUNTS) + """;
     HoldT : TON;"""
     return rungs, variables
 
