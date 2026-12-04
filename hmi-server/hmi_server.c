@@ -210,9 +210,10 @@ static void handle(int fd, const char *method, const char *path, const char *bod
         const struct line_cfg *c = &s->cfg;
         int n = snprintf(doc, sizeof doc,
                          "{\"sensor_to_gate_mm\":%.1f,\"divert_window_mm\":%.1f,\"box_len_mm\":%.1f,\"belt_len_mm\":%.1f,"
-                         "\"mm_per_count\":%g,\"nominal_speed_mm_s\":%.1f,\"box_start_mm\":%.1f,\"infeed_mm\":%.1f}",
+                         "\"mm_per_count\":%g,\"nominal_speed_mm_s\":%.1f,\"box_start_mm\":%.1f,\"infeed_mm\":%.1f,"
+                         "\"plant\":\"%s\"}",
                          c->sensor_to_gate_mm, c->divert_window_mm, c->box_len_mm, c->belt_len_mm, c->mm_per_count,
-                         c->belt_speed_mm_s, c->box_start_mm, c->infeed_mm);
+                         c->belt_speed_mm_s, c->box_start_mm, c->infeed_mm, c->plant_pi ? "pi" : "sim");
         reply(fd, 200, "OK", "application/json", doc, (size_t)n, keep);
     } else if (!strcmp(method, "POST") && (!strcmp(path, "/api/command") || !strcmp(path, "/api/start"))) {
         int rc = command(strcmp(path, "/api/start") ? body : "start");

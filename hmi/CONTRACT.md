@@ -57,10 +57,12 @@ While the PLC runs, `plc.last_scan_us` and the belt fields change every scan, so
 Static per run; read once on page load. Values come from `config/line.conf`.
 
 ```json
-{"sensor_to_gate_mm":300.0,"divert_window_mm":20.0,"box_len_mm":40.0,"belt_len_mm":600.0,"mm_per_count":0.1,"nominal_speed_mm_s":200.0,"box_start_mm":-20.0,"infeed_mm":100.0}
+{"sensor_to_gate_mm":300.0,"divert_window_mm":20.0,"box_len_mm":40.0,"belt_len_mm":600.0,"mm_per_count":0.1,"nominal_speed_mm_s":200.0,"box_start_mm":-20.0,"infeed_mm":100.0,"plant":"sim"}
 ```
 
 Additive fields: `box_start_mm` is where a new box's leading edge is placed, mm past the arrival beam (negative = before it). `infeed_mm` is the belt length before the arrival beam, for drawing (`infeed_mm` in `config/line.conf`; 100 until the conveyor is measured).
+
+`plant` (added 2026-12-04) is `"sim"` for the simulated conveyor and `"pi"` for the Raspberry Pi 5 driving the real belt. With `"pi"`, boxes are real: `POST /api/command` with `box` is refused (400), and a box appears in `boxes[]` when it blocks the arrival beam, tracked from there by the encoder. The page may label the screen by it (for example "simulated line" vs "Pi 5, live belt"); no other field changes.
 
 Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the gate at `sensor_to_gate_mm`, and a box is diverted if the gate is in `divert` while the box's leading edge is between `sensor_to_gate_mm` and `sensor_to_gate_mm + divert_window_mm`.
 
