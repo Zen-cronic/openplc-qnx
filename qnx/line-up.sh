@@ -6,6 +6,7 @@
 #   QNX_BOARD=pi qnx/line-up.sh ...    on the Raspberry Pi 5 (plant = pi comes from the Pi's line.conf)
 #   PLANT_ONLY=1                       start lineplant alone: no runtime, so jog= and swing= work (calibration)
 #   SUPERVISOR=0                       run plc_main without linesup
+#   QNX_SAFE_ON_CLOSE=0, QNX_IO_DEVCTL=0   passed to the line, as in qnx/demo-sim.sh (default 1 each)
 # The operator screen is then at http://<target>:8080/ (HMI_PORT). On the VM the
 # server listens on the VM's address; on the Pi on every interface (HMI_BIND).
 set -euo pipefail
@@ -33,6 +34,7 @@ start)
 printf 'conveyor,./plugins/libconveyor_plugin.so,1,1,./plugins/conveyor.json,\n' > plugins.conf; echo '{}' > plugins/conveyor.json
 rm -f build/libplc_*.so; cp programs/libplc_$PROG.so build/
 export LD_LIBRARY_PATH=$D/lib
+export QNX_SAFE_ON_CLOSE=${QNX_SAFE_ON_CLOSE:-1} QNX_IO_DEVCTL=${QNX_IO_DEVCTL:-1}
 (bin/lineplant -c config/line.conf > plant.log 2>&1 &); sleep 0.5
 pidin -f an | grep -q bin/lineplant || { echo 'lineplant did not start:'; cat plant.log; exit 1; }
 if [ -z '${PLANT_ONLY:-}' ]; then
