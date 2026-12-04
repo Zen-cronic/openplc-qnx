@@ -3,6 +3,7 @@
 #
 #   qnx/upstream-tests.sh               print the last summary (build/upstream-tests.txt)
 #   qnx/upstream-tests.sh run [ip]      build, copy to the target, run, write the summary
+#   qnx/upstream-tests.sh brief         the last result in one line, without the date
 #
 # What runs, from the pinned upstream tree (scripts/upstream.env):
 #   tests/host/run.sh's TESTS list      the core host tests: plain C++17 programs, no framework.
@@ -27,6 +28,12 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SUMMARY="$ROOT/build/upstream-tests.txt"
+if [ "${1:-}" = brief ]; then
+    [ -f "$SUMMARY" ] || { echo "OpenPLC host tests: not run yet (qnx/upstream-tests.sh run)"; exit 1; }
+    head -1 "$SUMMARY" | sed -n 's/^upstream tests on QNX: \([0-9]* of [0-9]*\) pass .*run on \([A-Za-z0-9 ]*\), .*/OpenPLC host tests: \1 pass on QNX 8.0 (\2)/p' | grep . ||
+        { echo "OpenPLC host tests: summary not recognised: $(head -1 "$SUMMARY")"; exit 1; }
+    exit 0
+fi
 if [ "${1:-}" != run ]; then
     if [ -f "$SUMMARY" ]; then head -1 "$SUMMARY"; else echo "upstream tests on QNX: not run yet (qnx/upstream-tests.sh run)"; fi
     exit 0
