@@ -55,7 +55,7 @@ You need a Linux x86_64 host with KVM, QEMU and libvirt (for the `virbr0` networ
    ```bash
    source ~/qnx800/qnxsdp-env.sh
    mkqnximage --type=qemu --arch=x86_64 --ssh-ident=$HOME/.ssh/id_ed25519.pub --build
-   mkqnximage --run          # boots in about 20 s; find its address with: ip neigh show dev virbr0
+   mkqnximage --run          # then find its address with: ip neigh show dev virbr0
    ```
    The image has a `/data` partition, which is where the line lives (`/data/plc`).
 3. **Tell the scripts where things are.** Copy `qnx/local.env.example` to `qnx/local.env` and set `QNX_TARGET_IP`. If you keep the VM's host key in its own file (it changes when you rebuild the image), set `QNX_KNOWN_HOSTS` too. Every setting and its default is listed in `qnx/env.sh`.
