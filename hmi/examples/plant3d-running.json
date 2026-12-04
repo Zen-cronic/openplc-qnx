@@ -1,0 +1,99 @@
+{
+  "t_ms": 22816441,
+  "plc": {
+    "state": "RUNNING",
+    "program": "gate_position",
+    "scan_period_us": 9993,
+    "last_scan_us": 25,
+    "overruns": 0
+  },
+  "belt": {
+    "running": true,
+    "pos_mm": 1532.8,
+    "speed_mm_s": 262.6,
+    "encoder_counts": 15328
+  },
+  "sensors": {
+    "arrival": false,
+    "gate": false
+  },
+  "real_beams": {
+    "arrival": false,
+    "gate": false,
+    "arrival_breaks": 0,
+    "gate_breaks": 0
+  },
+  "gate": {
+    "cmd": "home",
+    "fired_at_mm": 301
+  },
+  "boxes": [
+    {
+      "id": 1,
+      "pos_mm": 301,
+      "result": "diverted",
+      "fired_at_mm": 301,
+      "program": "gate_position",
+      "lane": "chute"
+    },
+    {
+      "id": 2,
+      "pos_mm": 121.1,
+      "result": "pending",
+      "fired_at_mm": null,
+      "program": "gate_position",
+      "lane": "belt"
+    }
+  ],
+  "supervisor": {
+    "state": "OK",
+    "restarts": 0,
+    "last_event": "outputs released"
+  },
+  "events": [
+    {
+      "t_ms": 22808249,
+      "text": "Line up: gate at 300 mm, belt 200 mm/s, 0.100 mm/count"
+    },
+    {
+      "t_ms": 22808756,
+      "text": "Watching the runtime (watchdog 50 ms, after a restart: wait for Start)"
+    },
+    {
+      "t_ms": 22808770,
+      "text": "PLC TRANSITIONING"
+    },
+    {
+      "t_ms": 22808772,
+      "text": "Runtime's link to /dev/plc closed (pid 186511384). Motor off, gate home."
+    },
+    {
+      "t_ms": 22808772,
+      "text": "PLC TRANSITIONING"
+    },
+    {
+      "t_ms": 22808773,
+      "text": "PLC running program gate_position"
+    },
+    {
+      "t_ms": 22808776,
+      "text": "Outputs released. Line running."
+    },
+    {
+      "t_ms": 22813831,
+      "text": "Box 1 placed on the belt"
+    },
+    {
+      "t_ms": 22815435,
+      "text": "Gate opened for box 1"
+    },
+    {
+      "t_ms": 22815435,
+      "text": "Box 1 diverted. Gate on target (+1 mm)."
+    },
+    {
+      "t_ms": 22815736,
+      "text": "Box 2 placed on the belt"
+    }
+  ]
+}

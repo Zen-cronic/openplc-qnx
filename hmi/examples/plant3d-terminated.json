@@ -1,0 +1,103 @@
+{
+  "t_ms": 22816960,
+  "plc": {
+    "state": "FAULT",
+    "program": "",
+    "scan_period_us": 0,
+    "last_scan_us": 27,
+    "overruns": 0
+  },
+  "belt": {
+    "running": false,
+    "pos_mm": 1623.6,
+    "speed_mm_s": 133.3,
+    "encoder_counts": 16236
+  },
+  "sensors": {
+    "arrival": false,
+    "gate": false
+  },
+  "real_beams": {
+    "arrival": false,
+    "gate": false,
+    "arrival_breaks": 0,
+    "gate_breaks": 0
+  },
+  "gate": {
+    "cmd": "home",
+    "fired_at_mm": 301
+  },
+  "boxes": [
+    {
+      "id": 1,
+      "pos_mm": 301,
+      "result": "diverted",
+      "fired_at_mm": 301,
+      "program": "gate_position",
+      "lane": "chute"
+    },
+    {
+      "id": 2,
+      "pos_mm": 211.8,
+      "result": "pending",
+      "fired_at_mm": null,
+      "program": "gate_position",
+      "lane": "belt"
+    }
+  ],
+  "supervisor": {
+    "state": "SAFE_STATE",
+    "restarts": 0,
+    "last_event": "runtime stopped: outputs safe"
+  },
+  "events": [
+    {
+      "t_ms": 22808770,
+      "text": "PLC TRANSITIONING"
+    },
+    {
+      "t_ms": 22808772,
+      "text": "Runtime's link to /dev/plc closed (pid 186511384). Motor off, gate home."
+    },
+    {
+      "t_ms": 22808772,
+      "text": "PLC TRANSITIONING"
+    },
+    {
+      "t_ms": 22808773,
+      "text": "PLC running program gate_position"
+    },
+    {
+      "t_ms": 22808776,
+      "text": "Outputs released. Line running."
+    },
+    {
+      "t_ms": 22813831,
+      "text": "Box 1 placed on the belt"
+    },
+    {
+      "t_ms": 22815435,
+      "text": "Gate opened for box 1"
+    },
+    {
+      "t_ms": 22815435,
+      "text": "Box 1 diverted. Gate on target (+1 mm)."
+    },
+    {
+      "t_ms": 22815736,
+      "text": "Box 2 placed on the belt"
+    },
+    {
+      "t_ms": 22816894,
+      "text": "Runtime's link to /dev/plc closed (pid 186511384). Motor off, gate home."
+    },
+    {
+      "t_ms": 22816896,
+      "text": "Outputs held safe until Start."
+    },
+    {
+      "t_ms": 22816900,
+      "text": "Runtime stopped (signal 9). Motor off, gate home."
+    }
+  ]
+}

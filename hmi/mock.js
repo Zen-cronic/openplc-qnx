@@ -7,7 +7,7 @@
 //   3. box 2 slows down the same way and is still diverted
 //   4. the runtime is killed and the supervisor holds the outputs safe
 //   5. the supervisor restarts the runtime and holds the outputs (SAFE_STATE) until Start, then box 3 is diverted
-// URL options: ?t=<seconds> starts at that moment, ?pause=1 holds it there, ?rate=<n> plays faster or slower,
+// URL options: ?example=<name> holds a recorded VM payload (see startExample), ?t=<seconds> starts at that moment, ?pause=1 holds it there, ?rate=<n> plays faster or slower,
 // ?hold=1 waits for the Start button after the restart instead of pressing it after a few seconds.
 (function () {
   const L = window.HMI_CONFIG.layout;
@@ -112,7 +112,8 @@
         // The plant reports a box's gate opening once the box reaches the gate beam
         boxes: boxes.map(b => {
           const seen = b.fired != null && b.pos >= L.gate_mm;
-          return { id: b.id, pos_mm: +b.pos.toFixed(1), result: b.result, fired_at_mm: seen ? b.fired : null, program: seen ? b.program : null };
+          const lane = b.result === 'diverted' ? 'chute' : b.pos > L.belt_mm ? 'off_end' : 'belt';
+          return { id: b.id, pos_mm: +b.pos.toFixed(1), result: b.result, fired_at_mm: seen ? b.fired : null, program: seen ? b.program : null, lane };
         }),
         supervisor: { state: sup, restarts, last_event: lastEvent },
         events: events.slice(-12),
@@ -121,9 +122,24 @@
     return frames;
   }
 
+  // ?example=running|terminated|waiting: hold one payload recorded on the QEMU VM (examples/plant3d-<name>.json,
+  // the same three as CONTRACT.md "3D plant view"), sent again 20 times a second like a live line at rest.
+  // ?example=all steps through the three, 4 s each.
+  function startExample(onState, name) {
+    const names = name === 'all' ? ['running', 'terminated', 'waiting'] : [name];
+    Promise.all(names.map(n => fetch(`examples/plant3d-${n}.json`, { cache: 'no-store' }).then(r => r.json()))).then(docs => {
+      let k = 0, n = 0;
+      const send = () => onState(docs[k], false);
+      send();
+      setInterval(() => { n += 1; if (docs.length > 1 && n % 80 === 0) k = (k + 1) % docs.length; send(); }, DT * 1000);
+    });
+    return { pressStart() {} };
+  }
+
   window.HmiMock = {
     start(onState) {
       const q = new URLSearchParams(location.search.slice(1) + "&" + location.hash.slice(1));
+      if (q.get('example')) return startExample(onState, q.get('example'));
       const frames = build();
       const rate = Math.max(0.1, parseFloat(q.get('rate') || '1'));
       let i = Math.min(frames.length - 1, Math.max(0, Math.round(parseFloat(q.get('t') || '0') / DT)));
