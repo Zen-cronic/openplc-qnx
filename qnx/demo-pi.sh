@@ -4,13 +4,27 @@
 # the Pi refuses `box`, so the script asks you to put each one on the belt and
 # waits for the arrival beam to see it.
 #
-#   QNX_BOARD=pi qnx/demo-pi.sh
+#   QNX_BOARD=pi qnx/demo-pi.sh               the physical belt (plant = pi)
+#   QNX_BOARD=pi PLANT=bench qnx/demo-pi.sh   the bench rig (plant = bench): the belt is
+#                simulated on the Pi; for each box you pass a hand through the real
+#                arrival beam (or press Enter to send `box`). On the termination beat it
+#                reports the latch time and when the motor light and servo pins were written
+#   GATE_KILL=1  (bench) terminate the runtime while the gate is out, so the servo has to
+#                swing home: beat 3 asks for one more hand pass and kills during that box's
+#                gate (linekill -g). The box is then cleared from the belt
+#   BOX=cmd      (bench) always place boxes with `box`, never wait for a hand
 #   KEEP=1       leave the line running at the end (default: stop it, pins safe)
 #   BOX_WAIT=60  seconds to wait for each box you place
 #   DRY=1        rehearse against the QEMU VM's simulated line (QNX_BOARD=vm): the
 #                script places the boxes itself with `box`, as demo-sim does
 #   HAND=1       with DRY=1, still ask for each box (place it from the operator
 #                screen's box button or `curl -X POST --data box .../api/command`)
+#   DRY=1 PLANT=bench   rehearse the bench rig on the VM: the script builds lineplant and
+#                linekill with the Pi backend for x86_64 and starts fake_rpi_gpio, a
+#                stand-in for QNX's rpi_gpio (qnx/tools/fake_rpi_gpio.c), then breaks the
+#                stand-in's arrival beam for each box and checks a gate-beam break is only
+#                logged. Not hardware and not QNX's rpi_gpio: it runs our side of the
+#                messages and the bench logic. QNX_BOARD=vm is implied by DRY=1
 #
 # Needs the line deployed: QNX_BOARD=pi qnx/deploy.sh (and qnx/calibrate.sh, so the
 # rungs carry the belt's real numbers). The script starts the line with gate_time.
@@ -27,7 +41,11 @@
 # Every beat prints PASS or FAIL with its numbers; exit status 0 only if all pass.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-export QNX_BOARD=${QNX_BOARD:-pi}
+if [ "${DRY:-0}" = 1 ]; then export QNX_BOARD=${QNX_BOARD:-vm}; else export QNX_BOARD=${QNX_BOARD:-pi}; fi
+# PLANT=bench on the VM is only for this script's rehearsal; keep env.sh's VM default
+# (sim, for deploy and line-up) and remember the plant asked for here.
+WANT_PLANT=${PLANT:-}
+[ "$QNX_BOARD" = vm ] && unset PLANT
 source "$ROOT/qnx/env.sh"
 if [ "$QNX_BOARD" = vm ] && [ "${DRY:-0}" != 1 ]; then
     echo "demo-pi.sh is for the Pi (QNX_BOARD=pi). On the VM use qnx/demo-sim.sh, or DRY=1 to rehearse this script there." >&2
@@ -37,14 +55,21 @@ if [ "$QNX_BOARD" = pi ] && [ "${DRY:-0}" = 1 ]; then
     echo "DRY=1 rehearses on the VM's simulated line: use it with QNX_BOARD=vm." >&2
     exit 2
 fi
+[ "$QNX_BOARD" = pi ] && WANT_PLANT=$PLANT
+case ${WANT_PLANT:-sim} in sim|pi|bench) ;; *) echo "PLANT=$WANT_PLANT: pi or bench (or DRY=1 PLANT=bench)" >&2; exit 2 ;; esac
+FAKE=0; [ "$QNX_BOARD" = vm ] && [ "$WANT_PLANT" = bench ] && FAKE=1
 qnx_target ""
 PORT=${HMI_PORT:-8080}
+CONF=$ROOT/config/line.conf
+get() { sed -n "s/^$1 *= *\([^ #]*\).*/\1/p" "$CONF" | head -1; }
+ARR=$(get pin_arrival); GB=$(get pin_gate_beam); BLK=$(get beam_blocked_level); CLR=$((1 - BLK))
+LK=bin/linekill
 API="http://$QNX_TARGET_IP:$PORT/api"
 BOX_WAIT=${BOX_WAIT:-60}
 T0=$(date +%s.%N)
 FAIL=0
 SSE=$(mktemp)
-trap 'rm -f "$SSE"' EXIT
+trap 'rm -f "$SSE" "$SSE.onebox"; [ $FAKE = 1 ] && r "slay -f fake_rpi_gpio" >/dev/null 2>&1' EXIT
 
 ts() { printf '[%s +%6.2fs] ' "$(date '+%H:%M:%S')" "$(echo "$(date +%s.%N) - $T0" | bc)"; }
 say() { ts; echo "$*"; }
@@ -86,14 +111,38 @@ sse_record() {
 }
 pid_plc() { r "pidin -f an | awk '/bin\/plc_main/ {print \$1; exit}'"; }
 
+# DRY=1 PLANT=bench: a hand pass through the stand-in GPIO's beam: blocked for 150 ms
+fake_pass() { r "echo $1=$BLK > /dev/gpio/fake; sleep 0.15; echo $1=$CLR > /dev/gpio/fake"; }
+spawned() { field .real_beams.arrival_breaks; }
+
 # Put one box on the belt (by hand on the Pi) and wait until the plant has
 # judged it. Prints "<id> <result>", or "0 none" if no box came.
 box() {
-    local before id res=""
+    local before id res="" s0
     before=$(field '[.boxes[].id] | max // 0')
     if [ "$PLANT_IS" = sim ] && [ "${HAND:-0}" != 1 ]; then
         cmd box
         say "  box placed with \`box\` (simulated line)" >&2
+    elif [ "$PLANT_IS" = bench ] && { [ "${BOX:-}" = cmd ] || { [ $FAKE = 1 ] && [ "${HAND:-0}" = 1 ]; }; }; then
+        cmd box
+        say "  box placed with \`box\` (bench rig, simulated belt)" >&2
+    elif [ "$PLANT_IS" = bench ] && [ $FAKE = 1 ]; then
+        s0=$(spawned)
+        fake_pass "$ARR"
+        wait_for "([.boxes[].id] | max // 0) > $before" 3 || { echo "0 none"; return; }
+        sleep 0.4
+        if [ "$(spawned)" = $((s0 + 1)) ] && [ "$(field '[.boxes[].id] | max // 0')" = $((before + 1)) ]; then
+            say "  stand-in arrival beam broken once: exactly one box started ($s0 -> $(spawned) hand passes)" >&2
+        else say "  FAIL  one pass, one box: $s0 -> $(spawned) passes, boxes $before -> $(field '[.boxes[].id] | max // 0')" >&2; : > "$SSE.onebox"; fi
+    elif [ "$PLANT_IS" = bench ]; then
+        say "  >> Pass a hand through the arrival beam once now (or press Enter to send \`box\`). Waiting up to ${BOX_WAIT} s." >&2
+        local found=0
+        for _ in $(seq 1 $(( BOX_WAIT * 5 ))); do
+            [ "$(field '([.boxes[].id] | max // 0)')" -gt "$before" ] && { found=1; break; }
+            if [ -t 0 ]; then read -r -t 0.2 && { cmd box; say "  box sent with \`box\`" >&2; }; else sleep 0.2; fi
+        done
+        [ $found = 1 ] || { echo "0 none"; return; }
+        say "  box started ($(spawned) by the real arrival beam so far)" >&2
     else
         say "  >> Put a box on the belt, upstream of the arrival beam, now. Waiting up to ${BOX_WAIT} s." >&2
         if ! wait_for "([.boxes[].id] | max // 0) > $before" "$BOX_WAIT"; then echo "0 none"; return; fi
@@ -116,19 +165,46 @@ box_line() {  # the numbers for one box
 }
 
 # Preflight
-say "demo-pi on $T (QNX_BOARD=$QNX_BOARD${DRY:+, DRY=1 rehearsal})"
+say "demo-pi on $T (QNX_BOARD=$QNX_BOARD${WANT_PLANT:+, PLANT=$WANT_PLANT}${DRY:+, DRY=1 rehearsal})"
 [ "$QNX_BOARD" = pi ] && qnx_root
 r "test -x bin/lineplant && test -f programs/libplc_gate_time.so && test -f programs/libplc_gate_position.so" ||
-    { say "the line is not deployed on $T: run QNX_BOARD=$QNX_BOARD qnx/deploy.sh"; exit 1; }
+    { say "the line is not deployed on $T: run QNX_BOARD=$QNX_BOARD${WANT_PLANT:+ PLANT=$WANT_PLANT} qnx/deploy.sh"; exit 1; }
+if [ $FAKE = 1 ]; then
+    say "bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO"
+    qnx_sdp
+    make -s -C "$ROOT/qnx/nto-x86_64-o" benchtest > "$ROOT/build/make-benchtest.log" 2>&1 || { tail -20 "$ROOT/build/make-benchtest.log"; exit 1; }
+    r "mkdir -p benchtest" && scp -q "${SSH_OPTS[@]}" "$ROOT"/qnx/nto-x86_64-o/build/benchtest/* "$T:$QNX_TARGET_DIR/benchtest/" || exit 1
+    "$ROOT/qnx/line-up.sh" stop >/dev/null
+    r "slay -f fake_rpi_gpio 2>/dev/null; sleep 0.2; (benchtest/fake_rpi_gpio > fakegpio.log 2>&1 &); sleep 0.3; test -e /dev/gpio/msg" ||
+        { say "fake_rpi_gpio did not start"; r "cat fakegpio.log"; exit 1; }
+    say "  $(r "cat fakegpio.log")"
+    export LINEPLANT=benchtest/lineplant PLANT_OVERRIDE=bench
+    LK=benchtest/linekill
+fi
 say "start the line with gate_time"
 "$ROOT/qnx/line-up.sh" start gate_time | while read -r l; do say "  $l"; done
 wait_for '.plc.state == "RUNNING"' 15 || { say "the line did not come up"; r "tail -20 plc_main.log"; exit 1; }
 PLANT_IS=$(curl -s --max-time 2 "$API/config" | jq -r .plant)
-if [ "$QNX_BOARD" = pi ] && [ "$PLANT_IS" != pi ]; then
-    say "the Pi's line runs plant = $PLANT_IS, not pi: deploy with QNX_BOARD=pi qnx/deploy.sh"; exit 1
+if [ "$QNX_BOARD" = pi ] && [ "$PLANT_IS" != "$WANT_PLANT" ]; then
+    say "the Pi's line runs plant = $PLANT_IS, not $WANT_PLANT: deploy with QNX_BOARD=pi PLANT=$WANT_PLANT qnx/deploy.sh"; exit 1
 fi
-if [ "$PLANT_IS" = pi ]; then say "plant: Raspberry Pi 5, real belt (HW)"; LABEL=HW
-else say "plant: $PLANT_IS (simulated line, QEMU: a rehearsal of this script, not HW)"; LABEL=Sim; fi
+if [ $FAKE = 1 ] && [ "$PLANT_IS" != bench ]; then say "lineplant runs plant = $PLANT_IS, not bench"; exit 1; fi
+if [ "$PLANT_IS" = pi ]; then say "plant: Raspberry Pi 5, real belt (HW)"; LABEL=HW; WHAT='Raspberry Pi 5 and the real belt'
+elif [ "$PLANT_IS" = bench ] && [ $FAKE = 0 ]; then
+    say "plant: Raspberry Pi 5 bench rig (HW): belt simulated on the Pi; motor light, servo and beams real"
+    LABEL=HW; WHAT='Raspberry Pi 5 bench rig: the motor light, servo and beams real, the belt simulated on the Pi'
+elif [ "$PLANT_IS" = bench ]; then
+    say "plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)"
+    LABEL=Sim; WHAT='bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware'
+else say "plant: $PLANT_IS (simulated line, QEMU: a rehearsal of this script, not HW)"; LABEL=Sim; WHAT='simulated line on the QEMU VM'; fi
+if [ $FAKE = 1 ]; then
+    g0=$(field .real_beams.gate_breaks); b0=$(field '[.boxes[].id] | max // 0')
+    fake_pass "$GB"; sleep 0.5
+    if [ "$(field .real_beams.gate_breaks)" = $((g0 + 1)) ] && [ "$(field '[.boxes[].id] | max // 0')" = "$b0" ] &&
+       state | jq -e '[.events[].text] | any(test("Real gate beam broken"))' >/dev/null; then
+        pass "stand-in gate beam broken once: logged as an event, no box started"
+    else fail "gate beam break: $g0 -> $(field .real_beams.gate_breaks) logged, boxes $b0 -> $(field '[.boxes[].id] | max // 0')"; fi
+fi
 [ "$(field .supervisor.state)" = OK ] || { cmd start; wait_for '.supervisor.state == "OK"' 3; }
 wait_for '.belt.running' 5 || fail "belt not running after start ($(state | jq -c '{plc, supervisor, belt}'))"
 say "line up: $(field '"PLC " + .plc.state + ", program " + .plc.program + ", belt " + (.belt.speed_mm_s|tostring) + " mm/s"')"
@@ -171,10 +247,20 @@ else fail "expected diverted: $(box_line "$id")"; fi
 echo
 say "BEAT 3  kill the runtime (linekill, kill -9)"
 tk=$(field .t_ms)
-sse_record 2
+LKARGS=""
+[ "$PLANT_IS" = bench ] && LKARGS="-m"
+if [ "$PLANT_IS" = bench ] && [ "${GATE_KILL:-0}" = 1 ]; then
+    LKARGS="-m -g $(( BOX_WAIT * 1000 ))"
+    if [ $FAKE = 1 ]; then ( sleep 0.5; fake_pass "$ARR" ) & say "  stand-in arrival beam broken; terminating while that box's gate is out"
+    elif [ "${BOX:-}" = cmd ]; then ( sleep 0.5; cmd box ) & say "  box sent; terminating while its gate is out"
+    else say "  >> Pass a hand through the arrival beam once now: the runtime is terminated while that box's gate is out"; fi
+fi
+SSE_S=2; [ "$PLANT_IS" = bench ] && [ "${GATE_KILL:-0}" = 1 ] && SSE_S=6
+sse_record "$SSE_S"
 sleep 0.5
-KL=$(r "bin/linekill")
+KL=$(r "$LK $LKARGS")
 wait "$SSE_PID" 2>/dev/null
+wait 2>/dev/null
 echo "$KL" | while read -r l; do say "  $l"; done
 events_since "$tk"
 t=$(field .t_ms)
@@ -185,10 +271,34 @@ else fail "outputs not made safe by the close path  ($KL)"; fi
 if jq -R -e 'fromjson? | select((.belt.running | not) and .gate.cmd == "home" and .supervisor.state == "SAFE_STATE" and .plc.state == "FAULT")' "$SSE" >/dev/null 2>&1; then
     pass "/api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT"
 else fail "/api/events never showed motor off, gate home, SAFE_STATE and FAULT together ($(wc -l < "$SSE") frames)"; fi
-if [ "$PLANT_IS" = pi ]; then
+if [ "$PLANT_IS" = pi ] || [ "$PLANT_IS" = bench ]; then
     pins=$(echo "$KL" | sed -n 's/^pins written safe \([0-9.]*\) ms after the kill (rpi_gpio accepted every write)$/\1/p')
     if [ -n "$pins" ]; then pass "pins written safe by lineplant $pins ms after the kill, every rpi_gpio write accepted"
     else fail "pins written safe  ($(echo "$KL" | grep -i pins || echo 'no pins line'))"; fi
+fi
+if [ "$PLANT_IS" = bench ]; then
+    say "  termination: outputs latched safe ${ms:-?} ms, pins written safe ${pins:-?} ms after the runtime was terminated ($LABEL)"
+    if [ "${GATE_KILL:-0}" = 1 ]; then
+        echo "$KL" | grep -q 'the gate did not go out' && fail "GATE_KILL: no gate out in time, nothing terminated"
+        cmd clear   # the box whose gate was cut short stays on the belt otherwise
+    fi
+fi
+if [ $FAKE = 1 ]; then
+    # The stand-in's write log on the same clock: the marker, then the motor light and the
+    # servo. The analyzer rehearsal: marker edge to pin edge, as on the Pi's trace.
+    MK=$(get pin_marker); LED=$(get pin_motor_pwm); SV=$(get pin_servo)
+    r "cat /dev/gpio/fake" | awk -v mk="$MK" -v led="$LED" -v sv="$SV" '
+        !m && $2 == "gpio" && $3 == sv && $4 == "duty" { pre = $5 }
+        $2 == "gpio" && $3 == mk && $4 == "write" && $5 == 1 && !m { m = $1 }
+        m && $2 == "gpio" && $3 == led && $4 == "write" && $5 == 0 && !l { l = $1 }
+        m && $2 == "gpio" && $3 == sv && $4 == "duty" && !d { d = $1; dv = $5 }
+        END { if (m && l) printf "  stand-in GPIO log: marker up, then motor light written off %.3f ms later", (l - m) / 1e6;
+              else printf "  stand-in GPIO log: no marker or no motor-light write after it";
+              if (d) printf ", servo duty %s (home) %.3f ms later", dv, (d - m) / 1e6; else printf ", no servo write after it";
+              if (pre != "") printf "; servo duty before the marker %s\n", pre; else printf "\n" }' |
+        while read -r l; do say "$l"; done
+    r "cat /dev/gpio/fake" | grep -q "gpio $(get pin_motor_pwm) write 0" && pass "stand-in GPIO saw the motor light written off" ||
+        fail "stand-in GPIO saw no motor-light write"
 fi
 
 echo
@@ -205,7 +315,7 @@ restart_ms=$(state | jq -r --argjson t "$tk" '[.events[] | select(.t_ms > $t)] a
 say "  restarted ${restart_ms} ms after the kill (restart_delay_ms = $(r "sed -n 's/^restart_delay_ms *= *\([0-9]*\).*/\1/p' config/line.conf"))"
 sleep 1
 check "belt still stopped 1 s later, waiting for Start" '(.belt.running | not) and .supervisor.state == "SAFE_STATE"'
-if [ "$PLANT_IS" = sim ] && [ "${HAND:-0}" != 1 ]; then
+if { [ "$PLANT_IS" = sim ] || [ $FAKE = 1 ]; } && [ "${HAND:-0}" != 1 ]; then
     say "  Start (sent by the script on the simulated line)"
     cmd start
 else
@@ -227,6 +337,7 @@ echo
 cmd slowdown=0
 if [ -n "${KEEP:-}" ]; then say "line left running; operator screen at http://$QNX_TARGET_IP:$PORT/"
 else "$ROOT/qnx/line-up.sh" stop | while read -r l; do say "$l"; done; fi
-say "numbers above are $LABEL: $([ $LABEL = HW ] && echo 'Raspberry Pi 5 and the real belt' || echo 'simulated line on the QEMU VM')"
+[ -e "$SSE.onebox" ] && { say "FAIL  a hand pass did not start exactly one box (see above)"; FAIL=1; }
+say "numbers above are $LABEL: $WHAT"
 if [ $FAIL = 0 ]; then say "ALL BEATS PASS"; else say "SOME BEATS FAILED"; fi
 exit $FAIL
