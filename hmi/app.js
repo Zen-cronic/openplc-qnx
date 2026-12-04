@@ -84,9 +84,10 @@
     // No process ids or device paths on screen
     out = out.replace(/\s*\(pid \d+\)/g, '').replace(/Runtime's link to \/dev\/plc closed/g, 'Controller software stopped').replace(/link to \/dev\/plc closed/g, 'Controller software stopped');
     out = out.replace(/Runtime stopped \(signal 9\)/g, 'Runtime terminated').replace(/\s*\(signal \d+\)/g, '');
-    // A restart brings the software back, not the belt: the belt stays off until an operator presses Start
-    out = out.replace(/^Runtime restarted \(restart \d+\)\.?$/i, 'Software starting again. Belt stays off.');
-    out = out.replace(/^Runtime restarted\. Outputs held (safe )?until Start\.?$/i, 'Software restarted. Belt held for Start.');
+    // A restart brings the runtime back, not the belt: the belt stays stopped until an operator presses Start.
+    // Never "restarted" on its own, which reads as the machine starting by itself.
+    out = out.replace(/^Runtime restarted \(restart \d+\)\.?$/i, 'Runtime starting again. Belt stays stopped.');
+    out = out.replace(/^Runtime restarted\. Outputs held (safe )?until Start\.?$/i, 'Runtime back. Belt stays stopped until an operator presses Start.');
     // State names the controller may print, in plain words
     out = out.replace(/\bPLC (RUNNING|STOPPED|TRANSITIONING|FAULT)\b/g, (m, w) => 'PLC ' + { RUNNING: 'running', STOPPED: 'stopped', TRANSITIONING: 'loading a program', FAULT: 'not responding' }[w]);
     for (const id in CFG.programs) out = out.split(id).join(CFG.programs[id].toLowerCase());
