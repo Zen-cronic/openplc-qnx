@@ -1,0 +1,44 @@
+== How this was run: qnx/close-path-ab.sh five times on the QEMU target 192.168.122.118, 2026-12-04 12:51 EST, openplc-qnx "feat(qnx): print the last host-test result in one line without the date"
+Each run restarts the line, kills the runtime with the close path on (QNX_SAFE_ON_CLOSE=1), then again with it off
+(QNX_SAFE_ON_CLOSE=0, the supervisor after waitpid). On the simulated line each number is kill -9 to the safe latch;
+linekill --brief's own lines (stderr) are kept under each run, with the simulated belt's stop time.
+
+== run 1
+close path on:  outputs latched safe 0.11 ms after kill -9
+close path off: outputs latched safe 0.67 ms after kill -9 (supervisor)
+   linekill --brief: outputs latched safe 0.112 ms after the kill (motor off, gate home), by lineplant's /dev/plc close handler
+   linekill --brief: simulated belt stopped 1.058 ms after the kill, at the next 1 ms tick
+   linekill --brief: outputs latched safe 0.672 ms after the kill (motor off, gate home), by the supervisor
+   linekill --brief: simulated belt stopped 1.608 ms after the kill, at the next 1 ms tick
+
+== run 2
+close path on:  outputs latched safe 0.10 ms after kill -9
+close path off: outputs latched safe 0.66 ms after kill -9 (supervisor)
+   linekill --brief: outputs latched safe 0.096 ms after the kill (motor off, gate home), by lineplant's /dev/plc close handler
+   linekill --brief: simulated belt stopped 0.515 ms after the kill, at the next 1 ms tick
+   linekill --brief: outputs latched safe 0.661 ms after the kill (motor off, gate home), by the supervisor
+   linekill --brief: simulated belt stopped 1.354 ms after the kill, at the next 1 ms tick
+
+== run 3
+close path on:  outputs latched safe 0.10 ms after kill -9
+close path off: outputs latched safe 0.69 ms after kill -9 (supervisor)
+   linekill --brief: outputs latched safe 0.101 ms after the kill (motor off, gate home), by lineplant's /dev/plc close handler
+   linekill --brief: simulated belt stopped 1.006 ms after the kill, at the next 1 ms tick
+   linekill --brief: outputs latched safe 0.691 ms after the kill (motor off, gate home), by the supervisor
+   linekill --brief: simulated belt stopped 0.828 ms after the kill, at the next 1 ms tick
+
+== run 4
+close path on:  outputs latched safe 0.10 ms after kill -9
+close path off: outputs latched safe 0.71 ms after kill -9 (supervisor)
+   linekill --brief: outputs latched safe 0.099 ms after the kill (motor off, gate home), by lineplant's /dev/plc close handler
+   linekill --brief: simulated belt stopped 0.563 ms after the kill, at the next 1 ms tick
+   linekill --brief: outputs latched safe 0.711 ms after the kill (motor off, gate home), by the supervisor
+   linekill --brief: simulated belt stopped 0.809 ms after the kill, at the next 1 ms tick
+
+== run 5
+close path on:  outputs latched safe 0.11 ms after kill -9
+close path off: outputs latched safe 0.71 ms after kill -9 (supervisor)
+   linekill --brief: outputs latched safe 0.108 ms after the kill (motor off, gate home), by lineplant's /dev/plc close handler
+   linekill --brief: simulated belt stopped 1.105 ms after the kill, at the next 1 ms tick
+   linekill --brief: outputs latched safe 0.708 ms after the kill (motor off, gate home), by the supervisor
+   linekill --brief: simulated belt stopped 1.479 ms after the kill, at the next 1 ms tick
