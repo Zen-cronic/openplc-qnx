@@ -1,0 +1,149 @@
+Bench rig rehearsal on the QEMU VM, against a stand-in for rpi_gpio (2026-12-04, US Eastern)
+
+What this is: qnx/demo-pi.sh with DRY=1 PLANT=bench. lineplant and linekill are
+built with the Pi backend (plant/pi_io.c) for x86_64 and run on the QNX 8.0 QEMU
+VM against qnx/tools/fake_rpi_gpio.c, a stand-in for QNX's rpi_gpio that answers
+the same messages and logs every pin write. The script breaks the stand-in's
+beams itself. It is NOT hardware and NOT QNX's rpi_gpio: it checks our side of
+the messages and the bench logic (one hand pass starts one box, a gate-beam break
+is only logged, the close handler writes the motor light off and the servo home).
+Every time below is QEMU's, on a laptop, and is not P9 or any HW row in FACTS.md.
+
+Build: openplc-qnx 9650d65. Host
+quiet: load average before each run is shown.
+
+Run 1, default (the runtime terminated with the gate home). Load before: 0.98, 1.03, 0.99
+[15:09:07 +  0.00s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:09:07 +  0.10s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:09:08 +  1.57s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:09:08 +  1.57s] start the line with gate_time
+[15:09:10 +  3.11s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:09:10 +  3.11s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:09:10 +  3.13s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:09:11 +  3.92s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:09:11 +  3.94s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:09:11 +  3.95s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:09:11 +  4.66s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:09:13 +  6.65s]   PASS  box 1: missed, gate opened at 226.2 mm, -73.8 mm from the gate at 300.0 mm (program gate_time)
+
+[15:09:13 +  6.65s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:09:15 +  8.13s]   Program gate_position is running (same process, plc_main pid 113807385).
+[15:09:15 +  8.14s]   Program change: scan paused 618 ms, outputs held
+[15:09:18 + 10.87s]   PASS  same plc_main process (113807385 -> 113807385)
+[15:09:18 + 10.89s]   PASS  program gate_position running
+[15:09:18 + 11.01s]   PASS  belt kept moving: 79 /api/events frames, 3 with the PLC stopped for the swap, 0 with the belt off; scan paused 618 ms
+[15:09:18 + 11.72s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+2 mm).
+[15:09:20 + 13.49s]   PASS  box 2: diverted, gate opened at 301.5 mm, 1.5 mm from the gate at 300.0 mm (program gate_position)
+
+[15:09:20 + 13.49s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:09:22 + 15.51s]   runtime pid 113807385 killed (signal 9): outputs safe 0.141 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:09:22 + 15.52s]   pins written safe 0.155 ms after the kill (rpi_gpio accepted every write)
+[15:09:22 + 15.52s]   plant tick ran with motor off and gate home 0.643 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:09:22 + 15.52s]   marker GPIO 24 raised 0.008 ms before the kill (the write took that long to return)
+        Runtime's link to /dev/plc closed (pid 113807385). Motor off, gate home.
+        Outputs held safe until Start.
+        Runtime stopped (signal 9). Motor off, gate home.
+[15:09:22 + 15.54s]   PASS  outputs made safe by the close path in 0.141 ms after kill -9, before the supervisor saw the exit
+[15:09:22 + 15.55s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:09:22 + 15.55s]   PASS  pins written safe by lineplant 0.155 ms after the kill, every rpi_gpio write accepted
+[15:09:22 + 15.56s]   termination: outputs latched safe 0.141 ms, pins written safe 0.155 ms after the runtime was terminated (Sim)
+[15:09:22 + 15.67s] stand-in GPIO log: marker up, then motor light written off 0.154 ms later, servo duty 200 (home) 0.160 ms later; servo duty before the marker 200
+[15:09:22 + 15.77s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:09:22 + 15.77s] BEAT 4  restart, held until Start
+[15:09:22 + 15.79s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:09:23 + 15.90s]   restarted 1651 ms after the kill (restart_delay_ms = 1500)
+[15:09:24 + 16.92s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:09:24 + 16.92s]   Start (sent by the script on the simulated line)
+[15:09:24 + 16.95s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:09:24 + 17.65s]   stand-in arrival beam broken once: exactly one box started (2 -> 3 hand passes)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+[15:09:26 + 19.43s]   PASS  after the restart: box 3: diverted, gate opened at 301.7 mm, 1.7 mm from the gate at 300.0 mm (program gate_position)
+
+[15:09:27 + 20.06s] line stopped on root@192.168.122.118
+[15:09:27 + 20.06s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:09:27 + 20.06s] ALL BEATS PASS
+
+Run 2, GATE_KILL=1 (terminated while box 3's gate was out: the servo duty was 400, divert, before the marker). Load before: 1.10, 1.05, 0.99
+The latch here is later than in run 1 (0.486 vs 0.141 ms). My reading, not tested: the gate opens inside the plant's 1 ms tick, which then logs its events while holding the lock the close handler needs.
+[15:08:43 +  0.00s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:08:43 +  0.11s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:08:44 +  1.55s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:08:44 +  1.56s] start the line with gate_time
+[15:08:46 +  3.09s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:08:46 +  3.09s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:08:46 +  3.11s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:08:46 +  3.90s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:08:46 +  3.92s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:08:46 +  3.93s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:08:47 +  4.64s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:08:49 +  6.63s]   PASS  box 1: missed, gate opened at 226.0 mm, -74 mm from the gate at 300.0 mm (program gate_time)
+
+[15:08:49 +  6.64s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:08:51 +  8.12s]   Program gate_position is running (same process, plc_main pid 112111637).
+[15:08:51 +  8.12s]   Program change: scan paused 614 ms, outputs held
+[15:08:53 + 10.87s]   PASS  same plc_main process (112111637 -> 112111637)
+[15:08:53 + 10.88s]   PASS  program gate_position running
+[15:08:53 + 10.99s]   PASS  belt kept moving: 79 /api/events frames, 3 with the PLC stopped for the swap, 0 with the belt off; scan paused 614 ms
+[15:08:54 + 11.70s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+2 mm).
+[15:08:56 + 13.48s]   PASS  box 2: diverted, gate opened at 301.9 mm, 1.9 mm from the gate at 300.0 mm (program gate_position)
+
+[15:08:56 + 13.48s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:08:56 + 13.49s]   stand-in arrival beam broken; terminating while that box's gate is out
+[15:09:02 + 19.50s]   runtime pid 112111637 killed (signal 9): outputs safe 0.486 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:09:02 + 19.50s]   pins written safe 0.496 ms after the kill (rpi_gpio accepted every write)
+[15:09:02 + 19.51s]   plant tick ran with motor off and gate home 0.974 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:09:02 + 19.51s]   marker GPIO 24 raised 0.014 ms before the kill (the write took that long to return)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+        Runtime's link to /dev/plc closed (pid 112111637). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:09:02 + 19.53s]   PASS  outputs made safe by the close path in 0.486 ms after kill -9, before the supervisor saw the exit
+[15:09:02 + 19.54s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:09:02 + 19.54s]   PASS  pins written safe by lineplant 0.496 ms after the kill, every rpi_gpio write accepted
+[15:09:02 + 19.55s]   termination: outputs latched safe 0.486 ms, pins written safe 0.496 ms after the runtime was terminated (Sim)
+[15:09:02 + 19.67s] stand-in GPIO log: marker up, then motor light written off 0.493 ms later, servo duty 200 (home) 0.497 ms later; servo duty before the marker 400
+[15:09:02 + 19.77s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:09:02 + 19.77s] BEAT 4  restart, held until Start
+[15:09:02 + 19.79s]   PASS  runtime restarted, outputs held until Start
+[15:09:02 + 19.91s]   restarted 1652 ms after the kill (restart_delay_ms = 1500)
+[15:09:03 + 20.92s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:09:03 + 20.92s]   Start (sent by the script on the simulated line)
+[15:09:03 + 20.95s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:09:04 + 21.66s]   stand-in arrival beam broken once: exactly one box started (3 -> 4 hand passes)
+        Box 4 started by the real arrival beam
+        Gate opened for box 4
+        Box 4 diverted. Gate on target (+2 mm).
+[15:09:06 + 23.45s]   PASS  after the restart: box 4: diverted, gate opened at 302.0 mm, 2 mm from the gate at 300.0 mm (program gate_position)
+
+[15:09:07 + 24.08s] line stopped on root@192.168.122.118
+[15:09:07 + 24.08s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:09:07 + 24.08s] ALL BEATS PASS
