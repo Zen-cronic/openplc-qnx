@@ -1,0 +1,2262 @@
+Gate-open termination latch on the QEMU VM: cause, the -G gate wait, and every run (2026-12-04, EST)
+
+What this is: why the safe latch read later (0.36 to 0.49 ms on the bench stand-in) when
+the runtime was terminated with the gate out (linekill -g, demo-pi GATE_KILL=1) than with
+it home (about 0.14 ms), and what changed. Every time here is QEMU's: QNX 8.0 on a QEMU/KVM
+VM with 2 virtual CPUs, on a 16-core laptop. None of it is the Pi (P9) or any HW row in
+FACTS.md. Before set: openplc-qnx 99d2d11. After sets: the same lineplant (cksum
+1466465878, unchanged by this work) and linekill with -G. The laptop was not idle: other
+desktop work ran throughout, and the load average before each set is shown (0.2 to 6.2,
+and 24.0 before the closing demo-sim run).
+
+Result
+
+1. The lock is not the cause. The idea from the bench rehearsal (the close handler waits
+   for the mutex while the tick that opened the gate logs its events) was tested with an
+   instrumented lineplant that timed io_close's wait for the mutex, each tick's time
+   holding it and its event logging, and every devctl's wait (patch below). Over 39
+   terminations, 19 of them with the gate out, io_close waited 0.000 ms for the mutex
+   every time, and no devctl was in flight when the close arrived (the last one had
+   ended about 1.2 ms before). The tick that opens the gate does hold the mutex 0.12 to
+   0.27 ms, most of it in stdout writes (two events and measured()'s printf, each
+   flushed to plant.log), but it had already released it when the close arrived.
+2. The tick's logging is not the cause either. With lineplant's stdout sent to
+   /dev/null (E2), and with a tick that prints nothing (E5), gate-out terminations
+   still read a median 0.26 ms against 0.14 ms with the gate home.
+3. Neither is the moment of the kill. Gate-home terminations timed to land at a clock
+   tick, right after a plant tick, or 0, 1 or 5 ms after a PLC scan (E3, E6) read like
+   ordinary ones: medians 0.13 to 0.18 ms.
+4. The cause is linekill's own wait. A gate-home termination after linekill has polled
+   for 1.5 s with usleep(100), as -g does while it waits for the gate, reads like a
+   gate-out one: median 0.270 ms over 8 (E6 -p 1500). While linekill sleeps, both
+   virtual CPUs go idle, and an idle virtual CPU has to be woken by the laptop before
+   the kernel's tear-down of the runtime and lineplant's close handler can run. With a
+   priority-1 spinner keeping both VM CPUs busy (E7), gate-out terminations fell to a
+   median 0.156 ms (0.152 to 0.436) against 0.131 ms with the gate home. This is the
+   pattern FACTS.md "Timing on QEMU" already recorded as untested (busy VM CPUs fast,
+   idle ones slow); this tests it. It is a property of the VM, not of lineplant. Not
+   explained: the remaining 0.025 ms with the spinner, and on the bench stand-in a
+   larger part of the gap survives the spinner (gate out 0.242 against 0.165 ms).
+5. So lineplant is unchanged: there is no lock to shorten, and the close handler's order
+   (latch, outputs, then pins on pi/bench) is untouched. Whether the Pi shows any gap
+   is open: it has no host under it. Pi day: run linekill -m -g with the gate out and
+   plain linekill 10 times each and compare.
+
+The -G gate wait (linekill -g <ms> -G <ms>, default 120 ms)
+
+linekill -g now waits until the gate has been out 120 ms (-G <ms> sets it; -G 0 is the
+old behaviour) before it terminates the runtime, so the servo has had several 20 ms PWM
+frames to move off home inside the rungs' 200 ms gate hold. The timing is measured from
+the termination as before; the non-brief output adds one line after the times, "gate out
+N ms (since linekill saw it) when the runtime was killed". demo-pi GATE_KILL=1 passes -G
+${GATE_DWELL_MS:-120}. Interaction with the latch: none that helps. With the gate out
+120 ms the termination no longer lands on the tick that opened the gate, but linekill
+has been idle-polling even longer, and the VM effect above is what sets the number:
+gate out with the wait, median 0.252 ms (0.212 to 4.091), against 0.210 ms (0.184 to
+0.310) with -G 0, and 0.126 to 0.135 ms with the gate home.
+
+Film command (Pi bench rig): bin/linekill --brief -m -g 20000
+(-G 120 is the default; add -G <ms> to change it, keeping it under gate_hold_ms = 200.)
+
+Summary of the sets (kill -9 to the safe latch, by lineplant's /dev/plc close handler)
+
+Sim plant, lineplant as built at 99d2d11 (cksum 1466465878), linekill as named:
+  before   15:13  load 1.28  HEAD linekill    gate out (-g) 12: median 0.216, 0.188 to 0.344
+                                              gate home   12: median 0.146, 0.121 to 0.184
+  after    15:34  load 1.76  linekill -G 120  gate out    12: median 0.252, 0.212 to 4.091
+                                              gate home   12: median 0.135, 0.120 to 3.546
+  after    15:35  load 4.93  linekill -G 0    gate out    12: median 0.210, 0.184 to 0.310
+                                              gate home   12: median 0.126, 0.118 to 0.178
+  E7       15:31  load 1.78  HEAD linekill, cpuload at priority 1 on both VM CPUs
+                                              gate out    10: median 0.156, 0.152 to 0.436
+                                              gate home   10: median 0.131, 0.110 to 0.160
+  E3       15:26  load 1.44  scratch linekill, gate home, kill after one usleep(100) 8: median 0.133, 0.118 to 0.168
+                                              after the plant tick's end stamp moves 8: median 0.141, 0.126 to 0.196
+                                              at once (control)                  8: median 0.129, 0.117 to 0.156
+  E6       15:29  load 1.17  scratch linekill, gate home, kill 0 ms after a scan  8: median 0.144, 0.127 to 0.214
+                                              1 ms after a scan                  8: median 0.162, 0.140 to 0.222
+                                              5 ms after a scan                  8: median 0.181, 0.128 to 0.251
+                                              after a 1.5 s usleep(100) poll     8: median 0.270, 0.176 to 0.366
+  demo-sim 15:46  load 24.0 (laptop busy)    gate home    1: 0.269
+Sim plant, scratch lineplant builds (not the current build; not in FACTS):
+  instrumented (diag3) 15:19  gate out 8: median 0.228, 0.216 to 0.329; gate home 8: median 0.144, 0.122 to 0.251
+  E2 stdout to /dev/null 15:21 gate out 10: median 0.261, 0.244 to 0.321; gate home 10: median 0.136, 0.124 to 0.218
+  E5 tick prints nothing 15:27 gate out 10: median 0.259, 0.201 to 3.710; gate home 10: median 0.142, 0.131 to 0.163
+Bench stand-in (lineplant and linekill with the Pi backend, against qnx/tools/fake_rpi_gpio.c; not in FACTS):
+  set      15:43  load 0.42  linekill -m -G 120 gate out 10: median 0.315, 0.188 to 0.917
+                                              gate home   10: median 0.124, 0.100 to 0.165
+  set      15:44  load 0.19  same, cpuload priority 1     gate out 10: median 0.242, 0.173 to 37.352
+                                              gate home   10: median 0.165, 0.140 to 0.552
+           (the 37.352 ms termination is not explained; it is counted)
+  DRY=1 PLANT=bench qnx/demo-pi.sh, 15:37 to 15:40, load 2.3 to 6.2, 3 runs each, every one ALL BEATS PASS:
+    default            0.196, 0.232, 0.140 ms (pins written safe 0.202, 0.242, 0.147)
+    GATE_KILL=1        0.356, 0.397, 0.339 ms (pins 0.365, 0.409, 0.348), gate out 120-121 ms
+    GATE_KILL=1 GATE_DWELL_MS=0  0.406, 0.269, 0.509 ms (pins 0.417, 0.276, 0.523)
+  Packet 8's runs (docs/evidence/bench-rehearsal-stand-in-2026-12-04.txt): 0.141 default; 0.486 GATE_KILL.
+
+Folded into FACTS F3/F3b: every termination above on the sim plant with the current
+lineplant build (before, after, E7, E3, E6, demo-sim: 149), with the 56 already there.
+
+How the sets were run: a scratch script on the laptop (below) starts the line with
+gate_position, then alternates: Start, `echo box > /dev/plc`, `linekill -g 5000 -w 4000`
+(gate out), then Start, a random 0.1 to 0.9 s pause, `linekill -w 4000` (gate home). It
+checks lineplant's pid before every termination and aborts the set if someone else
+restarted the line (one diag3 attempt at 15:18 was lost that way, when another agent's
+deploy restarted the line; it was rerun and only the rerun is counted). HMI clients
+connected: 0 in every set that counted them.
+
+The measurement script (scratch, run from the laptop)
+
+#!/bin/bash
+# gate-latch-set.sh <label> [N]: N linekill -g terminations (gate out) and N plain ones
+# (gate home) on the VM's sim line, alternating, with gate_position. Prints raw linekill lines.
+set -uo pipefail
+ROOT=$(git rev-parse --show-toplevel)   # the openplc-qnx checkout
+source "$ROOT/qnx/env.sh" >/dev/null
+qnx_target ""
+N=${2:-12}
+LABEL=$1
+r() { ssh -n "${SSH_OPTS[@]}" "$T" "cd $QNX_TARGET_DIR && $*"; }
+echo "== $LABEL: $(date '+%Y-%m-%d %H:%M:%S %Z'), host load: $(cut -d' ' -f1-3 /proc/loadavg), lineplant $(r 'cksum bin/lineplant' | cut -d' ' -f1-2)"
+[ -n "${FAKE:-}" ] && r "slay -f fake_rpi_gpio 2>/dev/null; (benchtest/fake_rpi_gpio > fakegpio.log 2>&1 &); sleep 0.3; test -e /dev/gpio/msg && echo 'fake_rpi_gpio up'"
+"$ROOT/qnx/line-up.sh" start gate_position > /dev/null
+r 'i=0; while ! grep -q "^plc             RUNNING" /dev/plc && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; grep -E "^(plc|supervisor)" /dev/plc'
+LP0=$(r "pidin -f an | grep -E '(bin|benchtest)/lineplant' | awk '{print \$1}'")
+echo "lineplant pid $LP0 ($(r "pidin -f an | grep -E '(bin|benchtest)/lineplant' | awk '{print \$2}'"))"
+same() { [ "$(r "pidin -f an | grep -E '(bin|benchtest)/lineplant' | awk '{print \$1}'")" = "$LP0" ] || { echo "INTERFERENCE: lineplant restarted by someone else"; exit 3; }; }
+[ -n "${SPIN:-}" ] && r "(bin/cpuload $SPIN 0 600 > /dev/null 2>&1 &); sleep 0.3; pidin -f an | grep -c bin/cpuload | sed 's/^/cpuload processes: /'"
+ready='echo start > /dev/plc; i=0; while ! grep -q "^supervisor      OK" /dev/plc && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; sleep 0.3'
+for i in $(seq 1 "$N"); do
+  same; echo "-- gate open $i (HMI clients: $(r "netstat -an | grep -c '\.8080 .*ESTABLISHED'"))"
+  r "$ready; echo box > /dev/plc; ${LK:-bin/linekill} ${LKARGS:-} -g 5000 -w 4000"
+  same; echo "-- gate home $i"
+  r "$ready; sleep 0.$((RANDOM % 9 + 1)); ${LK:-bin/linekill} ${LKARGS:-} -w 4000"
+done
+[ -n "${SPIN:-}" ] && r "slay -f cpuload 2>/dev/null; true"
+same; r 'tail -n 40 plant.log' > "scratch/plant-tail-$LABEL.log"
+"$ROOT/qnx/line-up.sh" stop
+[ -n "${FAKE:-}" ] && r "slay -f fake_rpi_gpio 2>/dev/null; true"
+
+Run: before (before.txt)
+
+== before-99d2d11: 2026-12-04 15:13:23 EST, host load: 1.28 1.16 1.04, lineplant 1466465878 37768
+plc             RUNNING, program gate_position
+supervisor      OK
+-- gate open 1
+runtime pid 115757077 killed (signal 9): outputs safe 0.213 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.010 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 115867669, scanning 1662.6 ms after the kill
+-- gate home 1
+runtime pid 115867669 killed (signal 9): outputs safe 0.135 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.730 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 115933205, scanning 1662.6 ms after the kill
+-- gate open 2
+runtime pid 115933205 killed (signal 9): outputs safe 0.220 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.088 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116006933, scanning 1663.1 ms after the kill
+-- gate home 2
+runtime pid 116006933 killed (signal 9): outputs safe 0.143 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.792 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116088853, scanning 1660.5 ms after the kill
+-- gate open 3
+runtime pid 116088853 killed (signal 9): outputs safe 0.223 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.986 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116162581, scanning 1659.9 ms after the kill
+-- gate home 3
+runtime pid 116162581 killed (signal 9): outputs safe 0.121 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.856 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116228117, scanning 1659.4 ms after the kill
+-- gate open 4
+runtime pid 116228117 killed (signal 9): outputs safe 0.344 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.983 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116301845, scanning 1660.5 ms after the kill
+-- gate home 4
+runtime pid 116301845 killed (signal 9): outputs safe 0.138 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.753 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116367381, scanning 1659.9 ms after the kill
+-- gate open 5
+runtime pid 116367381 killed (signal 9): outputs safe 0.201 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.968 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116424725, scanning 1663.3 ms after the kill
+-- gate home 5
+runtime pid 116424725 killed (signal 9): outputs safe 0.154 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.563 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116506645, scanning 1660.2 ms after the kill
+-- gate open 6
+runtime pid 116506645 killed (signal 9): outputs safe 0.250 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.994 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116580373, scanning 1663.9 ms after the kill
+-- gate home 6
+runtime pid 116580373 killed (signal 9): outputs safe 0.149 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.653 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116662293, scanning 1660.2 ms after the kill
+-- gate open 7
+runtime pid 116662293 killed (signal 9): outputs safe 0.209 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.995 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116736021, scanning 1660.1 ms after the kill
+-- gate home 7
+runtime pid 116736021 killed (signal 9): outputs safe 0.139 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.094 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116817941, scanning 1664.0 ms after the kill
+-- gate open 8
+runtime pid 116817941 killed (signal 9): outputs safe 0.230 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.005 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116891669, scanning 1659.9 ms after the kill
+-- gate home 8
+runtime pid 116891669 killed (signal 9): outputs safe 0.160 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.707 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 116957205, scanning 1663.2 ms after the kill
+-- gate open 9
+runtime pid 116957205 killed (signal 9): outputs safe 0.218 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.001 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 117030933, scanning 1660.4 ms after the kill
+-- gate home 9
+runtime pid 117030933 killed (signal 9): outputs safe 0.177 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.919 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 117096469, scanning 1660.6 ms after the kill
+-- gate open 10
+runtime pid 117096469 killed (signal 9): outputs safe 0.206 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.005 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 117170197, scanning 1659.4 ms after the kill
+-- gate home 10
+runtime pid 117170197 killed (signal 9): outputs safe 0.162 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.884 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 117252117, scanning 1660.6 ms after the kill
+-- gate open 11
+runtime pid 117252117 killed (signal 9): outputs safe 0.200 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.984 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 117309461, scanning 1661.0 ms after the kill
+-- gate home 11
+runtime pid 117309461 killed (signal 9): outputs safe 0.184 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.886 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 117391381, scanning 1663.8 ms after the kill
+-- gate open 12
+runtime pid 117391381 killed (signal 9): outputs safe 0.188 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.997 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 117448725, scanning 1660.0 ms after the kill
+-- gate home 12
+runtime pid 117448725 killed (signal 9): outputs safe 0.140 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.483 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 117514261, scanning 1662.5 ms after the kill
+line stopped on root@192.168.122.118
+
+Run: after, linekill -G 120 (default) (after-dwell.txt)
+
+== after-dwell120: 2026-12-04 15:33:57 EST, host load: 1.76 1.72 1.44, lineplant 1466465878 37768
+plc             RUNNING, program gate_position
+supervisor      OK
+lineplant pid 149610518 (bin/lineplant)
+-- gate open 1 (HMI clients: 0)
+runtime pid 149663768 killed (signal 9): outputs safe 0.249 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.991 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 121 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 149979160, scanning 1660.9 ms after the kill
+-- gate home 1
+runtime pid 149979160 killed (signal 9): outputs safe 0.240 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.430 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 150114328, scanning 1659.8 ms after the kill
+-- gate open 2 (HMI clients: 0)
+runtime pid 150114328 killed (signal 9): outputs safe 0.284 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.994 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 120 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 150286360, scanning 1660.5 ms after the kill
+-- gate home 2
+runtime pid 150286360 killed (signal 9): outputs safe 0.120 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.914 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 150405144, scanning 1660.1 ms after the kill
+-- gate open 3 (HMI clients: 0)
+runtime pid 150405144 killed (signal 9): outputs safe 0.243 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.968 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 120 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 150577176, scanning 1661.3 ms after the kill
+-- gate home 3
+runtime pid 150577176 killed (signal 9): outputs safe 0.137 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.719 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 150712344, scanning 1660.8 ms after the kill
+-- gate open 4 (HMI clients: 0)
+runtime pid 150712344 killed (signal 9): outputs safe 0.261 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.968 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 120 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 150867992, scanning 1659.8 ms after the kill
+-- gate home 4
+runtime pid 150867992 killed (signal 9): outputs safe 0.128 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.774 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 151003160, scanning 1661.3 ms after the kill
+-- gate open 5 (HMI clients: 0)
+runtime pid 151003160 killed (signal 9): outputs safe 0.221 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.988 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 121 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 151175192, scanning 1659.8 ms after the kill
+-- gate home 5
+runtime pid 151175192 killed (signal 9): outputs safe 0.209 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.386 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 151310360, scanning 1659.9 ms after the kill
+-- gate open 6 (HMI clients: 0)
+runtime pid 151310360 killed (signal 9): outputs safe 4.091 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 5.002 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 121 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 151482392, scanning 1923.7 ms after the kill
+-- gate home 6
+runtime pid 151482392 killed (signal 9): outputs safe 3.546 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 5.514 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 151601173, scanning 1794.2 ms after the kill
+-- gate open 7 (HMI clients: 0)
+runtime pid 151601173 killed (signal 9): outputs safe 0.303 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.966 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 121 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 151756821, scanning 1665.4 ms after the kill
+-- gate home 7
+runtime pid 151756821 killed (signal 9): outputs safe 0.186 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.743 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 151875605, scanning 1661.7 ms after the kill
+-- gate open 8 (HMI clients: 0)
+runtime pid 151875605 killed (signal 9): outputs safe 0.235 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.997 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 121 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 152047637, scanning 1661.5 ms after the kill
+-- gate home 8
+runtime pid 152047637 killed (signal 9): outputs safe 0.125 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.708 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 152182805, scanning 1662.1 ms after the kill
+-- gate open 9 (HMI clients: 0)
+runtime pid 152182805 killed (signal 9): outputs safe 0.218 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.999 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 120 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 152354837, scanning 1660.0 ms after the kill
+-- gate home 9
+runtime pid 152354837 killed (signal 9): outputs safe 0.141 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.005 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 152473621, scanning 1660.1 ms after the kill
+-- gate open 10 (HMI clients: 0)
+runtime pid 152473621 killed (signal 9): outputs safe 0.286 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.969 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 120 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 152645653, scanning 1661.0 ms after the kill
+-- gate home 10
+runtime pid 152645653 killed (signal 9): outputs safe 0.132 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.983 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 152780821, scanning 1660.3 ms after the kill
+-- gate open 11 (HMI clients: 0)
+runtime pid 152780821 killed (signal 9): outputs safe 0.255 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.984 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 121 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 152952853, scanning 1659.4 ms after the kill
+-- gate home 11
+runtime pid 152952853 killed (signal 9): outputs safe 0.123 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.009 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 153071637, scanning 1660.2 ms after the kill
+-- gate open 12 (HMI clients: 0)
+runtime pid 153071637 killed (signal 9): outputs safe 0.212 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.989 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 121 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 153243669, scanning 1659.4 ms after the kill
+-- gate home 12
+runtime pid 153243669 killed (signal 9): outputs safe 0.131 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.812 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 153362453, scanning 1659.5 ms after the kill
+line stopped on root@192.168.122.118
+
+Run: after, linekill -G 0 (after-G0.txt)
+
+== after-G0: 2026-12-04 15:35:25 EST, host load: 4.93 2.90 1.89, lineplant 1466465878 37768
+plc             RUNNING, program gate_position
+supervisor      OK
+lineplant pid 153694230 (bin/lineplant)
+-- gate open 1 (HMI clients: 0)
+runtime pid 153747477 killed (signal 9): outputs safe 0.212 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.001 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 154062869, scanning 1661.1 ms after the kill
+-- gate home 1
+runtime pid 154062869 killed (signal 9): outputs safe 0.126 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.064 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 154198037, scanning 1662.0 ms after the kill
+-- gate open 2 (HMI clients: 0)
+runtime pid 154198037 killed (signal 9): outputs safe 0.184 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.990 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 154370069, scanning 1659.3 ms after the kill
+-- gate home 2
+runtime pid 154370069 killed (signal 9): outputs safe 0.126 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.512 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 154505237, scanning 1659.8 ms after the kill
+-- gate open 3 (HMI clients: 0)
+runtime pid 154505237 killed (signal 9): outputs safe 0.207 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.946 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 154677269, scanning 1659.3 ms after the kill
+-- gate home 3
+runtime pid 154677269 killed (signal 9): outputs safe 0.125 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.134 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 154812437, scanning 1659.6 ms after the kill
+-- gate open 4 (HMI clients: 0)
+runtime pid 154812437 killed (signal 9): outputs safe 0.205 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.991 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 154984469, scanning 1659.4 ms after the kill
+-- gate home 4
+runtime pid 154984469 killed (signal 9): outputs safe 0.126 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.481 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 155119637, scanning 1660.7 ms after the kill
+-- gate open 5 (HMI clients: 0)
+runtime pid 155119637 killed (signal 9): outputs safe 0.209 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.984 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 155291669, scanning 1659.3 ms after the kill
+-- gate home 5
+runtime pid 155291669 killed (signal 9): outputs safe 0.124 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.705 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 155426837, scanning 1659.3 ms after the kill
+-- gate open 6 (HMI clients: 0)
+runtime pid 155426837 killed (signal 9): outputs safe 0.219 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.001 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 155598869, scanning 1659.4 ms after the kill
+-- gate home 6
+runtime pid 155598869 killed (signal 9): outputs safe 0.143 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.832 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 155734037, scanning 1659.5 ms after the kill
+-- gate open 7 (HMI clients: 0)
+runtime pid 155734037 killed (signal 9): outputs safe 0.225 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.001 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 155906069, scanning 1659.3 ms after the kill
+-- gate home 7
+runtime pid 155906069 killed (signal 9): outputs safe 0.178 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.766 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 156041237, scanning 1661.4 ms after the kill
+-- gate open 8 (HMI clients: 0)
+runtime pid 156041237 killed (signal 9): outputs safe 0.246 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.992 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 156213269, scanning 1660.2 ms after the kill
+-- gate home 8
+runtime pid 156213269 killed (signal 9): outputs safe 0.127 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.435 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 156332053, scanning 1659.8 ms after the kill
+-- gate open 9 (HMI clients: 0)
+runtime pid 156332053 killed (signal 9): outputs safe 0.310 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.984 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 156504085, scanning 1660.7 ms after the kill
+-- gate home 9
+runtime pid 156504085 killed (signal 9): outputs safe 0.137 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.793 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 156622869, scanning 1660.3 ms after the kill
+-- gate open 10 (HMI clients: 0)
+runtime pid 156622869 killed (signal 9): outputs safe 0.209 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.989 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 156778517, scanning 1660.7 ms after the kill
+-- gate home 10
+runtime pid 156778517 killed (signal 9): outputs safe 0.125 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.748 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 156913685, scanning 1659.2 ms after the kill
+-- gate open 11 (HMI clients: 0)
+runtime pid 156913685 killed (signal 9): outputs safe 0.211 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.945 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 157085717, scanning 1660.1 ms after the kill
+-- gate home 11
+runtime pid 157085717 killed (signal 9): outputs safe 0.118 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.913 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 157204501, scanning 1659.7 ms after the kill
+-- gate open 12 (HMI clients: 0)
+runtime pid 157204501 killed (signal 9): outputs safe 0.202 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.010 ms after the kill, by the plant's first 1 ms tick after the latch
+gate out 0 ms (since linekill saw it) when the runtime was killed
+runtime restarted as pid 157376533, scanning 1659.7 ms after the kill
+-- gate home 12
+runtime pid 157376533 killed (signal 9): outputs safe 0.119 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.659 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 157495317, scanning 1659.6 ms after the kill
+line stopped on root@192.168.122.118
+
+Run: E7, HEAD binaries, cpuload priority 1 on both VM CPUs (e7.txt)
+
+== e7-spin1-head: 2026-12-04 15:31:38 EST, host load: 1.78 1.49 1.32, lineplant 1466465878 37768
+plc             RUNNING, program gate_position
+supervisor      OK
+lineplant pid 145375254 (bin/lineplant)
+cpuload processes: 1
+-- gate open 1 (HMI clients: 0)
+runtime pid 145428504 killed (signal 9): outputs safe 0.157 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.920 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 145813528, scanning 1661.9 ms after the kill
+-- gate home 1
+runtime pid 145813528 killed (signal 9): outputs safe 0.123 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.287 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 145932312, scanning 1657.8 ms after the kill
+-- gate open 2 (HMI clients: 0)
+runtime pid 145932312 killed (signal 9): outputs safe 0.185 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.985 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 146104344, scanning 1663.3 ms after the kill
+-- gate home 2
+runtime pid 146104344 killed (signal 9): outputs safe 0.110 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.355 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 146239512, scanning 1659.5 ms after the kill
+-- gate open 3 (HMI clients: 0)
+runtime pid 146239512 killed (signal 9): outputs safe 0.436 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.983 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 146411544, scanning 1659.2 ms after the kill
+-- gate home 3
+runtime pid 146411544 killed (signal 9): outputs safe 0.160 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.839 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 146546712, scanning 1659.8 ms after the kill
+-- gate open 4 (HMI clients: 0)
+runtime pid 146546712 killed (signal 9): outputs safe 0.154 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.905 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 146718744, scanning 1658.0 ms after the kill
+-- gate home 4
+runtime pid 146718744 killed (signal 9): outputs safe 0.141 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.214 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 146853912, scanning 1661.0 ms after the kill
+-- gate open 5 (HMI clients: 0)
+runtime pid 146853912 killed (signal 9): outputs safe 0.250 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.805 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 147025944, scanning 1659.0 ms after the kill
+-- gate home 5
+runtime pid 147025944 killed (signal 9): outputs safe 0.146 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.079 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 147161112, scanning 1659.1 ms after the kill
+-- gate open 6 (HMI clients: 0)
+runtime pid 147161112 killed (signal 9): outputs safe 0.155 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.910 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 147316760, scanning 1657.8 ms after the kill
+-- gate home 6
+runtime pid 147316760 killed (signal 9): outputs safe 0.137 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.330 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 147451928, scanning 1658.5 ms after the kill
+-- gate open 7 (HMI clients: 0)
+runtime pid 147451928 killed (signal 9): outputs safe 0.164 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.000 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 147623960, scanning 1658.2 ms after the kill
+-- gate home 7
+runtime pid 147623960 killed (signal 9): outputs safe 0.137 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.017 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 147759128, scanning 1658.4 ms after the kill
+-- gate open 8 (HMI clients: 0)
+runtime pid 147759128 killed (signal 9): outputs safe 0.152 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.000 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 147914776, scanning 1658.0 ms after the kill
+-- gate home 8
+runtime pid 147914776 killed (signal 9): outputs safe 0.122 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.489 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 148049944, scanning 1660.6 ms after the kill
+-- gate open 9 (HMI clients: 0)
+runtime pid 148049944 killed (signal 9): outputs safe 0.155 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.002 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 148221976, scanning 1661.4 ms after the kill
+-- gate home 9
+runtime pid 148221976 killed (signal 9): outputs safe 0.124 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.377 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 148357144, scanning 1658.0 ms after the kill
+-- gate open 10 (HMI clients: 0)
+runtime pid 148357144 killed (signal 9): outputs safe 0.154 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.003 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 148529176, scanning 1657.8 ms after the kill
+-- gate home 10
+runtime pid 148529176 killed (signal 9): outputs safe 0.119 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.321 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 148664344, scanning 1658.0 ms after the kill
+line stopped on root@192.168.122.118
+
+Run: E3, scratch linekill, gate home (usleep-synced, plant-tick-synced, plain) (e3.txt)
+
+== e3: 2026-12-04 15:26:43 EST, host load: 1.44 1.49 1.28
+-- usleep-synced 1
+runtime pid 137613333 killed (signal 9): outputs safe 0.122 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plant-tick-synced 1
+runtime pid 137678869 killed (signal 9): outputs safe 0.126 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plain 1
+runtime pid 137752597 killed (signal 9): outputs safe 0.131 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- usleep-synced 2
+runtime pid 137809941 killed (signal 9): outputs safe 0.168 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plant-tick-synced 2
+runtime pid 137867285 killed (signal 9): outputs safe 0.196 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plain 2
+runtime pid 137941013 killed (signal 9): outputs safe 0.122 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- usleep-synced 3
+runtime pid 138014741 killed (signal 9): outputs safe 0.141 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plant-tick-synced 3
+runtime pid 138072085 killed (signal 9): outputs safe 0.133 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plain 3
+runtime pid 138129429 killed (signal 9): outputs safe 0.125 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- usleep-synced 4
+runtime pid 138186773 killed (signal 9): outputs safe 0.138 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plant-tick-synced 4
+runtime pid 138260501 killed (signal 9): outputs safe 0.168 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plain 4
+runtime pid 138334229 killed (signal 9): outputs safe 0.156 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- usleep-synced 5
+runtime pid 138391573 killed (signal 9): outputs safe 0.121 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plant-tick-synced 5
+runtime pid 138465301 killed (signal 9): outputs safe 0.166 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plain 5
+runtime pid 138539029 killed (signal 9): outputs safe 0.117 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- usleep-synced 6
+runtime pid 138596373 killed (signal 9): outputs safe 0.127 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plant-tick-synced 6
+runtime pid 138670101 killed (signal 9): outputs safe 0.133 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plain 6
+runtime pid 138743829 killed (signal 9): outputs safe 0.126 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- usleep-synced 7
+runtime pid 138817557 killed (signal 9): outputs safe 0.118 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plant-tick-synced 7
+runtime pid 138891285 killed (signal 9): outputs safe 0.126 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plain 7
+runtime pid 138965013 killed (signal 9): outputs safe 0.138 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- usleep-synced 8
+runtime pid 139022357 killed (signal 9): outputs safe 0.151 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plant-tick-synced 8
+runtime pid 139079701 killed (signal 9): outputs safe 0.148 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- plain 8
+runtime pid 139153429 killed (signal 9): outputs safe 0.141 ms later (motor off, gate home) by lineplant, /dev/plc close
+line stopped on root@192.168.122.118
+
+Run: E6, scratch linekill, gate home (-d <us> after a scan, -p 1500 poll first) (e6.txt)
+
+== e6: 2026-12-04 15:29:25 EST, host load: 1.17 1.37 1.27, HEAD bin/lineplant
+-- -d 0 1
+runtime pid 143011864 killed (signal 9): outputs safe 0.162 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 1000 1
+runtime pid 143077400 killed (signal 9): outputs safe 0.151 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 5000 1
+runtime pid 143134744 killed (signal 9): outputs safe 0.128 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -p 1500 1
+runtime pid 143208472 killed (signal 9): outputs safe 0.267 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 0 2
+runtime pid 143282200 killed (signal 9): outputs safe 0.151 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 1000 2
+runtime pid 143339544 killed (signal 9): outputs safe 0.150 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 5000 2
+runtime pid 143413272 killed (signal 9): outputs safe 0.192 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -p 1500 2
+runtime pid 143487000 killed (signal 9): outputs safe 0.351 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 0 3
+runtime pid 143560728 killed (signal 9): outputs safe 0.137 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 1000 3
+runtime pid 143634456 killed (signal 9): outputs safe 0.187 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 5000 3
+runtime pid 143691800 killed (signal 9): outputs safe 0.173 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -p 1500 3
+runtime pid 143765528 killed (signal 9): outputs safe 0.272 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 0 4
+runtime pid 143822872 killed (signal 9): outputs safe 0.136 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 1000 4
+runtime pid 143880216 killed (signal 9): outputs safe 0.140 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 5000 4
+runtime pid 143953944 killed (signal 9): outputs safe 0.251 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -p 1500 4
+runtime pid 144027672 killed (signal 9): outputs safe 0.243 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 0 5
+runtime pid 144085016 killed (signal 9): outputs safe 0.127 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 1000 5
+runtime pid 144158744 killed (signal 9): outputs safe 0.188 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 5000 5
+runtime pid 144216088 killed (signal 9): outputs safe 0.165 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -p 1500 5
+runtime pid 144289816 killed (signal 9): outputs safe 0.366 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 0 6
+runtime pid 144363544 killed (signal 9): outputs safe 0.162 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 1000 6
+runtime pid 144420888 killed (signal 9): outputs safe 0.150 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 5000 6
+runtime pid 144478232 killed (signal 9): outputs safe 0.189 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -p 1500 6
+runtime pid 144551960 killed (signal 9): outputs safe 0.218 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 0 7
+runtime pid 144625688 killed (signal 9): outputs safe 0.214 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 1000 7
+runtime pid 144699416 killed (signal 9): outputs safe 0.173 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 5000 7
+runtime pid 144756760 killed (signal 9): outputs safe 0.223 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -p 1500 7
+runtime pid 144830488 killed (signal 9): outputs safe 0.273 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 0 8
+runtime pid 144887832 killed (signal 9): outputs safe 0.129 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 1000 8
+runtime pid 144945176 killed (signal 9): outputs safe 0.222 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -d 5000 8
+runtime pid 145002520 killed (signal 9): outputs safe 0.165 ms later (motor off, gate home) by lineplant, /dev/plc close
+-- -p 1500 8
+runtime pid 145059864 killed (signal 9): outputs safe 0.176 ms later (motor off, gate home) by lineplant, /dev/plc close
+line stopped on root@192.168.122.118
+
+Run: instrumented lineplant (diag3), gate out and home (diag3-sim.txt)
+
+== diag3-sim: 2026-12-04 15:20:30 EST, host load: 1.86 1.36 1.16, lineplant 1466465878 37768
+plc             RUNNING, program gate_position
+supervisor      OK
+lineplant pid 130658326 (diagbin/lineplant)
+-- gate open 1 (HMI clients: 0)
+runtime pid 130711577 killed (signal 9): outputs safe 0.233 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.988 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 131026969, scanning 1663.1 ms after the kill
+-- gate home 1
+runtime pid 131026969 killed (signal 9): outputs safe 0.251 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.660 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 131145753, scanning 1660.8 ms after the kill
+-- gate open 2 (HMI clients: 0)
+runtime pid 131145753 killed (signal 9): outputs safe 0.228 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.000 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 131301401, scanning 1660.7 ms after the kill
+-- gate home 2
+runtime pid 131301401 killed (signal 9): outputs safe 0.138 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.675 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 131420185, scanning 1660.7 ms after the kill
+-- gate open 3 (HMI clients: 0)
+runtime pid 131420185 killed (signal 9): outputs safe 0.217 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.987 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 131592217, scanning 1662.5 ms after the kill
+-- gate home 3
+runtime pid 131592217 killed (signal 9): outputs safe 0.150 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.205 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 131727385, scanning 1662.7 ms after the kill
+-- gate open 4 (HMI clients: 0)
+runtime pid 131727385 killed (signal 9): outputs safe 0.227 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.993 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 131899417, scanning 1661.2 ms after the kill
+-- gate home 4
+runtime pid 131899417 killed (signal 9): outputs safe 0.129 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.985 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 132034585, scanning 1660.1 ms after the kill
+-- gate open 5 (HMI clients: 0)
+runtime pid 132034585 killed (signal 9): outputs safe 0.329 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.993 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 132206617, scanning 1665.1 ms after the kill
+-- gate home 5
+runtime pid 132206617 killed (signal 9): outputs safe 0.183 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.687 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 132325401, scanning 1660.2 ms after the kill
+-- gate open 6 (HMI clients: 0)
+runtime pid 132325401 killed (signal 9): outputs safe 0.219 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.991 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 132497433, scanning 1662.6 ms after the kill
+-- gate home 6
+runtime pid 132497433 killed (signal 9): outputs safe 0.129 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.655 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 132616217, scanning 1660.5 ms after the kill
+-- gate open 7 (HMI clients: 0)
+runtime pid 132616217 killed (signal 9): outputs safe 0.322 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.990 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 132788249, scanning 1665.6 ms after the kill
+-- gate home 7
+runtime pid 132788249 killed (signal 9): outputs safe 0.122 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.822 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 132923417, scanning 1659.2 ms after the kill
+-- gate open 8 (HMI clients: 0)
+runtime pid 132923417 killed (signal 9): outputs safe 0.216 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.987 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 133095449, scanning 1663.5 ms after the kill
+-- gate home 8
+runtime pid 133095449 killed (signal 9): outputs safe 0.220 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.063 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 133230617, scanning 1662.9 ms after the kill
+line stopped on root@192.168.122.118
+
+Run: E2, lineplant stdout to /dev/null (e2.txt)
+
+== e2-devnull: 2026-12-04 15:21:46 EST, host load: 1.41 1.37 1.18, lineplant 1466465878 37768
+plc             RUNNING, program gate_position
+supervisor      OK
+lineplant pid 133636118 (diagbin/lineplant)
+-- gate open 1 (HMI clients: 0)
+runtime pid 133689365 killed (signal 9): outputs safe 0.244 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.960 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 134004757, scanning 1664.7 ms after the kill
+-- gate home 1
+runtime pid 134004757 killed (signal 9): outputs safe 0.137 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.623 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 134123541, scanning 1664.2 ms after the kill
+-- gate open 2 (HMI clients: 0)
+runtime pid 134123541 killed (signal 9): outputs safe 0.253 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.979 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 134279189, scanning 1661.9 ms after the kill
+-- gate home 2
+runtime pid 134279189 killed (signal 9): outputs safe 0.150 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.839 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 134397973, scanning 1660.1 ms after the kill
+-- gate open 3 (HMI clients: 0)
+runtime pid 134397973 killed (signal 9): outputs safe 0.321 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.977 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 134570005, scanning 1661.5 ms after the kill
+-- gate home 3
+runtime pid 134570005 killed (signal 9): outputs safe 0.218 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.531 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 134705173, scanning 1664.4 ms after the kill
+-- gate open 4 (HMI clients: 0)
+runtime pid 134705173 killed (signal 9): outputs safe 0.266 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.977 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 134860821, scanning 1663.0 ms after the kill
+-- gate home 4
+runtime pid 134860821 killed (signal 9): outputs safe 0.127 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.770 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 134979605, scanning 1661.1 ms after the kill
+-- gate open 5 (HMI clients: 0)
+runtime pid 134979605 killed (signal 9): outputs safe 0.264 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.981 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 135151637, scanning 1663.4 ms after the kill
+-- gate home 5
+runtime pid 135151637 killed (signal 9): outputs safe 0.129 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.576 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 135286805, scanning 1662.3 ms after the kill
+-- gate open 6 (HMI clients: 0)
+runtime pid 135286805 killed (signal 9): outputs safe 0.265 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.994 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 135458837, scanning 1659.6 ms after the kill
+-- gate home 6
+runtime pid 135458837 killed (signal 9): outputs safe 0.132 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.133 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 135577621, scanning 1661.3 ms after the kill
+-- gate open 7 (HMI clients: 0)
+runtime pid 135577621 killed (signal 9): outputs safe 0.247 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.992 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 135749653, scanning 1659.9 ms after the kill
+-- gate home 7
+runtime pid 135749653 killed (signal 9): outputs safe 0.135 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.971 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 135884821, scanning 1659.7 ms after the kill
+-- gate open 8 (HMI clients: 0)
+runtime pid 135884821 killed (signal 9): outputs safe 0.259 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.986 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 136056853, scanning 1662.7 ms after the kill
+-- gate home 8
+runtime pid 136056853 killed (signal 9): outputs safe 0.140 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.723 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 136175637, scanning 1662.8 ms after the kill
+-- gate open 9 (HMI clients: 0)
+runtime pid 136175637 killed (signal 9): outputs safe 0.246 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.996 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 136331285, scanning 1661.1 ms after the kill
+-- gate home 9
+runtime pid 136331285 killed (signal 9): outputs safe 0.168 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.805 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 136450069, scanning 1660.6 ms after the kill
+-- gate open 10 (HMI clients: 0)
+runtime pid 136450069 killed (signal 9): outputs safe 0.263 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.998 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 136605717, scanning 1660.2 ms after the kill
+-- gate home 10
+runtime pid 136605717 killed (signal 9): outputs safe 0.124 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.804 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 136724501, scanning 1661.5 ms after the kill
+line stopped on root@192.168.122.118
+
+Run: E5, the tick prints nothing (e5.txt)
+
+== e5-tick-noprint: 2026-12-04 15:27:47 EST, host load: 1.43 1.50 1.30, lineplant 1466465878 37768
+plc             RUNNING, program gate_position
+supervisor      OK
+lineplant pid 139505686 (diagbin/lineplant)
+-- gate open 1 (HMI clients: 0)
+runtime pid 139558936 killed (signal 9): outputs safe 0.205 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.968 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 139874328, scanning 1662.5 ms after the kill
+-- gate home 1
+runtime pid 139874328 killed (signal 9): outputs safe 0.142 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.878 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 140009496, scanning 1661.2 ms after the kill
+-- gate open 2 (HMI clients: 0)
+runtime pid 140009496 killed (signal 9): outputs safe 0.639 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.966 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 140181528, scanning 1661.7 ms after the kill
+-- gate home 2
+runtime pid 140181528 killed (signal 9): outputs safe 0.138 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.828 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 140300312, scanning 1661.9 ms after the kill
+-- gate open 3 (HMI clients: 0)
+runtime pid 140300312 killed (signal 9): outputs safe 0.259 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.964 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 140472344, scanning 1660.7 ms after the kill
+-- gate home 3
+runtime pid 140472344 killed (signal 9): outputs safe 0.131 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.688 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 140607512, scanning 1659.4 ms after the kill
+-- gate open 4 (HMI clients: 0)
+runtime pid 140607512 killed (signal 9): outputs safe 0.342 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.934 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 140763160, scanning 1661.0 ms after the kill
+-- gate home 4
+runtime pid 140763160 killed (signal 9): outputs safe 0.162 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.129 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 140881944, scanning 1660.6 ms after the kill
+-- gate open 5 (HMI clients: 0)
+runtime pid 140881944 killed (signal 9): outputs safe 0.259 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.991 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 141037592, scanning 1664.7 ms after the kill
+-- gate home 5
+runtime pid 141037592 killed (signal 9): outputs safe 0.132 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.815 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 141172760, scanning 1660.1 ms after the kill
+-- gate open 6 (HMI clients: 0)
+runtime pid 141172760 killed (signal 9): outputs safe 0.201 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.978 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 141328408, scanning 1659.5 ms after the kill
+-- gate home 6
+runtime pid 141328408 killed (signal 9): outputs safe 0.147 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.721 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 141447192, scanning 1659.5 ms after the kill
+-- gate open 7 (HMI clients: 0)
+runtime pid 141447192 killed (signal 9): outputs safe 0.265 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.020 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 141619224, scanning 1661.5 ms after the kill
+-- gate home 7
+runtime pid 141619224 killed (signal 9): outputs safe 0.132 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.877 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 141754392, scanning 1661.3 ms after the kill
+-- gate open 8 (HMI clients: 0)
+runtime pid 141754392 killed (signal 9): outputs safe 0.254 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.980 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 141926424, scanning 1660.0 ms after the kill
+-- gate home 8
+runtime pid 141926424 killed (signal 9): outputs safe 0.161 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.081 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 142061592, scanning 1660.3 ms after the kill
+-- gate open 9 (HMI clients: 0)
+runtime pid 142061592 killed (signal 9): outputs safe 3.710 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 6.186 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 142217240, scanning 1668.0 ms after the kill
+-- gate home 9
+runtime pid 142217240 killed (signal 9): outputs safe 0.142 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.805 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 142336024, scanning 1660.0 ms after the kill
+-- gate open 10 (HMI clients: 0)
+runtime pid 142336024 killed (signal 9): outputs safe 0.237 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.970 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 142508056, scanning 1661.8 ms after the kill
+-- gate home 10
+runtime pid 142508056 killed (signal 9): outputs safe 0.163 ms later (motor off, gate home) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.022 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 142626840, scanning 1660.8 ms after the kill
+line stopped on root@192.168.122.118
+
+Run: bench stand-in set, linekill -m -G 120 (bench-set.txt)
+
+== bench-dwell120: 2026-12-04 15:43:30 EST, host load: 0.42 1.86 1.91, lineplant 1466465878 37768
+fake_rpi_gpio up
+plc             RUNNING, program gate_position
+supervisor      OK
+lineplant pid 173068311 (benchtest/lineplant)
+-- gate open 1 (HMI clients: 0)
+runtime pid 173121557 killed (signal 9): outputs safe 0.215 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.226 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.948 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.028 ms before the kill (the write took that long to return)
+runtime restarted as pid 173436949, scanning 1664.7 ms after the kill
+-- gate home 1
+runtime pid 173436949 killed (signal 9): outputs safe 0.124 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.131 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.852 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.008 ms before the kill (the write took that long to return)
+runtime restarted as pid 173572117, scanning 1659.5 ms after the kill
+-- gate open 2 (HMI clients: 0)
+runtime pid 173572117 killed (signal 9): outputs safe 0.337 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.349 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.929 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 120 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.035 ms before the kill (the write took that long to return)
+runtime restarted as pid 173744149, scanning 1660.5 ms after the kill
+-- gate home 2
+runtime pid 173744149 killed (signal 9): outputs safe 0.100 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.109 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.701 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.014 ms before the kill (the write took that long to return)
+runtime restarted as pid 173862933, scanning 1664.7 ms after the kill
+-- gate open 3 (HMI clients: 0)
+runtime pid 173862933 killed (signal 9): outputs safe 0.188 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.200 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.986 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.017 ms before the kill (the write took that long to return)
+runtime restarted as pid 174034965, scanning 1660.1 ms after the kill
+-- gate home 3
+runtime pid 174034965 killed (signal 9): outputs safe 0.124 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.130 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.792 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.008 ms before the kill (the write took that long to return)
+runtime restarted as pid 174170133, scanning 1663.7 ms after the kill
+-- gate open 4 (HMI clients: 0)
+runtime pid 174170133 killed (signal 9): outputs safe 0.211 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.220 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.984 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.021 ms before the kill (the write took that long to return)
+runtime restarted as pid 174325781, scanning 1659.7 ms after the kill
+-- gate home 4
+runtime pid 174325781 killed (signal 9): outputs safe 0.113 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.121 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.673 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.008 ms before the kill (the write took that long to return)
+runtime restarted as pid 174444565, scanning 1660.5 ms after the kill
+-- gate open 5 (HMI clients: 0)
+runtime pid 174444565 killed (signal 9): outputs safe 0.917 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.963 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 1.749 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.104 ms before the kill (the write took that long to return)
+runtime restarted as pid 174616597, scanning 1661.6 ms after the kill
+-- gate home 5
+runtime pid 174616597 killed (signal 9): outputs safe 0.134 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.140 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.706 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.008 ms before the kill (the write took that long to return)
+runtime restarted as pid 174751765, scanning 1659.7 ms after the kill
+-- gate open 6 (HMI clients: 0)
+runtime pid 174751765 killed (signal 9): outputs safe 0.322 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.332 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.982 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.034 ms before the kill (the write took that long to return)
+runtime restarted as pid 174923797, scanning 1660.7 ms after the kill
+-- gate home 6
+runtime pid 174923797 killed (signal 9): outputs safe 0.140 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.147 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 1.003 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.007 ms before the kill (the write took that long to return)
+runtime restarted as pid 175058965, scanning 1661.3 ms after the kill
+-- gate open 7 (HMI clients: 0)
+runtime pid 175058965 killed (signal 9): outputs safe 0.777 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.790 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 1.664 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 120 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.150 ms before the kill (the write took that long to return)
+runtime restarted as pid 175230997, scanning 1661.5 ms after the kill
+-- gate home 7
+runtime pid 175230997 killed (signal 9): outputs safe 0.165 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.174 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.271 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.014 ms before the kill (the write took that long to return)
+runtime restarted as pid 175366165, scanning 1664.0 ms after the kill
+-- gate open 8 (HMI clients: 0)
+runtime pid 175366165 killed (signal 9): outputs safe 0.309 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.318 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.966 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.029 ms before the kill (the write took that long to return)
+runtime restarted as pid 175521813, scanning 1666.3 ms after the kill
+-- gate home 8
+runtime pid 175521813 killed (signal 9): outputs safe 0.118 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.133 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.612 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.008 ms before the kill (the write took that long to return)
+runtime restarted as pid 175656981, scanning 1660.5 ms after the kill
+-- gate open 9 (HMI clients: 0)
+runtime pid 175656981 killed (signal 9): outputs safe 0.211 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.219 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.951 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.025 ms before the kill (the write took that long to return)
+runtime restarted as pid 175829013, scanning 1660.4 ms after the kill
+-- gate home 9
+runtime pid 175829013 killed (signal 9): outputs safe 0.129 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.136 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.355 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.015 ms before the kill (the write took that long to return)
+runtime restarted as pid 175947797, scanning 1659.6 ms after the kill
+-- gate open 10 (HMI clients: 0)
+runtime pid 175947797 killed (signal 9): outputs safe 0.321 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.334 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.968 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.029 ms before the kill (the write took that long to return)
+runtime restarted as pid 176119829, scanning 1662.8 ms after the kill
+-- gate home 10
+runtime pid 176119829 killed (signal 9): outputs safe 0.119 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.127 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.791 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.008 ms before the kill (the write took that long to return)
+runtime restarted as pid 176254997, scanning 1662.8 ms after the kill
+line stopped on root@192.168.122.118
+
+Run: bench stand-in set, the same with cpuload priority 1 (bench-set-spin.txt)
+
+== bench-dwell120-spin1: 2026-12-04 15:44:41 EST, host load: 0.19 1.48 1.78, lineplant 1466465878 37768
+fake_rpi_gpio up
+plc             RUNNING, program gate_position
+supervisor      OK
+lineplant pid 176680983 (benchtest/lineplant)
+cpuload processes: 1
+-- gate open 1 (HMI clients: 0)
+runtime pid 176734234 killed (signal 9): outputs safe 0.195 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.242 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.999 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.014 ms before the kill (the write took that long to return)
+runtime restarted as pid 177119258, scanning 1658.4 ms after the kill
+-- gate home 1
+runtime pid 177119258 killed (signal 9): outputs safe 0.140 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.170 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.327 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.002 ms before the kill (the write took that long to return)
+runtime restarted as pid 177254426, scanning 1658.0 ms after the kill
+-- gate open 2 (HMI clients: 0)
+runtime pid 177254426 killed (signal 9): outputs safe 0.190 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.240 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.975 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.021 ms before the kill (the write took that long to return)
+runtime restarted as pid 177426458, scanning 1658.9 ms after the kill
+-- gate home 2
+runtime pid 177426458 killed (signal 9): outputs safe 0.140 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.171 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.294 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.002 ms before the kill (the write took that long to return)
+runtime restarted as pid 177561626, scanning 1657.8 ms after the kill
+-- gate open 3 (HMI clients: 0)
+runtime pid 177561626 killed (signal 9): outputs safe 0.220 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.270 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.969 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 120 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.021 ms before the kill (the write took that long to return)
+runtime restarted as pid 177733658, scanning 1659.1 ms after the kill
+-- gate home 3
+runtime pid 177733658 killed (signal 9): outputs safe 0.146 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.179 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.325 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.003 ms before the kill (the write took that long to return)
+runtime restarted as pid 177868826, scanning 1688.2 ms after the kill
+-- gate open 4 (HMI clients: 0)
+runtime pid 177868826 killed (signal 9): outputs safe 0.293 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.367 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 1.595 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 126 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.040 ms before the kill (the write took that long to return)
+runtime restarted as pid 178024474, scanning 1789.8 ms after the kill
+-- gate home 4
+runtime pid 178024474 killed (signal 9): outputs safe 0.265 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.339 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 1.122 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.003 ms before the kill (the write took that long to return)
+runtime restarted as pid 178143258, scanning 1726.1 ms after the kill
+-- gate open 5 (HMI clients: 0)
+runtime pid 178143258 killed (signal 9): outputs safe 0.262 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.327 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.959 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.034 ms before the kill (the write took that long to return)
+runtime restarted as pid 178298906, scanning 1662.8 ms after the kill
+-- gate home 5
+runtime pid 178298906 killed (signal 9): outputs safe 0.182 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.249 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.703 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.002 ms before the kill (the write took that long to return)
+runtime restarted as pid 178434074, scanning 1661.6 ms after the kill
+-- gate open 6 (HMI clients: 0)
+runtime pid 178434074 killed (signal 9): outputs safe 0.244 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.304 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.945 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 120 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.020 ms before the kill (the write took that long to return)
+runtime restarted as pid 178589722, scanning 1660.0 ms after the kill
+-- gate home 6
+runtime pid 178589722 killed (signal 9): outputs safe 0.148 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.180 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.264 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.002 ms before the kill (the write took that long to return)
+runtime restarted as pid 178724890, scanning 1659.3 ms after the kill
+-- gate open 7 (HMI clients: 0)
+runtime pid 178724890 killed (signal 9): outputs safe 0.173 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.233 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.984 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.013 ms before the kill (the write took that long to return)
+runtime restarted as pid 178896922, scanning 1658.3 ms after the kill
+-- gate home 7
+runtime pid 178896922 killed (signal 9): outputs safe 0.552 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.661 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 1.284 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.003 ms before the kill (the write took that long to return)
+runtime restarted as pid 179015706, scanning 1783.0 ms after the kill
+-- gate open 8 (HMI clients: 0)
+runtime pid 179015706 killed (signal 9): outputs safe 37.352 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 37.466 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 38.934 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.038 ms before the kill (the write took that long to return)
+runtime restarted as pid 179171354, scanning 1809.5 ms after the kill
+-- gate home 8
+runtime pid 179171354 killed (signal 9): outputs safe 0.226 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.285 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.505 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.003 ms before the kill (the write took that long to return)
+runtime restarted as pid 179306522, scanning 1686.1 ms after the kill
+-- gate open 9 (HMI clients: 0)
+runtime pid 179306522 killed (signal 9): outputs safe 0.289 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.365 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.946 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 121 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.036 ms before the kill (the write took that long to return)
+runtime restarted as pid 179462170, scanning 1661.4 ms after the kill
+-- gate home 9
+runtime pid 179462170 killed (signal 9): outputs safe 0.189 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.225 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 1.138 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.003 ms before the kill (the write took that long to return)
+runtime restarted as pid 179580954, scanning 1659.4 ms after the kill
+-- gate open 10 (HMI clients: 0)
+runtime pid 179580954 killed (signal 9): outputs safe 0.239 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.292 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.957 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+gate out 120 ms (since linekill saw it) when the runtime was killed
+marker GPIO 24 raised 0.013 ms before the kill (the write took that long to return)
+runtime restarted as pid 179752986, scanning 1659.2 ms after the kill
+-- gate home 10
+runtime pid 179752986 killed (signal 9): outputs safe 0.146 ms later (motor off, gate home) by lineplant, /dev/plc close
+pins written safe 0.180 ms after the kill (rpi_gpio accepted every write)
+plant tick ran with motor off and gate home 0.341 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+marker GPIO 24 raised 0.002 ms before the kill (the write took that long to return)
+runtime restarted as pid 179888154, scanning 1660.0 ms after the kill
+line stopped on root@192.168.122.118
+
+Instrumented lineplant, io_close's report for every close in diag3 (and diag2, earlier, without devctl timing).
+"safe -1658 ms after entry" lines are the restarted runtime's start-up close, with the latch already set.
+
+DIAG   devctl 80: started 0.969 ms before entry, waited 0.000 ms for mx, ended 0.968 ms before entry
+DIAG   devctl 83: started 0.911 ms before entry, waited 0.000 ms for mx, ended 0.880 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.118 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15120330870506 tick lock 15120330752241 unlock 15120330752612 safe 15120330870617
+DIAG   devctl 81: started 12.217 ms before entry, waited 0.000 ms for mx, ended 12.217 ms before entry
+DIAG   devctl 82: started 12.192 ms before entry, waited 0.000 ms for mx, ended 12.192 ms before entry
+DIAG   devctl 81: started 2.215 ms before entry, waited 0.000 ms for mx, ended 2.215 ms before entry
+DIAG   devctl 82: started 2.169 ms before entry, waited 0.000 ms for mx, ended 2.169 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.217 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15123174997288 tick lock 15123174779824 unlock 15123174780175 safe 15123174997639
+DIAG   devctl 81: started 1663.435 ms before entry, waited 0.000 ms for mx, ended 1663.435 ms before entry
+DIAG   devctl 82: started 1663.389 ms before entry, waited 0.000 ms for mx, ended 1663.389 ms before entry
+DIAG   devctl 80: started 0.984 ms before entry, waited 0.000 ms for mx, ended 0.984 ms before entry
+DIAG   devctl 83: started 0.943 ms before entry, waited 0.000 ms for mx, ended 0.906 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.470 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1661.220 ms after entry; abs entry 15124836217376 tick lock 15124835747852 unlock 15124835748112 safe 15123174997639
+DIAG   devctl 81: started 12.571 ms before entry, waited 0.000 ms for mx, ended 12.570 ms before entry
+DIAG   devctl 82: started 12.543 ms before entry, waited 0.000 ms for mx, ended 12.543 ms before entry
+DIAG   devctl 81: started 2.444 ms before entry, waited 0.001 ms for mx, ended 2.442 ms before entry
+DIAG   devctl 82: started 2.354 ms before entry, waited 0.000 ms for mx, ended 2.353 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.577 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15125451339676 tick lock 15125450763138 unlock 15125450763880 safe 15125451340027
+DIAG   devctl 81: started 1661.634 ms before entry, waited 0.001 ms for mx, ended 1661.632 ms before entry
+DIAG   devctl 82: started 1661.544 ms before entry, waited 0.000 ms for mx, ended 1661.543 ms before entry
+DIAG   devctl 80: started 0.861 ms before entry, waited 0.000 ms for mx, ended 0.861 ms before entry
+DIAG   devctl 83: started 0.821 ms before entry, waited 0.000 ms for mx, ended 0.774 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.775 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1659.190 ms after entry; abs entry 15127110529748 tick lock 15127109754382 unlock 15127109754763 safe 15125451340027
+DIAG   devctl 81: started 11.189 ms before entry, waited 0.000 ms for mx, ended 11.189 ms before entry
+DIAG   devctl 82: started 11.135 ms before entry, waited 0.000 ms for mx, ended 11.134 ms before entry
+DIAG   devctl 81: started 1.202 ms before entry, waited 0.000 ms for mx, ended 1.202 ms before entry
+DIAG   devctl 82: started 1.167 ms before entry, waited 0.000 ms for mx, ended 1.167 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.236 ms before entry, held mx 0.136 ms, 102 events took 0.119 ms of it; safe 0.000 ms after entry; abs entry 15129343997008 tick lock 15129343760858 unlock 15129343896617 safe 15129343997178
+DIAG   devctl 81: started 1660.344 ms before entry, waited 0.000 ms for mx, ended 1660.344 ms before entry
+DIAG   devctl 82: started 1660.309 ms before entry, waited 0.000 ms for mx, ended 1660.309 ms before entry
+DIAG   devctl 80: started 0.853 ms before entry, waited 0.000 ms for mx, ended 0.852 ms before entry
+DIAG   devctl 83: started 0.798 ms before entry, waited 0.000 ms for mx, ended 0.767 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.391 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1659.142 ms after entry; abs entry 15131003139029 tick lock 15131002748515 unlock 15131002748906 safe 15129343997178
+DIAG   devctl 81: started 15.431 ms before entry, waited 0.000 ms for mx, ended 15.431 ms before entry
+DIAG   devctl 82: started 15.415 ms before entry, waited 0.000 ms for mx, ended 15.415 ms before entry
+DIAG   devctl 81: started 5.423 ms before entry, waited 0.000 ms for mx, ended 5.422 ms before entry
+DIAG   devctl 82: started 5.386 ms before entry, waited 0.000 ms for mx, ended 5.386 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.453 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15132320211397 tick lock 15132319757983 unlock 15132319758294 safe 15132320211768
+DIAG   devctl 81: started 1664.667 ms before entry, waited 0.000 ms for mx, ended 1664.667 ms before entry
+DIAG   devctl 82: started 1664.630 ms before entry, waited 0.000 ms for mx, ended 1664.630 ms before entry
+DIAG   devctl 80: started 0.869 ms before entry, waited 0.000 ms for mx, ended 0.869 ms before entry
+DIAG   devctl 83: started 0.820 ms before entry, waited 0.000 ms for mx, ended 0.798 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.697 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1659.244 ms after entry; abs entry 15133979455923 tick lock 15133978758715 unlock 15133978759106 safe 15132320211768
+DIAG   devctl 81: started 11.219 ms before entry, waited 0.000 ms for mx, ended 11.219 ms before entry
+DIAG   devctl 82: started 11.204 ms before entry, waited 0.000 ms for mx, ended 11.204 ms before entry
+DIAG   devctl 81: started 1.217 ms before entry, waited 0.000 ms for mx, ended 1.217 ms before entry
+DIAG   devctl 82: started 1.186 ms before entry, waited 0.000 ms for mx, ended 1.186 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.224 ms before entry, held mx 0.139 ms, 102 events took 0.121 ms of it; safe 0.000 ms after entry; abs entry 15136302984487 tick lock 15136302760671 unlock 15136302899536 safe 15136302984658
+DIAG   devctl 81: started 1662.000 ms before entry, waited 0.000 ms for mx, ended 1661.999 ms before entry
+DIAG   devctl 82: started 1661.968 ms before entry, waited 0.000 ms for mx, ended 1661.968 ms before entry
+DIAG   devctl 80: started 1.012 ms before entry, waited 0.000 ms for mx, ended 1.012 ms before entry
+DIAG   devctl 83: started 0.969 ms before entry, waited 0.000 ms for mx, ended 0.937 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.015 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe -1660.782 ms after entry; abs entry 15137963766521 tick lock 15137963751522 unlock 15137963752254 safe 15136302984658
+DIAG   devctl 81: started 17.937 ms before entry, waited 0.000 ms for mx, ended 17.937 ms before entry
+DIAG   devctl 82: started 17.918 ms before entry, waited 0.000 ms for mx, ended 17.918 ms before entry
+DIAG   devctl 81: started 7.926 ms before entry, waited 0.000 ms for mx, ended 7.926 ms before entry
+DIAG   devctl 82: started 7.902 ms before entry, waited 0.000 ms for mx, ended 7.902 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.951 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15139383702571 tick lock 15139382751470 unlock 15139382752111 safe 15139383702822
+DIAG   devctl 81: started 1667.035 ms before entry, waited 0.000 ms for mx, ended 1667.035 ms before entry
+DIAG   devctl 82: started 1667.011 ms before entry, waited 0.000 ms for mx, ended 1667.011 ms before entry
+DIAG   devctl 80: started 1.044 ms before entry, waited 0.000 ms for mx, ended 1.043 ms before entry
+DIAG   devctl 83: started 0.999 ms before entry, waited 0.000 ms for mx, ended 0.968 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.059 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe -1659.109 ms after entry; abs entry 15141042811910 tick lock 15141042752627 unlock 15141042753498 safe 15139383702822
+DIAG   devctl 81: started 11.228 ms before entry, waited 0.000 ms for mx, ended 11.228 ms before entry
+DIAG   devctl 82: started 11.205 ms before entry, waited 0.000 ms for mx, ended 11.205 ms before entry
+DIAG   devctl 81: started 1.221 ms before entry, waited 0.000 ms for mx, ended 1.220 ms before entry
+DIAG   devctl 82: started 1.206 ms before entry, waited 0.000 ms for mx, ended 1.205 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.229 ms before entry, held mx 0.153 ms, 102 events took 0.129 ms of it; safe 0.001 ms after entry; abs entry 15143377993372 tick lock 15143377764617 unlock 15143377917518 safe 15143377993883
+DIAG   devctl 81: started 1660.887 ms before entry, waited 0.000 ms for mx, ended 1660.886 ms before entry
+DIAG   devctl 82: started 1660.872 ms before entry, waited 0.000 ms for mx, ended 1660.871 ms before entry
+DIAG   devctl 80: started 0.881 ms before entry, waited 0.000 ms for mx, ended 0.881 ms before entry
+DIAG   devctl 83: started 0.844 ms before entry, waited 0.000 ms for mx, ended 0.818 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.909 ms before entry, held mx 0.000 ms, 1 events took 0.024 ms of it; safe -1659.665 ms after entry; abs entry 15145037659371 tick lock 15145036750029 unlock 15145036750360 safe 15143377993883
+DIAG   devctl 81: started 16.134 ms before entry, waited 0.000 ms for mx, ended 16.134 ms before entry
+DIAG   devctl 82: started 16.117 ms before entry, waited 0.000 ms for mx, ended 16.117 ms before entry
+DIAG   devctl 81: started 6.129 ms before entry, waited 0.000 ms for mx, ended 6.129 ms before entry
+DIAG   devctl 82: started 6.101 ms before entry, waited 0.000 ms for mx, ended 6.101 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.139 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15146455897107 tick lock 15146455758243 unlock 15146455758514 safe 15146455897288
+DIAG   devctl 81: started 1664.565 ms before entry, waited 0.000 ms for mx, ended 1664.565 ms before entry
+DIAG   devctl 82: started 1664.537 ms before entry, waited 0.000 ms for mx, ended 1664.537 ms before entry
+DIAG   devctl 80: started 0.858 ms before entry, waited 0.000 ms for mx, ended 0.857 ms before entry
+DIAG   devctl 83: started 0.818 ms before entry, waited 0.000 ms for mx, ended 0.794 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.580 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1658.436 ms after entry; abs entry 15148114333374 tick lock 15148113753761 unlock 15148113754162 safe 15146455897288
+DIAG   devctl 81: started 11.330 ms before entry, waited 0.000 ms for mx, ended 11.330 ms before entry
+DIAG   devctl 82: started 11.309 ms before entry, waited 0.000 ms for mx, ended 11.309 ms before entry
+DIAG   devctl 81: started 1.332 ms before entry, waited 0.000 ms for mx, ended 1.332 ms before entry
+DIAG   devctl 82: started 1.305 ms before entry, waited 0.000 ms for mx, ended 1.305 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.339 ms before entry, held mx 0.244 ms, 102 events took 0.214 ms of it; safe 0.000 ms after entry; abs entry 15150438096335 tick lock 15150437757260 unlock 15150438000924 safe 15150438096516
+DIAG   devctl 81: started 1664.108 ms before entry, waited 0.000 ms for mx, ended 1664.108 ms before entry
+DIAG   devctl 82: started 1664.081 ms before entry, waited 0.000 ms for mx, ended 1664.081 ms before entry
+DIAG   devctl 80: started 1.158 ms before entry, waited 0.000 ms for mx, ended 1.158 ms before entry
+DIAG   devctl 83: started 1.065 ms before entry, waited 0.000 ms for mx, ended 1.020 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.121 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1662.776 ms after entry; abs entry 15152100872085 tick lock 15152100750654 unlock 15152100751095 safe 15150438096516
+DIAG   devctl 81: started 16.482 ms before entry, waited 0.000 ms for mx, ended 16.481 ms before entry
+DIAG   devctl 82: started 16.461 ms before entry, waited 0.000 ms for mx, ended 16.461 ms before entry
+DIAG   devctl 81: started 6.468 ms before entry, waited 0.000 ms for mx, ended 6.468 ms before entry
+DIAG   devctl 82: started 6.444 ms before entry, waited 0.000 ms for mx, ended 6.443 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.494 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15153220242911 tick lock 15153219749331 unlock 15153219749502 safe 15153220243092
+DIAG   devctl 81: started 1665.155 ms before entry, waited 0.000 ms for mx, ended 1665.154 ms before entry
+DIAG   devctl 82: started 1665.131 ms before entry, waited 0.000 ms for mx, ended 1665.130 ms before entry
+DIAG   devctl 80: started 0.836 ms before entry, waited 0.000 ms for mx, ended 0.835 ms before entry
+DIAG   devctl 83: started 0.801 ms before entry, waited 0.000 ms for mx, ended 0.774 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.185 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1658.687 ms after entry; abs entry 15154878929805 tick lock 15154878745274 unlock 15154878745665 safe 15153220243092
+DIAG   devctl 81: started 11.224 ms before entry, waited 0.000 ms for mx, ended 11.223 ms before entry
+DIAG   devctl 82: started 11.204 ms before entry, waited 0.000 ms for mx, ended 11.204 ms before entry
+DIAG   devctl 81: started 1.228 ms before entry, waited 0.000 ms for mx, ended 1.228 ms before entry
+DIAG   devctl 82: started 1.208 ms before entry, waited 0.000 ms for mx, ended 1.208 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.228 ms before entry, held mx 0.120 ms, 102 events took 0.102 ms of it; safe 0.000 ms after entry; abs entry 15157191986561 tick lock 15157191758156 unlock 15157191877894 safe 15157191986721
+DIAG   devctl 81: started 1661.796 ms before entry, waited 0.000 ms for mx, ended 1661.796 ms before entry
+DIAG   devctl 82: started 1661.777 ms before entry, waited 0.000 ms for mx, ended 1661.776 ms before entry
+DIAG   devctl 80: started 1.056 ms before entry, waited 0.000 ms for mx, ended 1.056 ms before entry
+DIAG   devctl 83: started 1.015 ms before entry, waited 0.000 ms for mx, ended 0.983 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.812 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1660.568 ms after entry; abs entry 15158852554687 tick lock 15158851743142 unlock 15158851743322 safe 15157191986721
+DIAG   devctl 81: started 10.458 ms before entry, waited 0.000 ms for mx, ended 10.458 ms before entry
+DIAG   devctl 82: started 10.439 ms before entry, waited 0.000 ms for mx, ended 10.439 ms before entry
+DIAG   devctl 81: started 0.454 ms before entry, waited 0.000 ms for mx, ended 0.453 ms before entry
+DIAG   devctl 82: started 0.443 ms before entry, waited 0.000 ms for mx, ended 0.443 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.462 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15159765218824 tick lock 15159764757075 unlock 15159764757295 safe 15159765218944
+DIAG   devctl 81: started 1659.439 ms before entry, waited 0.000 ms for mx, ended 1659.438 ms before entry
+DIAG   devctl 82: started 1659.428 ms before entry, waited 0.000 ms for mx, ended 1659.428 ms before entry
+DIAG   devctl 80: started 0.867 ms before entry, waited 0.000 ms for mx, ended 0.867 ms before entry
+DIAG   devctl 83: started 0.826 ms before entry, waited 0.000 ms for mx, ended 0.803 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.460 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1658.985 ms after entry; abs entry 15161424203535 tick lock 15161423743710 unlock 15161423744121 safe 15159765218944
+DIAG   devctl 81: started 11.330 ms before entry, waited 0.000 ms for mx, ended 11.330 ms before entry
+DIAG   devctl 82: started 11.321 ms before entry, waited 0.000 ms for mx, ended 11.321 ms before entry
+DIAG   devctl 81: started 1.325 ms before entry, waited 0.000 ms for mx, ended 1.325 ms before entry
+DIAG   devctl 82: started 1.302 ms before entry, waited 0.000 ms for mx, ended 1.302 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.331 ms before entry, held mx 0.194 ms, 102 events took 0.166 ms of it; safe 0.000 ms after entry; abs entry 15163747089627 tick lock 15163746759057 unlock 15163746952596 safe 15163747089787
+DIAG   devctl 81: started 1664.989 ms before entry, waited 0.000 ms for mx, ended 1664.989 ms before entry
+DIAG   devctl 82: started 1664.966 ms before entry, waited 0.000 ms for mx, ended 1664.966 ms before entry
+DIAG   devctl 80: started 1.302 ms before entry, waited 0.000 ms for mx, ended 1.302 ms before entry
+DIAG   devctl 83: started 1.226 ms before entry, waited 0.000 ms for mx, ended 1.184 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.007 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1663.664 ms after entry; abs entry 15165410753658 tick lock 15165410746183 unlock 15165410746614 safe 15163747089787
+DIAG   devctl 81: started 17.286 ms before entry, waited 0.000 ms for mx, ended 17.286 ms before entry
+DIAG   devctl 82: started 17.265 ms before entry, waited 0.000 ms for mx, ended 17.265 ms before entry
+DIAG   devctl 81: started 7.272 ms before entry, waited 0.000 ms for mx, ended 7.272 ms before entry
+DIAG   devctl 82: started 7.257 ms before entry, waited 0.000 ms for mx, ended 7.257 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.299 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15166330047098 tick lock 15166329748379 unlock 15166329749131 safe 15166330047238
+DIAG   devctl 81: started 1665.016 ms before entry, waited 0.000 ms for mx, ended 1665.015 ms before entry
+DIAG   devctl 82: started 1665.001 ms before entry, waited 0.000 ms for mx, ended 1665.000 ms before entry
+DIAG   devctl 80: started 0.768 ms before entry, waited 0.000 ms for mx, ended 0.760 ms before entry
+DIAG   devctl 83: started 0.727 ms before entry, waited 0.000 ms for mx, ended 0.703 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.036 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1657.743 ms after entry; abs entry 15167987790656 tick lock 15167987755028 unlock 15167987755379 safe 15166330047238
+DIAG   devctl 81: started 11.204 ms before entry, waited 0.000 ms for mx, ended 11.204 ms before entry
+DIAG   devctl 82: started 11.177 ms before entry, waited 0.000 ms for mx, ended 11.177 ms before entry
+DIAG   devctl 81: started 1.229 ms before entry, waited 0.000 ms for mx, ended 1.229 ms before entry
+DIAG   devctl 82: started 1.209 ms before entry, waited 0.000 ms for mx, ended 1.208 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.222 ms before entry, held mx 0.149 ms, 102 events took 0.130 ms of it; safe 0.000 ms after entry; abs entry 15170310987970 tick lock 15170310765847 unlock 15170310914520 safe 15170310988150
+DIAG   devctl 81: started 1663.132 ms before entry, waited 0.000 ms for mx, ended 1663.132 ms before entry
+DIAG   devctl 82: started 1663.111 ms before entry, waited 0.000 ms for mx, ended 1663.111 ms before entry
+DIAG   devctl 80: started 0.983 ms before entry, waited 0.000 ms for mx, ended 0.983 ms before entry
+DIAG   devctl 83: started 0.934 ms before entry, waited 0.000 ms for mx, ended 0.910 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.146 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe -1661.903 ms after entry; abs entry 15171972890948 tick lock 15171972745310 unlock 15171972745891 safe 15170310988150
+DIAG   devctl 81: started 19.151 ms before entry, waited 0.000 ms for mx, ended 19.151 ms before entry
+DIAG   devctl 82: started 19.129 ms before entry, waited 0.000 ms for mx, ended 19.129 ms before entry
+DIAG   devctl 81: started 9.101 ms before entry, waited 0.000 ms for mx, ended 9.101 ms before entry
+DIAG   devctl 82: started 9.066 ms before entry, waited 0.000 ms for mx, ended 9.065 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.156 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 15173393907395 tick lock 15173393751849 unlock 15173393752280 safe 15173393907585
+DIAG   devctl 81: started 1670.118 ms before entry, waited 0.000 ms for mx, ended 1670.118 ms before entry
+DIAG   devctl 82: started 1670.083 ms before entry, waited 0.000 ms for mx, ended 1670.083 ms before entry
+DIAG   devctl 80: started 1.137 ms before entry, waited 0.000 ms for mx, ended 1.136 ms before entry
+DIAG   devctl 83: started 1.055 ms before entry, waited 0.000 ms for mx, ended 1.023 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.177 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1661.017 ms after entry; abs entry 15175054924657 tick lock 15175054747890 unlock 15175054748311 safe 15173393907585
+DIAG   devctl 81: started 11.920 ms before entry, waited 0.000 ms for mx, ended 11.919 ms before entry
+DIAG   devctl 82: started 11.889 ms before entry, waited 0.000 ms for mx, ended 11.889 ms before entry
+DIAG   devctl 81: started 1.952 ms before entry, waited 0.000 ms for mx, ended 1.952 ms before entry
+DIAG   devctl 82: started 1.943 ms before entry, waited 0.000 ms for mx, ended 1.943 ms before entry
+DIAG close: waited 0.000 ms for mx; last tick locked 0.958 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe -1974.791 ms after entry; abs entry 15175368698832 tick lock 15175367741248 unlock 15175367741639 safe 15173393907585
+
+diag2:
+DIAG close: waited 0.000 ms for mx; last tick locked 0.936 ms before entry, held mx 0.000 ms, 1 events took 0.021 ms of it; safe 0.000 ms after entry; abs entry 14907028722132 tick lock 14907027786280 unlock 14907027786731 safe 14907028722313
+DIAG close: waited 0.000 ms for mx; last tick locked 0.199 ms before entry, held mx 0.196 ms, 102 events took 0.178 ms of it; safe 0.000 ms after entry; abs entry 14909451998306 tick lock 14909451799657 unlock 14909451996031 safe 14909451998596
+DIAG close: waited 0.000 ms for mx; last tick locked 0.922 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 14912533708308 tick lock 14912532786563 unlock 14912532787304 safe 14912533708619
+DIAG close: waited 0.000 ms for mx; last tick locked 0.233 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 14916321038597 tick lock 14916320806075 unlock 14916320807237 safe 14916321038968
+DIAG close: waited 0.000 ms for mx; last tick locked 0.904 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe 0.001 ms after entry; abs entry 14919200687597 tick lock 14919199784087 unlock 14919199784858 safe 14919200688138
+DIAG close: waited 0.000 ms for mx; last tick locked 0.195 ms before entry, held mx 0.130 ms, 102 events took 0.115 ms of it; safe 0.000 ms after entry; abs entry 14922873990187 tick lock 14922873795075 unlock 14922873925043 safe 14922873990377
+DIAG close: waited 0.000 ms for mx; last tick locked 0.524 ms before entry, held mx 0.000 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 14925445306061 tick lock 14925444781863 unlock 14925444782294 safe 14925445306262
+DIAG close: waited 0.000 ms for mx; last tick locked 0.314 ms before entry, held mx 0.182 ms, 102 events took 0.153 ms of it; safe 0.001 ms after entry; abs entry 14929139111811 tick lock 14929138797944 unlock 14929138979630 safe 14929139112312
+DIAG close: waited 0.000 ms for mx; last tick locked 0.621 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 14931916401609 tick lock 14931915780266 unlock 14931915780857 safe 14931916401940
+DIAG close: waited 0.000 ms for mx; last tick locked 0.238 ms before entry, held mx 0.210 ms, 102 events took 0.192 ms of it; safe 0.000 ms after entry; abs entry 14935688029860 tick lock 14935687791547 unlock 14935688001897 safe 14935688030151
+DIAG close: waited 0.000 ms for mx; last tick locked 0.306 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 14938468092438 tick lock 14938467785985 unlock 14938467786526 safe 14938468092679
+DIAG close: waited 0.000 ms for mx; last tick locked 0.322 ms before entry, held mx 0.270 ms, 102 events took 0.242 ms of it; safe 0.000 ms after entry; abs entry 14942249111170 tick lock 14942248788956 unlock 14942249059111 safe 14942249111350
+DIAG close: waited 0.000 ms for mx; last tick locked 0.336 ms before entry, held mx 0.001 ms, 0 events took 0.000 ms of it; safe 0.000 ms after entry; abs entry 14944936119103 tick lock 14944935783163 unlock 14944935783774 safe 14944936119343
+
+(The first instrumented set, 15:15, 11 terminations, showed the same 0.000 ms waits; its lines were not saved.)
+
+Run: DRY=1 PLANT=bench qnx/demo-pi.sh, default 1 (no GATE_KILL)
+
+load 2.39 2.53 1.86
+[15:37:08 +  0.01s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:37:08 +  0.12s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:37:10 +  1.68s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:37:10 +  1.69s] start the line with gate_time
+[15:37:11 +  3.23s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:37:11 +  3.24s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:37:11 +  3.26s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:37:12 +  4.06s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:37:12 +  4.08s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:37:12 +  4.09s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:37:13 +  4.80s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:37:15 +  6.68s]   PASS  box 1: missed, gate opened at 225.7 mm, -74.3 mm from the gate at 300.0 mm (program gate_time)
+
+[15:37:15 +  6.69s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:37:16 +  8.16s]   Program gate_position is running (same process, plc_main pid 158167065).
+[15:37:16 +  8.16s]   Program change: scan paused 619 ms, outputs held
+[15:37:19 + 10.90s]   PASS  same plc_main process (158167065 -> 158167065)
+[15:37:19 + 10.92s]   PASS  program gate_position running
+[15:37:19 + 11.03s]   PASS  belt kept moving: 79 /api/events frames, 3 with the PLC stopped for the swap, 0 with the belt off; scan paused 619 ms
+[15:37:20 + 11.74s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+1 mm).
+[15:37:22 + 13.52s]   PASS  box 2: diverted, gate opened at 301.2 mm, 1.2 mm from the gate at 300.0 mm (program gate_position)
+
+[15:37:22 + 13.52s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:37:24 + 15.54s]   runtime pid 158167065 killed (signal 9): outputs safe 0.196 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:37:24 + 15.54s]   pins written safe 0.202 ms after the kill (rpi_gpio accepted every write)
+[15:37:24 + 15.55s]   plant tick ran with motor off and gate home 1.092 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:37:24 + 15.55s]   marker GPIO 24 raised 0.012 ms before the kill (the write took that long to return)
+        Runtime's link to /dev/plc closed (pid 158167065). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+[15:37:24 + 15.57s]   PASS  outputs made safe by the close path in 0.196 ms after kill -9, before the supervisor saw the exit
+[15:37:24 + 15.58s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:37:24 + 15.58s]   PASS  pins written safe by lineplant 0.202 ms after the kill, every rpi_gpio write accepted
+[15:37:24 + 15.58s]   termination: outputs latched safe 0.196 ms, pins written safe 0.202 ms after the runtime was terminated (Sim)
+[15:37:24 + 15.69s] stand-in GPIO log: marker up, then motor light written off 0.209 ms later, servo duty 200 (home) 0.211 ms later; servo duty before the marker 200
+[15:37:24 + 15.80s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:37:24 + 15.80s] BEAT 4  restart, held until Start
+[15:37:24 + 15.81s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:37:24 + 15.93s]   restarted 1651 ms after the kill (restart_delay_ms = 1500)
+[15:37:25 + 16.95s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:37:25 + 16.95s]   Start (sent by the script on the simulated line)
+[15:37:25 + 16.98s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:37:26 + 17.69s]   stand-in arrival beam broken once: exactly one box started (2 -> 3 hand passes)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+[15:37:28 + 19.46s]   PASS  after the restart: box 3: diverted, gate opened at 301.5 mm, 1.5 mm from the gate at 300.0 mm (program gate_position)
+
+[15:37:28 + 20.08s] line stopped on root@192.168.122.118
+[15:37:28 + 20.09s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:37:28 + 20.09s] ALL BEATS PASS
+
+Run: DRY=1 PLANT=bench qnx/demo-pi.sh, default 2 (no GATE_KILL)
+
+load 6.19 3.43 2.22
+[15:38:18 +  0.00s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:38:18 +  0.11s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:38:20 +  1.60s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:38:20 +  1.60s] start the line with gate_time
+[15:38:21 +  3.13s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:38:21 +  3.14s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:38:22 +  3.16s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:38:22 +  3.96s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:38:22 +  3.98s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:38:22 +  3.98s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:38:23 +  4.70s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:38:25 +  6.59s]   PASS  box 1: missed, gate opened at 225.8 mm, -74.2 mm from the gate at 300.0 mm (program gate_time)
+
+[15:38:25 +  6.59s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:38:26 +  8.08s]   Program gate_position is running (same process, plc_main pid 163151897).
+[15:38:26 +  8.08s]   Program change: scan paused 620 ms, outputs held
+[15:38:29 + 10.82s]   PASS  same plc_main process (163151897 -> 163151897)
+[15:38:29 + 10.83s]   PASS  program gate_position running
+[15:38:29 + 10.95s]   PASS  belt kept moving: 79 /api/events frames, 3 with the PLC stopped for the swap, 0 with the belt off; scan paused 620 ms
+[15:38:30 + 11.67s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+2 mm).
+[15:38:32 + 13.46s]   PASS  box 2: diverted, gate opened at 301.5 mm, 1.5 mm from the gate at 300.0 mm (program gate_position)
+
+[15:38:32 + 13.46s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:38:34 + 15.48s]   runtime pid 163151897 killed (signal 9): outputs safe 0.232 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:38:34 + 15.49s]   pins written safe 0.242 ms after the kill (rpi_gpio accepted every write)
+[15:38:34 + 15.49s]   plant tick ran with motor off and gate home 1.029 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:38:34 + 15.49s]   marker GPIO 24 raised 0.012 ms before the kill (the write took that long to return)
+        Runtime's link to /dev/plc closed (pid 163151897). Motor off, gate home.
+        Outputs held safe until Start.
+        Runtime stopped (signal 9). Motor off, gate home.
+[15:38:34 + 15.51s]   PASS  outputs made safe by the close path in 0.232 ms after kill -9, before the supervisor saw the exit
+[15:38:34 + 15.52s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:38:34 + 15.52s]   PASS  pins written safe by lineplant 0.242 ms after the kill, every rpi_gpio write accepted
+[15:38:34 + 15.52s]   termination: outputs latched safe 0.232 ms, pins written safe 0.242 ms after the runtime was terminated (Sim)
+[15:38:34 + 15.64s] stand-in GPIO log: marker up, then motor light written off 0.246 ms later, servo duty 200 (home) 0.250 ms later; servo duty before the marker 200
+[15:38:34 + 15.74s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:38:34 + 15.75s] BEAT 4  restart, held until Start
+[15:38:34 + 15.76s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:38:34 + 15.88s]   restarted 1652 ms after the kill (restart_delay_ms = 1500)
+[15:38:35 + 16.90s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:38:35 + 16.90s]   Start (sent by the script on the simulated line)
+[15:38:35 + 16.93s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:38:36 + 17.64s]   stand-in arrival beam broken once: exactly one box started (2 -> 3 hand passes)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+[15:38:38 + 19.42s]   PASS  after the restart: box 3: diverted, gate opened at 301.8 mm, 1.8 mm from the gate at 300.0 mm (program gate_position)
+
+[15:38:38 + 20.04s] line stopped on root@192.168.122.118
+[15:38:38 + 20.05s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:38:38 + 20.05s] ALL BEATS PASS
+
+Run: DRY=1 PLANT=bench qnx/demo-pi.sh, default 3 (no GATE_KILL)
+
+load 3.79 3.25 2.23
+[15:39:27 +  0.00s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:39:27 +  0.11s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:39:28 +  1.59s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:39:28 +  1.59s] start the line with gate_time
+[15:39:30 +  3.13s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:39:30 +  3.13s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:39:30 +  3.15s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:39:31 +  3.94s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:39:31 +  3.97s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:39:31 +  3.97s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:39:32 +  4.68s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:39:33 +  6.58s]   PASS  box 1: missed, gate opened at 226.1 mm, -73.9 mm from the gate at 300.0 mm (program gate_time)
+
+[15:39:33 +  6.58s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:39:35 +  8.08s]   Program gate_position is running (same process, plc_main pid 168202261).
+[15:39:35 +  8.09s]   Program change: scan paused 630 ms, outputs held
+[15:39:38 + 10.81s]   PASS  same plc_main process (168202261 -> 168202261)
+[15:39:38 + 10.82s]   PASS  program gate_position running
+[15:39:38 + 10.94s]   PASS  belt kept moving: 79 /api/events frames, 2 with the PLC stopped for the swap, 0 with the belt off; scan paused 630 ms
+[15:39:38 + 11.64s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+2 mm).
+[15:39:40 + 13.42s]   PASS  box 2: diverted, gate opened at 301.8 mm, 1.8 mm from the gate at 300.0 mm (program gate_position)
+
+[15:39:40 + 13.42s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:39:42 + 15.44s]   runtime pid 168202261 killed (signal 9): outputs safe 0.140 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:39:42 + 15.44s]   pins written safe 0.147 ms after the kill (rpi_gpio accepted every write)
+[15:39:42 + 15.45s]   plant tick ran with motor off and gate home 0.265 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:39:42 + 15.45s]   marker GPIO 24 raised 0.008 ms before the kill (the write took that long to return)
+        Runtime's link to /dev/plc closed (pid 168202261). Motor off, gate home.
+        Outputs held safe until Start.
+        Runtime stopped (signal 9). Motor off, gate home.
+[15:39:42 + 15.47s]   PASS  outputs made safe by the close path in 0.140 ms after kill -9, before the supervisor saw the exit
+[15:39:42 + 15.47s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:39:42 + 15.48s]   PASS  pins written safe by lineplant 0.147 ms after the kill, every rpi_gpio write accepted
+[15:39:42 + 15.48s]   termination: outputs latched safe 0.140 ms, pins written safe 0.147 ms after the runtime was terminated (Sim)
+[15:39:42 + 15.60s] stand-in GPIO log: marker up, then motor light written off 0.150 ms later, servo duty 200 (home) 0.153 ms later; servo duty before the marker 200
+[15:39:43 + 15.70s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:39:43 + 15.71s] BEAT 4  restart, held until Start
+[15:39:43 + 15.72s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:39:43 + 15.84s]   restarted 1653 ms after the kill (restart_delay_ms = 1500)
+[15:39:44 + 16.86s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:39:44 + 16.86s]   Start (sent by the script on the simulated line)
+[15:39:44 + 16.89s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:39:44 + 17.60s]   stand-in arrival beam broken once: exactly one box started (2 -> 3 hand passes)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+1 mm).
+[15:39:46 + 19.37s]   PASS  after the restart: box 3: diverted, gate opened at 301.2 mm, 1.2 mm from the gate at 300.0 mm (program gate_position)
+
+[15:39:47 + 20.00s] line stopped on root@192.168.122.118
+[15:39:47 + 20.00s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:39:47 + 20.01s] ALL BEATS PASS
+
+Run: DRY=1 PLANT=bench qnx/demo-pi.sh, gate120 1 (GATE_KILL=1)
+
+load 2.34 2.51 1.87
+[15:37:28 +  0.00s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:37:28 +  0.10s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:37:30 +  1.55s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:37:30 +  1.55s] start the line with gate_time
+[15:37:31 +  3.08s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:37:31 +  3.09s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:37:31 +  3.11s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:37:32 +  3.91s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:37:32 +  3.93s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:37:32 +  3.94s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:37:33 +  4.65s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:37:35 +  6.54s]   PASS  box 1: missed, gate opened at 226.0 mm, -74 mm from the gate at 300.0 mm (program gate_time)
+
+[15:37:35 +  6.54s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:37:36 +  8.02s]   Program gate_position is running (same process, plc_main pid 159825945).
+[15:37:36 +  8.02s]   Program change: scan paused 624 ms, outputs held
+[15:37:39 + 10.76s]   PASS  same plc_main process (159825945 -> 159825945)
+[15:37:39 + 10.78s]   PASS  program gate_position running
+[15:37:39 + 10.89s]   PASS  belt kept moving: 79 /api/events frames, 3 with the PLC stopped for the swap, 0 with the belt off; scan paused 624 ms
+[15:37:40 + 11.60s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+2 mm).
+[15:37:42 + 13.37s]   PASS  box 2: diverted, gate opened at 302.3 mm, 2.3 mm from the gate at 300.0 mm (program gate_position)
+
+[15:37:42 + 13.38s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:37:42 + 13.39s]   stand-in arrival beam broken; terminating while that box's gate is out
+[15:37:48 + 19.40s]   runtime pid 159825945 killed (signal 9): outputs safe 0.356 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:37:48 + 19.40s]   pins written safe 0.365 ms after the kill (rpi_gpio accepted every write)
+[15:37:48 + 19.41s]   plant tick ran with motor off and gate home 0.969 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:37:48 + 19.41s]   gate out 121 ms (since linekill saw it) when the runtime was killed
+[15:37:48 + 19.41s]   marker GPIO 24 raised 0.021 ms before the kill (the write took that long to return)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+1 mm).
+        Runtime's link to /dev/plc closed (pid 159825945). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:37:48 + 19.43s]   PASS  outputs made safe by the close path in 0.356 ms after kill -9, before the supervisor saw the exit
+[15:37:48 + 19.44s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:37:48 + 19.45s]   PASS  pins written safe by lineplant 0.365 ms after the kill, every rpi_gpio write accepted
+[15:37:48 + 19.45s]   termination: outputs latched safe 0.356 ms, pins written safe 0.365 ms after the runtime was terminated (Sim)
+[15:37:48 + 19.57s] stand-in GPIO log: marker up, then motor light written off 0.372 ms later, servo duty 200 (home) 0.376 ms later; servo duty before the marker 400
+[15:37:48 + 19.67s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:37:48 + 19.68s] BEAT 4  restart, held until Start
+[15:37:48 + 19.69s]   PASS  runtime restarted, outputs held until Start
+[15:37:48 + 19.80s]   restarted 1652 ms after the kill (restart_delay_ms = 1500)
+[15:37:49 + 20.82s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:37:49 + 20.82s]   Start (sent by the script on the simulated line)
+[15:37:49 + 20.85s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:37:50 + 21.56s]   stand-in arrival beam broken once: exactly one box started (3 -> 4 hand passes)
+        Box 4 started by the real arrival beam
+        Gate opened for box 4
+        Box 4 diverted. Gate on target (+2 mm).
+[15:37:52 + 23.34s]   PASS  after the restart: box 4: diverted, gate opened at 302.0 mm, 2 mm from the gate at 300.0 mm (program gate_position)
+
+[15:37:52 + 23.97s] line stopped on root@192.168.122.118
+[15:37:52 + 23.97s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:37:52 + 23.98s] ALL BEATS PASS
+
+Run: DRY=1 PLANT=bench qnx/demo-pi.sh, gate120 2 (GATE_KILL=1)
+
+load 5.09 3.36 2.22
+[15:38:39 +  0.01s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:38:39 +  0.11s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:38:40 +  1.56s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:38:40 +  1.56s] start the line with gate_time
+[15:38:42 +  3.10s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:38:42 +  3.11s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:38:42 +  3.13s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:38:42 +  3.92s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:38:42 +  3.95s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:38:42 +  3.95s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:38:43 +  4.66s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:38:45 +  6.55s]   PASS  box 1: missed, gate opened at 225.6 mm, -74.4 mm from the gate at 300.0 mm (program gate_time)
+
+[15:38:45 +  6.56s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:38:47 +  8.04s]   Program gate_position is running (same process, plc_main pid 164810773).
+[15:38:47 +  8.04s]   Program change: scan paused 613 ms, outputs held
+[15:38:49 + 10.79s]   PASS  same plc_main process (164810773 -> 164810773)
+[15:38:49 + 10.81s]   PASS  program gate_position running
+[15:38:49 + 10.93s]   PASS  belt kept moving: 79 /api/events frames, 2 with the PLC stopped for the swap, 0 with the belt off; scan paused 613 ms
+[15:38:50 + 11.64s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+2 mm).
+[15:38:52 + 13.42s]   PASS  box 2: diverted, gate opened at 301.6 mm, 1.6 mm from the gate at 300.0 mm (program gate_position)
+
+[15:38:52 + 13.43s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:38:52 + 13.44s]   stand-in arrival beam broken; terminating while that box's gate is out
+[15:38:58 + 19.45s]   runtime pid 164810773 killed (signal 9): outputs safe 0.397 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:38:58 + 19.45s]   pins written safe 0.409 ms after the kill (rpi_gpio accepted every write)
+[15:38:58 + 19.46s]   plant tick ran with motor off and gate home 0.985 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:38:58 + 19.46s]   gate out 120 ms (since linekill saw it) when the runtime was killed
+[15:38:58 + 19.46s]   marker GPIO 24 raised 0.013 ms before the kill (the write took that long to return)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+        Runtime's link to /dev/plc closed (pid 164810773). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:38:58 + 19.48s]   PASS  outputs made safe by the close path in 0.397 ms after kill -9, before the supervisor saw the exit
+[15:38:58 + 19.49s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:38:58 + 19.50s]   PASS  pins written safe by lineplant 0.409 ms after the kill, every rpi_gpio write accepted
+[15:38:58 + 19.50s]   termination: outputs latched safe 0.397 ms, pins written safe 0.409 ms after the runtime was terminated (Sim)
+[15:38:58 + 19.62s] stand-in GPIO log: marker up, then motor light written off 0.406 ms later, servo duty 200 (home) 0.411 ms later; servo duty before the marker 400
+[15:38:58 + 19.72s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:38:58 + 19.73s] BEAT 4  restart, held until Start
+[15:38:58 + 19.74s]   PASS  runtime restarted, outputs held until Start
+[15:38:58 + 19.86s]   restarted 1651 ms after the kill (restart_delay_ms = 1500)
+[15:38:59 + 20.87s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:38:59 + 20.88s]   Start (sent by the script on the simulated line)
+[15:38:59 + 20.90s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:39:00 + 21.61s]   stand-in arrival beam broken once: exactly one box started (3 -> 4 hand passes)
+        Box 4 started by the real arrival beam
+        Gate opened for box 4
+        Box 4 diverted. Gate on target (+2 mm).
+[15:39:02 + 23.39s]   PASS  after the restart: box 4: diverted, gate opened at 301.7 mm, 1.7 mm from the gate at 300.0 mm (program gate_position)
+
+[15:39:03 + 24.02s] line stopped on root@192.168.122.118
+[15:39:03 + 24.02s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:39:03 + 24.03s] ALL BEATS PASS
+
+Run: DRY=1 PLANT=bench qnx/demo-pi.sh, gate120 3 (GATE_KILL=1)
+
+load 3.49 3.21 2.24
+[15:39:47 +  0.00s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:39:47 +  0.11s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:39:49 +  1.58s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:39:49 +  1.58s] start the line with gate_time
+[15:39:50 +  3.11s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:39:50 +  3.11s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:39:50 +  3.14s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:39:51 +  3.94s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:39:51 +  3.97s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:39:51 +  3.97s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:39:52 +  4.70s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 75 mm early.
+[15:39:54 +  6.59s]   PASS  box 1: missed, gate opened at 225.3 mm, -74.7 mm from the gate at 300.0 mm (program gate_time)
+
+[15:39:54 +  6.59s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:39:55 +  8.09s]   Program gate_position is running (same process, plc_main pid 169861141).
+[15:39:55 +  8.09s]   Program change: scan paused 627 ms, outputs held
+[15:39:58 + 10.82s]   PASS  same plc_main process (169861141 -> 169861141)
+[15:39:58 + 10.83s]   PASS  program gate_position running
+[15:39:58 + 10.95s]   PASS  belt kept moving: 79 /api/events frames, 3 with the PLC stopped for the swap, 0 with the belt off; scan paused 627 ms
+[15:39:59 + 11.65s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+1 mm).
+[15:40:00 + 13.43s]   PASS  box 2: diverted, gate opened at 301.4 mm, 1.4 mm from the gate at 300.0 mm (program gate_position)
+
+[15:40:00 + 13.44s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:40:00 + 13.45s]   stand-in arrival beam broken; terminating while that box's gate is out
+[15:40:06 + 19.46s]   runtime pid 169861141 killed (signal 9): outputs safe 0.339 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:40:06 + 19.46s]   pins written safe 0.348 ms after the kill (rpi_gpio accepted every write)
+[15:40:06 + 19.47s]   plant tick ran with motor off and gate home 0.942 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:40:06 + 19.47s]   gate out 121 ms (since linekill saw it) when the runtime was killed
+[15:40:06 + 19.47s]   marker GPIO 24 raised 0.033 ms before the kill (the write took that long to return)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+        Runtime's link to /dev/plc closed (pid 169861141). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:40:06 + 19.50s]   PASS  outputs made safe by the close path in 0.339 ms after kill -9, before the supervisor saw the exit
+[15:40:06 + 19.50s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:40:06 + 19.51s]   PASS  pins written safe by lineplant 0.348 ms after the kill, every rpi_gpio write accepted
+[15:40:06 + 19.51s]   termination: outputs latched safe 0.339 ms, pins written safe 0.348 ms after the runtime was terminated (Sim)
+[15:40:07 + 19.63s] stand-in GPIO log: marker up, then motor light written off 0.358 ms later, servo duty 200 (home) 0.362 ms later; servo duty before the marker 400
+[15:40:07 + 19.73s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:40:07 + 19.74s] BEAT 4  restart, held until Start
+[15:40:07 + 19.75s]   PASS  runtime restarted, outputs held until Start
+[15:40:07 + 19.86s]   restarted 1653 ms after the kill (restart_delay_ms = 1500)
+[15:40:08 + 20.88s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:40:08 + 20.88s]   Start (sent by the script on the simulated line)
+[15:40:08 + 20.90s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:40:09 + 21.62s]   stand-in arrival beam broken once: exactly one box started (3 -> 4 hand passes)
+        Box 4 started by the real arrival beam
+        Gate opened for box 4
+        Box 4 diverted. Gate on target (+2 mm).
+[15:40:10 + 23.40s]   PASS  after the restart: box 4: diverted, gate opened at 301.5 mm, 1.5 mm from the gate at 300.0 mm (program gate_position)
+
+[15:40:11 + 24.03s] line stopped on root@192.168.122.118
+[15:40:11 + 24.04s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:40:11 + 24.04s] ALL BEATS PASS
+
+Run: DRY=1 PLANT=bench qnx/demo-pi.sh, gate0 1 (GATE_KILL=1 GATE_DWELL_MS=0)
+
+load 2.55 2.55 1.90
+[15:37:52 +  0.01s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:37:52 +  0.11s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:37:54 +  1.56s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:37:54 +  1.56s] start the line with gate_time
+[15:37:55 +  3.09s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:37:55 +  3.09s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:37:55 +  3.11s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:37:56 +  3.90s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:37:56 +  3.92s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:37:56 +  3.92s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:37:57 +  4.63s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:37:59 +  6.53s]   PASS  box 1: missed, gate opened at 225.9 mm, -74.1 mm from the gate at 300.0 mm (program gate_time)
+
+[15:37:59 +  6.54s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:38:00 +  8.13s]   Program gate_position is running (same process, plc_main pid 161521685).
+[15:38:01 +  8.13s]   Program change: scan paused 645 ms, outputs held
+[15:38:04 + 11.42s]   PASS  same plc_main process (161521685 -> 161521685)
+[15:38:04 + 11.52s]   PASS  program gate_position running
+[15:38:05 + 12.23s]   PASS  belt kept moving: 78 /api/events frames, 3 with the PLC stopped for the swap, 0 with the belt off; scan paused 645 ms
+[15:38:06 + 13.33s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+3 mm).
+[15:38:07 + 15.07s]   PASS  box 2: diverted, gate opened at 303.4 mm, 3.4 mm from the gate at 300.0 mm (program gate_position)
+
+[15:38:07 + 15.08s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:38:08 + 15.13s]   stand-in arrival beam broken; terminating while that box's gate is out
+[15:38:14 + 21.15s]   runtime pid 161521685 killed (signal 9): outputs safe 0.406 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:38:14 + 21.15s]   pins written safe 0.417 ms after the kill (rpi_gpio accepted every write)
+[15:38:14 + 21.16s]   plant tick ran with motor off and gate home 0.909 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:38:14 + 21.16s]   gate out 0 ms (since linekill saw it) when the runtime was killed
+[15:38:14 + 21.16s]   marker GPIO 24 raised 0.048 ms before the kill (the write took that long to return)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+        Runtime's link to /dev/plc closed (pid 161521685). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:38:14 + 21.19s]   PASS  outputs made safe by the close path in 0.406 ms after kill -9, before the supervisor saw the exit
+[15:38:14 + 21.20s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:38:14 + 21.20s]   PASS  pins written safe by lineplant 0.417 ms after the kill, every rpi_gpio write accepted
+[15:38:14 + 21.21s]   termination: outputs latched safe 0.406 ms, pins written safe 0.417 ms after the runtime was terminated (Sim)
+[15:38:14 + 21.34s] stand-in GPIO log: marker up, then motor light written off 0.415 ms later, servo duty 200 (home) 0.420 ms later; servo duty before the marker 400
+[15:38:14 + 21.46s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:38:14 + 21.46s] BEAT 4  restart, held until Start
+[15:38:14 + 21.48s]   PASS  runtime restarted, outputs held until Start
+[15:38:14 + 21.61s]   restarted 1652 ms after the kill (restart_delay_ms = 1500)
+[15:38:15 + 22.63s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:38:15 + 22.63s]   Start (sent by the script on the simulated line)
+[15:38:15 + 22.67s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:38:16 + 23.41s]   stand-in arrival beam broken once: exactly one box started (3 -> 4 hand passes)
+        Box 4 started by the real arrival beam
+        Gate opened for box 4
+        Box 4 diverted. Gate on target (+2 mm).
+[15:38:18 + 25.20s]   PASS  after the restart: box 4: diverted, gate opened at 302.1 mm, 2.1 mm from the gate at 300.0 mm (program gate_position)
+
+[15:38:18 + 25.83s] line stopped on root@192.168.122.118
+[15:38:18 + 25.83s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:38:18 + 25.84s] ALL BEATS PASS
+
+Run: DRY=1 PLANT=bench qnx/demo-pi.sh, gate0 2 (GATE_KILL=1 GATE_DWELL_MS=0)
+
+load 4.27 3.30 2.23
+[15:39:03 +  0.00s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:39:03 +  0.11s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:39:04 +  1.57s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:39:04 +  1.58s] start the line with gate_time
+[15:39:06 +  3.11s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:39:06 +  3.12s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:39:06 +  3.13s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:39:07 +  3.92s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:39:07 +  3.95s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+
+[15:39:07 +  3.95s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:39:07 +  4.66s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:39:09 +  6.54s]   PASS  box 1: missed, gate opened at 225.6 mm, -74.4 mm from the gate at 300.0 mm (program gate_time)
+
+[15:39:09 +  6.54s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:39:11 +  8.03s]   Program gate_position is running (same process, plc_main pid 166506521).
+[15:39:11 +  8.03s]   Program change: scan paused 631 ms, outputs held
+[15:39:13 + 10.77s]   PASS  same plc_main process (166506521 -> 166506521)
+[15:39:13 + 10.78s]   PASS  program gate_position running
+[15:39:14 + 10.90s]   PASS  belt kept moving: 79 /api/events frames, 3 with the PLC stopped for the swap, 0 with the belt off; scan paused 631 ms
+[15:39:14 + 11.62s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+3 mm).
+[15:39:16 + 13.40s]   PASS  box 2: diverted, gate opened at 303.1 mm, 3.1 mm from the gate at 300.0 mm (program gate_position)
+
+[15:39:16 + 13.41s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:39:16 + 13.42s]   stand-in arrival beam broken; terminating while that box's gate is out
+[15:39:22 + 19.43s]   runtime pid 166506521 killed (signal 9): outputs safe 0.269 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:39:22 + 19.43s]   pins written safe 0.276 ms after the kill (rpi_gpio accepted every write)
+[15:39:22 + 19.44s]   plant tick ran with motor off and gate home 0.933 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:39:22 + 19.44s]   gate out 0 ms (since linekill saw it) when the runtime was killed
+[15:39:22 + 19.44s]   marker GPIO 24 raised 0.032 ms before the kill (the write took that long to return)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+        Runtime's link to /dev/plc closed (pid 166506521). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:39:22 + 19.46s]   PASS  outputs made safe by the close path in 0.269 ms after kill -9, before the supervisor saw the exit
+[15:39:22 + 19.47s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:39:22 + 19.47s]   PASS  pins written safe by lineplant 0.276 ms after the kill, every rpi_gpio write accepted
+[15:39:22 + 19.48s]   termination: outputs latched safe 0.269 ms, pins written safe 0.276 ms after the runtime was terminated (Sim)
+[15:39:22 + 19.59s] stand-in GPIO log: marker up, then motor light written off 0.289 ms later, servo duty 200 (home) 0.291 ms later; servo duty before the marker 400
+[15:39:22 + 19.69s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:39:22 + 19.70s] BEAT 4  restart, held until Start
+[15:39:22 + 19.71s]   PASS  runtime restarted, outputs held until Start
+[15:39:23 + 19.83s]   restarted 1655 ms after the kill (restart_delay_ms = 1500)
+[15:39:24 + 20.84s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:39:24 + 20.85s]   Start (sent by the script on the simulated line)
+[15:39:24 + 20.87s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:39:24 + 21.58s]   stand-in arrival beam broken once: exactly one box started (3 -> 4 hand passes)
+        Box 4 started by the real arrival beam
+        Gate opened for box 4
+        Box 4 diverted. Gate on target (+1 mm).
+[15:39:26 + 23.36s]   PASS  after the restart: box 4: diverted, gate opened at 301.4 mm, 1.4 mm from the gate at 300.0 mm (program gate_position)
+
+[15:39:27 + 23.99s] line stopped on root@192.168.122.118
+[15:39:27 + 23.99s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:39:27 + 23.99s] ALL BEATS PASS
+
+Run: DRY=1 PLANT=bench qnx/demo-pi.sh, gate0 3 (GATE_KILL=1 GATE_DWELL_MS=0)
+
+load 3.11 3.15 2.25
+[15:40:11 +  0.00s] demo-pi on root@192.168.122.118 (QNX_BOARD=vm, PLANT=bench, DRY=1 rehearsal)
+[15:40:11 +  0.10s] bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO
+[15:40:13 +  1.58s]   fake_rpi_gpio: /dev/gpio/msg and /dev/gpio/fake up (a stand-in, not QNX's rpi_gpio)
+[15:40:13 +  1.58s] start the line with gate_time
+[15:40:14 +  3.11s]   plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: motor light GPIO 19 on/off, servo GPIO 18 PWM (rpi_gpio), beams GPIO 22/23; 0 GPIO messages refused
+[15:40:14 +  3.11s]   line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+[15:40:14 +  3.13s] plant: bench, against the stand-in GPIO on the QEMU VM (a rehearsal of this script, not HW)
+[15:40:15 +  3.92s]   PASS  stand-in gate beam broken once: logged as an event, no box started
+[15:40:15 +  3.94s] line up: PLC RUNNING, program gate_time, belt 202.0 mm/s
+
+[15:40:15 +  3.94s] BEAT 1  time-based rung (gate_time), slowdown on
+[15:40:16 +  4.66s]   stand-in arrival beam broken once: exactly one box started (0 -> 1 hand passes)
+        Box 1 started by the real arrival beam
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:40:18 +  6.54s]   PASS  box 1: missed, gate opened at 225.7 mm, -74.3 mm from the gate at 300.0 mm (program gate_time)
+
+[15:40:18 +  6.54s] BEAT 2  program change to the encoder rung (gate_position), same process, outputs held
+[15:40:19 +  8.01s]   Program gate_position is running (same process, plc_main pid 171556889).
+[15:40:19 +  8.01s]   Program change: scan paused 614 ms, outputs held
+[15:40:22 + 10.76s]   PASS  same plc_main process (171556889 -> 171556889)
+[15:40:22 + 10.78s]   PASS  program gate_position running
+[15:40:22 + 10.89s]   PASS  belt kept moving: 79 /api/events frames, 2 with the PLC stopped for the swap, 0 with the belt off; scan paused 614 ms
+[15:40:23 + 11.60s]   stand-in arrival beam broken once: exactly one box started (1 -> 2 hand passes)
+        Box 2 started by the real arrival beam
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+2 mm).
+[15:40:25 + 13.38s]   PASS  box 2: diverted, gate opened at 302.0 mm, 2 mm from the gate at 300.0 mm (program gate_position)
+
+[15:40:25 + 13.39s] BEAT 3  kill the runtime (linekill, kill -9)
+[15:40:25 + 13.40s]   stand-in arrival beam broken; terminating while that box's gate is out
+[15:40:31 + 19.41s]   runtime pid 171556889 killed (signal 9): outputs safe 0.509 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:40:31 + 19.41s]   pins written safe 0.523 ms after the kill (rpi_gpio accepted every write)
+[15:40:31 + 19.42s]   plant tick ran with motor off and gate home 0.962 ms after the kill, by the plant's first 1 ms tick after the latch (the simulated belt stopped there)
+[15:40:31 + 19.42s]   gate out 0 ms (since linekill saw it) when the runtime was killed
+[15:40:31 + 19.42s]   marker GPIO 24 raised 0.029 ms before the kill (the write took that long to return)
+        Box 3 started by the real arrival beam
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+        Runtime's link to /dev/plc closed (pid 171556889). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:40:31 + 19.44s]   PASS  outputs made safe by the close path in 0.509 ms after kill -9, before the supervisor saw the exit
+[15:40:31 + 19.45s]   PASS  /api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT
+[15:40:31 + 19.45s]   PASS  pins written safe by lineplant 0.523 ms after the kill, every rpi_gpio write accepted
+[15:40:31 + 19.46s]   termination: outputs latched safe 0.509 ms, pins written safe 0.523 ms after the runtime was terminated (Sim)
+[15:40:31 + 19.58s] stand-in GPIO log: marker up, then motor light written off 0.517 ms later, servo duty 200 (home) 0.523 ms later; servo duty before the marker 400
+[15:40:31 + 19.69s]   PASS  stand-in GPIO saw the motor light written off
+
+[15:40:31 + 19.69s] BEAT 4  restart, held until Start
+[15:40:31 + 19.70s]   PASS  runtime restarted, outputs held until Start
+[15:40:31 + 19.82s]   restarted 1652 ms after the kill (restart_delay_ms = 1500)
+[15:40:32 + 20.83s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:40:32 + 20.84s]   Start (sent by the script on the simulated line)
+[15:40:32 + 20.86s]   PASS  Start: supervisor OK, belt running, restarts 1
+[15:40:33 + 21.57s]   stand-in arrival beam broken once: exactly one box started (3 -> 4 hand passes)
+        Box 4 started by the real arrival beam
+        Gate opened for box 4
+        Box 4 diverted. Gate on target (+1 mm).
+[15:40:35 + 23.35s]   PASS  after the restart: box 4: diverted, gate opened at 301.4 mm, 1.4 mm from the gate at 300.0 mm (program gate_position)
+
+[15:40:35 + 23.97s] line stopped on root@192.168.122.118
+[15:40:35 + 23.98s] numbers above are Sim: bench logic on the QEMU VM against a stand-in for rpi_gpio, not hardware
+[15:40:35 + 23.98s] ALL BEATS PASS
+
+Run: qnx/demo-sim.sh after the change
+
+load 24.01 9.19 4.51 15:46:53 EST
+[15:46:53 +  0.01s] build and deploy to 192.168.122.118
+deployed x86_64 build to root@192.168.122.118:/data/plc (plant = sim)
+[15:46:55 +  1.92s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
+[15:46:55 +  1.93s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[15:46:56 +  3.11s] line up: PLC RUNNING, program gate_time, belt 255.6 mm/s
+[15:46:57 +  3.43s]   PASS  runtime does not map the line's shared block; outputs owner   pid 180674580 (devctl), safe on close on
+
+[15:46:57 +  3.59s] BEAT 1  time-based rung (gate_time), belt slows to 100 mm/s under load
+        Box 1 placed on the belt
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[15:47:00 +  6.33s]   PASS  box 1 missed
+[15:47:00 +  6.36s]   gate fired at 225.8 mm by the encoder; the gate is at 300.0 mm
+
+[15:47:00 +  6.36s] BEAT 2  program change to the encoder-position rung (gate_position), same process, outputs held
+[15:47:01 +  7.71s]   Program gate_position is running (same process, plc_main pid 180674580).
+[15:47:01 +  7.72s]   Program change: scan paused 617 ms, outputs held
+[15:47:06 + 12.27s]   PASS  same plc_main process (180674580 -> 180674580)
+[15:47:06 + 12.28s]   PASS  program gate_position running
+[15:47:06 + 12.29s]   PASS  belt kept moving: 90 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+        PLC STOPPED
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Program changed. Scan paused 617 ms, outputs held, belt kept moving.
+        Box 2 placed on the belt
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+0 mm).
+[15:47:08 + 14.77s]   PASS  box 2 diverted
+
+[15:47:08 + 14.77s] BEAT 3  kill the runtime
+[15:47:08 + 14.90s]   runtime pid 180674580 killed (signal 9): outputs safe 0.269 ms later (motor off, gate home) by lineplant, /dev/plc close
+[15:47:08 + 14.91s]   simulated belt stopped (motor off applied) 0.534 ms after the kill, by the plant's first 1 ms tick after the latch
+[15:47:08 + 14.92s]   PASS  outputs safe: motor off, gate home
+[15:47:08 + 14.93s]   PASS  outputs made safe by the close path in 0.269 ms, before the supervisor saw the exit
+[15:47:08 + 14.94s]   PASS  supervisor SAFE_STATE, PLC FAULT
+        Runtime's link to /dev/plc closed (pid 180674580). Motor off, gate home.
+        Outputs held safe until Start.
+        Runtime stopped (signal 9). Motor off, gate home.
+
+[15:47:08 + 14.95s] BEAT 4  restart
+[15:47:10 + 16.68s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[15:47:11 + 17.71s]   PASS  belt still stopped 1 s later, waiting for Start
+[15:47:11 + 17.71s]   Start
+[15:47:11 + 17.76s]   PASS  supervisor OK, belt running, restarts 1
+        Start pressed
+        Outputs released. Line running.
+        Box 3 placed on the belt
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+0 mm).
+[15:47:14 + 20.26s]   PASS  box 3 diverted after the restart
+
+[15:47:14 + 20.38s] upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-04)
+[15:47:14 + 20.39s] ALL BEATS PASS
+
+Scratch patches used for the experiments (none is in the repo)
+
+--- plant/lineplant.c
++++ plant/lineplant.c (instrumented, scratch)
+@@ -48,6 +48,9 @@
+ #include <sys/iofunc.h>   /* after IOFUNC_OCB_T, before dispatch.h: sets RESMGR_OCB_T */
+ #include <sys/dispatch.h>
+ #include <sys/neutrino.h>
++struct dgh { int kind; int64_t a, b, c; }; static struct dgh dgr[4]; static unsigned dgn_h;
++static volatile int64_t dg_lock_ns, dg_unlock_ns; static volatile int dg_nev; static volatile int64_t dg_ev_acc;
++#define line_event(...) do { int64_t _a = line_now_ns(); line_event(__VA_ARGS__); dg_ev_acc += line_now_ns() - _a; dg_nev++; } while (0)
+ 
+ /* One open of /dev/plc. The owner is tracked by this pointer, not by pid:
+  * io_close_ocb runs once per OCB, when the last fd sharing it closes. */
+@@ -104,7 +107,7 @@
+     s->gate_fired_valid = 1;
+     printf("plant: box %d gate fired at %.1f mm by encoder (%+.1f mm vs the gate beam), true position %.1f mm\n",
+            b->id, b->fired_at_mm, off, b->truth_at_mm);
+-    fflush(stdout);
++    { int64_t _a = line_now_ns(); fflush(stdout); dg_ev_acc += line_now_ns() - _a; dg_nev += 100; }
+ }
+ 
+ /* The gate beam saw this box: latch the encoder, and the box's travel from the
+@@ -382,7 +385,9 @@
+         if (MsgReceivePulse(chid, &p, sizeof p, NULL) == -1) continue;
+         int64_t t = line_now_ns();
+         pthread_mutex_lock(&mx);
++        dg_lock_ns = line_now_ns(); dg_nev = 0; dg_ev_acc = 0;
+         tick((t - last) / 1e9, t);
++        dg_unlock_ns = line_now_ns();
+         pthread_mutex_unlock(&mx);
+         last = t;
+     }
+@@ -426,7 +431,9 @@
+ static int io_close(resmgr_context_t *ctp, void *reserved, struct plc_ocb *ocb)
+ {
+     if (ocb == owner) {
++        int64_t dga = line_now_ns();
+         pthread_mutex_lock(&mx);
++        int64_t dgb = line_now_ns(), dgl = dg_lock_ns, dgu = dg_unlock_ns, dge = dg_ev_acc; int dgn = dg_nev;
+         owner = NULL;
+         s->io_owner_pid = 0;
+         s->plc_motor_cmd = 0;
+@@ -446,6 +453,12 @@
+             pins_safe();              /* on the Pi (pi or bench): motor off and gate home on the pins, now */
+         }
+         pthread_mutex_unlock(&mx);
++        for (unsigned k = dgn_h > 4 ? dgn_h - 4 : 0; k < dgn_h; k++) { struct dgh *h = &dgr[k % 4];
++            printf("DIAG   devctl %d: started %.3f ms before entry, waited %.3f ms for mx, ended %.3f ms before entry\n",
++                   h->kind, (dga - h->a) / 1e6, (h->b - h->a) / 1e6, (dga - h->c) / 1e6); }
++        printf("DIAG close: waited %.3f ms for mx; last tick locked %.3f ms before entry, held mx %.3f ms, %d events took %.3f ms of it; safe %.3f ms after entry; abs entry %lld tick lock %lld unlock %lld safe %lld\n",
++               (dgb - dga) / 1e6, (dga - dgl) / 1e6, (dgu - dgl) / 1e6, dgn, dge / 1e6, (s->safe_ns - dga) / 1e6, (long long)dga, (long long)dgl, (long long)dgu, (long long)s->safe_ns);
++        fflush(stdout);
+         if (forced)
+             line_event(s, "plant", "Runtime's link to /dev/plc closed (pid %d). Motor off, gate home.", ocb->pid);
+         else if (!s->io_safe_on_close && !s->hold_req)
+@@ -461,7 +474,9 @@
+     void *data = _DEVCTL_DATA(msg->i);
+     size_t nbytes = 0;
+     rc = EOK;
++    struct dgh *H = &dgr[dgn_h++ % 4]; H->kind = (int)(msg->i.dcmd & 0xff); H->a = line_now_ns();
+     pthread_mutex_lock(&mx);
++    H->b = line_now_ns();
+     s->io_devctls++;
+     switch (msg->i.dcmd) {
+     case DCMD_PLC_CLAIM:
+@@ -511,6 +526,7 @@
+         rc = ENOSYS;
+     }
+     pthread_mutex_unlock(&mx);
++    H->c = line_now_ns();
+     if (rc != EOK) return rc;
+     memset(&msg->o, 0, sizeof msg->o);
+     msg->o.nbytes = nbytes;
+
+--- plant/lineplant.c
++++ plant/lineplant.c (E2, scratch)
+@@ -671,6 +671,7 @@
+     const char *cfg = "config/line.conf";
+     for (int i = 1; i + 1 < argc; i += 2)
+         if (!strcmp(argv[i], "-c")) cfg = argv[i + 1];
++    if (getenv("E2_NULL")) freopen("/dev/null", "w", stdout);
+     s = line_map(1);
+     if (!s) return 1;
+     line_cfg_load(&s->cfg, cfg);
+
+--- include/line.h
++++ include/line.h (E5, scratch)
+@@ -241,6 +241,7 @@
+ }
+ 
+ /* Append one line event (also printed to stdout with the process tag). */
++static int dg_quiet;
+ static inline void line_event(struct line_state *s, const char *tag, const char *fmt, ...)
+ {
+     char text[LINE_EVLEN];
+@@ -255,8 +256,8 @@
+     memcpy(e->text, text, sizeof text);
+     s->ev_seq++;
+     pthread_mutex_unlock(&s->ev_mx);
+-    printf("[%10.3f] %s: %s\n", t / 1e9, tag, text);
+-    fflush(stdout);
++    if (!dg_quiet) { printf("[%10.3f] %s: %s\n", t / 1e9, tag, text);
++    fflush(stdout); }
+ }
+ 
+ /* plant = sim | pi | bench. Returns -1 (and leaves sim) for anything else. */
+--- plant/lineplant.c
++++ plant/lineplant.c (E5, scratch)
+@@ -102,9 +102,9 @@
+     b->fired_at_mm = (float)(s->cfg.sensor_to_gate_mm + off);
+     s->gate_fired_at_mm = b->fired_at_mm;
+     s->gate_fired_valid = 1;
+-    printf("plant: box %d gate fired at %.1f mm by encoder (%+.1f mm vs the gate beam), true position %.1f mm\n",
++    if (!dg_quiet) printf("plant: box %d gate fired at %.1f mm by encoder (%+.1f mm vs the gate beam), true position %.1f mm\n",
+            b->id, b->fired_at_mm, off, b->truth_at_mm);
+-    fflush(stdout);
++    if (!dg_quiet) fflush(stdout);
+ }
+ 
+ /* The gate beam saw this box: latch the encoder, and the box's travel from the
+@@ -382,7 +382,9 @@
+         if (MsgReceivePulse(chid, &p, sizeof p, NULL) == -1) continue;
+         int64_t t = line_now_ns();
+         pthread_mutex_lock(&mx);
++        dg_quiet = 1;
+         tick((t - last) / 1e9, t);
++        dg_quiet = 0;
+         pthread_mutex_unlock(&mx);
+         last = t;
+     }
+
+--- supervisor/linekill.c
++++ supervisor/linekill.c (E3/E6, scratch)
+@@ -46,13 +46,16 @@
+ 
+ int main(int argc, char **argv)
+ {
+-    int sig = SIGKILL, wait_ms = 0, brief = 0, gate_ms = 0, marker = 0;
++    int tick_sync = 0, delay_us = -1, poll_ms = 0; int sig = SIGKILL, wait_ms = 0, brief = 0, gate_ms = 0, marker = 0;
+     for (int i = 1; i < argc; i++) {
+         if (!strcmp(argv[i], "--brief")) brief = 1;
+         else if (!strcmp(argv[i], "-m")) marker = 1;
+         else if (!strcmp(argv[i], "-g") && i + 1 < argc) gate_ms = atoi(argv[++i]);
+         else if (!strcmp(argv[i], "-s") && i + 1 < argc) sig = !strcmp(argv[++i], "TERM") ? SIGTERM : SIGKILL;
+         else if (!strcmp(argv[i], "-w") && i + 1 < argc) wait_ms = atoi(argv[++i]);
++        else if (!strcmp(argv[i], "-t") && i + 1 < argc) tick_sync = atoi(argv[++i]);
++        else if (!strcmp(argv[i], "-d") && i + 1 < argc) delay_us = atoi(argv[++i]);
++        else if (!strcmp(argv[i], "-p") && i + 1 < argc) poll_ms = atoi(argv[++i]);
+     }
+     struct line_state *s = line_map(0);
+     if (!s) return 1;
+@@ -68,6 +71,11 @@
+         while (!s->gate_out && line_now_ns() < until) usleep(100);
+         if (!s->gate_out) { printf("the gate did not go out within %d ms: nothing killed\n", gate_ms); return 1; }
+     }
++    if (poll_ms) { int64_t u = line_now_ns() + poll_ms * 1000000LL; while (line_now_ns() < u) usleep(100); }
++    if (delay_us >= 0) { volatile int64_t *sp = &s->plc_last_scan_ns; int64_t a = *sp; while (*sp == a) ;
++        int64_t u = *sp + delay_us * 1000LL; while (line_now_ns() < u) ; }   /* kill delay_us after a scan's outputs */
++    if (tick_sync == 1) usleep(100);   /* wake on a clock tick, as -g's poll does */
++    if (tick_sync == 2) { volatile int64_t *tp = &s->t_ns; int64_t t = *tp; while (*tp == t) ; }   /* spin until the plant tick's end stamp moves */
+     uint32_t sc = s->safe_count;
+     int64_t tm = 0;
+     if (marker) {
