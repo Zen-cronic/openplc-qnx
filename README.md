@@ -6,7 +6,7 @@ All of it is on a simulated conveyor in a QNX 8.0 virtual machine today; the Ras
 
 ![The line's operator screen, live from the QNX target: the encoder rung has just diverted a box on target, after the timer rung missed one by 75 mm](docs/hmi-live.png)
 
-Demo video: _coming soon (YouTube link goes here)._
+Demo video: [VIDEO LINK]
 
 ## For judges
 
