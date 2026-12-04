@@ -497,6 +497,8 @@ static size_t render(char *b, size_t cap)
     P("restarts        %u\n", s->restarts);
     if (s->io_owner_pid) P("outputs owner   pid %d (devctl), safe on close %s\n", s->io_owner_pid, s->io_safe_on_close ? "on" : "off");
     else P("outputs owner   none%s\n", s->io_safe_on_close ? "" : " (safe on close off)");
+    P("scans           %llu since the program started, %u late (more than 1.5x the scan period after the one before)\n",
+      (unsigned long long)s->plc_scans, s->overruns);
     if (s->hold_req) P("program change  in progress, outputs held\n");
     else if (s->swaps) P("program change  last: scan paused %.0f ms, outputs held\n", s->swap_pause_us / 1000.0);
     for (unsigned i = s->box_seq > LINE_NBOX ? s->box_seq - LINE_NBOX : 0; i < s->box_seq; i++) {
