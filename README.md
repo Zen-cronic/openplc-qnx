@@ -35,7 +35,7 @@ The line follows the usual machine rule against unexpected start-up (the idea be
 3. `kill -9` the runtime. QNX closes its connection to `/dev/plc`, and lineplant switches the outputs off in under 0.2 ms: motor off, gate home. The supervisor sees the death a moment later.
 4. The supervisor restarts the runtime. The belt waits until Start is pressed, then sorts again.
 
-`qnx/demo-sim.sh` runs all four and checks each one from outside, through the HMI backend. Output from six runs: [docs/evidence/demo-sim-5-runs.txt](docs/evidence/demo-sim-5-runs.txt).
+`qnx/demo-sim.sh` runs all four and checks each one from outside, through the HMI backend. Output from five runs: [docs/evidence/demo-sim-5-runs.txt](docs/evidence/demo-sim-5-runs.txt).
 
 ## Words used here
 
