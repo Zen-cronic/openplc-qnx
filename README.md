@@ -139,7 +139,7 @@ An 8-channel USB logic analyzer shows the pin edges on a trace, next to `linekil
 
 1. Start the line on the Pi and Start it from the screen, so the motor light is lit.
 2. In PulseView: driver fx2lafw, 4 MHz sample rate (0.25 µs steps), 2 s, trigger D0 rising. Start the capture; it waits for the trigger. Or from a terminal: `sigrok-cli -d fx2lafw --config samplerate=4m --channels D0=marker,D1=light,D2=servo --triggers D0=r --wait-trigger --time 2s -o build/trace.sr` (not run yet).
-3. Terminate the runtime while the gate is out: `ssh root@qnxpi.local 'cd /data/plc && bin/linekill -m -g 20000'`, and pass a hand through the arrival beam. linekill waits for the gate to open, raises the marker, terminates the runtime with `kill -9`, and prints the times.
+3. Terminate the runtime while the gate is out: `ssh root@qnxpi.local 'cd /data/plc && bin/linekill -m -g 20000'`, and pass a hand through the arrival beam. linekill waits for the gate to open and stay out 120 ms (`-G <ms>` changes that; the servo moves once per 20 ms frame), raises the marker, terminates the runtime with `kill -9`, and prints the times.
 4. Put PulseView's two cursors on D0's rising edge and D1's falling edge. That gap is the marker-to-motor-light time. linekill prints "marker GPIO 24 raised X ms before the kill" and "pins written safe Y ms after the kill": the gap should be about X + Y. It runs a little short of that, because linekill stamps the pins time after its last write (the servo), and the motor light is written first. On D2 the pulses go from 2.0 ms to 1.0 ms at the servo's next 20 ms frame. The arm then still needs its swing time.
 5. Save the capture (`File > Save`) in `docs/evidence/` with the linekill output beside it.
 

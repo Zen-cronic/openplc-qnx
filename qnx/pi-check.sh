@@ -273,7 +273,7 @@ step7_bench() {
     else fail "kill: the gate beam break was not logged ($g0 -> $g1): step 4, beam_blocked_level"; fi
     a0=$(dev | sed -n 's/^real beams.*; \([0-9]*\) arrival breaks.*/\1/p')
     note "Next: break the ARRIVAL beam once by hand. It starts a simulated box; the gate swings out"
-    note "about 1.5 s later, and the runtime is terminated while it is out (linekill -g, waits up to 20 s)."
+    note "about 1.5 s later, and the runtime is terminated once it has been out 120 ms (linekill -g, waits up to 20 s)."
     note "If the logic analyzer is recording with its trigger on the marker (GPIO $(get pin_marker)), this is the capture."
     ask "Press Enter, then break the arrival beam." >/dev/null
     kl=$(r "cd $D && bin/linekill -m -g 20000" 2>&1)

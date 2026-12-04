@@ -1,7 +1,7 @@
 /* linekill: kill the supervised OpenPLC runtime and time how long the outputs
  * took to go safe, from the timestamps in the shared block, and say which path
  * did it: lineplant's /dev/plc close handler or the supervisor.
- *   linekill [-s KILL|TERM] [-w ms] [-g ms] [-m] [--brief]
+ *   linekill [-s KILL|TERM] [-w ms] [-g ms [-G ms]] [-m] [--brief]
  * Prints the kill -> safe-latch time: the moment the safe latch was set and the
  * motor and gate output values in the shared block were cleared. Then the time
  * the plant's next tick acted on them (in simulation, when the belt stops
@@ -10,11 +10,15 @@
  * runtime to scan and prints that time too. --brief prints the same times, one
  * short line each, "after the runtime was terminated", without pid or signal.
  * -g <ms> waits up to <ms> for the PLC to have the gate out (a box being
- * diverted) and kills then, so the close path has to send the servo home; with
- * no gate out in that time it kills nothing. -m (Pi build only) raises the
- * marker pin, pin_marker in line.conf, just before the kill and lowers it at
- * the end: a logic analyzer triggered on it shows the kill and the pin edges on
- * one time base (README, "Logic analyzer").
+ * diverted), then until the gate has been out for -G <ms> (default 120), and
+ * kills then, so the close path has to send the servo home. The wait lets the
+ * servo leave home first: its pulse width changes once per 20 ms frame, and the
+ * rungs hold the gate out for gate_hold_ms (200). -G 0 kills as soon as the gate
+ * is seen out. With no gate out in the -g time, or a gate back home before -G,
+ * it kills nothing. -m (Pi build only) raises the marker pin, pin_marker in
+ * line.conf, just before the kill and lowers it at the end: a logic analyzer
+ * triggered on it shows the kill and the pin edges on one time base (README,
+ * "Logic analyzer").
  * Timings are our own QEMU or Pi numbers, for internal use. */
 #include "line.h"
 #include <signal.h>
@@ -46,11 +50,13 @@ static int marker_set(int gpio, int level) { (void)gpio; (void)level; return -1;
 
 int main(int argc, char **argv)
 {
-    int sig = SIGKILL, wait_ms = 0, brief = 0, gate_ms = 0, marker = 0;
+    double out_ms = -1;   /* how long the gate had been out at the kill (-g), printed after the times */
+    int sig = SIGKILL, wait_ms = 0, brief = 0, gate_ms = 0, dwell_ms = 120, marker = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--brief")) brief = 1;
         else if (!strcmp(argv[i], "-m")) marker = 1;
         else if (!strcmp(argv[i], "-g") && i + 1 < argc) gate_ms = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "-G") && i + 1 < argc) dwell_ms = atoi(argv[++i]);
         else if (!strcmp(argv[i], "-s") && i + 1 < argc) sig = !strcmp(argv[++i], "TERM") ? SIGTERM : SIGKILL;
         else if (!strcmp(argv[i], "-w") && i + 1 < argc) wait_ms = atoi(argv[++i]);
     }
@@ -67,6 +73,14 @@ int main(int argc, char **argv)
         int64_t until = line_now_ns() + (int64_t)gate_ms * 1000000LL;
         while (!s->gate_out && line_now_ns() < until) usleep(100);
         if (!s->gate_out) { printf("the gate did not go out within %d ms: nothing killed\n", gate_ms); return 1; }
+        int64_t out = line_now_ns(), held = out + (int64_t)dwell_ms * 1000000LL;
+        while (s->gate_out && line_now_ns() < held) usleep(100);
+        if (!s->gate_out) {
+            printf("the gate went home %.0f ms after linekill saw it out, before -G %d ms: nothing killed\n",
+                   (line_now_ns() - out) / 1e6, dwell_ms);
+            return 1;
+        }
+        out_ms = (line_now_ns() - out) / 1e6;
     }
     uint32_t sc = s->safe_count;
     int64_t tm = 0;
@@ -111,6 +125,7 @@ int main(int argc, char **argv)
                s->cfg.plant_pi ? "plant tick ran with motor off and gate home" : "simulated belt stopped (motor off applied)",
                (s->safe_applied_ns - t0) / 1e6, s->cfg.plant_bench ? " (the simulated belt stopped there)" : "");
     else printf("plant tick did NOT apply the safe state within 100 ms\n");
+    if (out_ms >= 0 && !brief) printf("gate out %.0f ms (since linekill saw it) when the runtime was killed\n", out_ms);
     if (marker) {
         printf("marker GPIO %d raised %.3f ms before the kill (the write took that long to return)\n", mpin, (t0 - tm) / 1e6);
         marker_set(mpin, 0);

@@ -11,7 +11,8 @@
 #                reports the latch time and when the motor light and servo pins were written
 #   GATE_KILL=1  (bench) terminate the runtime while the gate is out, so the servo has to
 #                swing home: beat 3 asks for one more hand pass and kills during that box's
-#                gate (linekill -g). The box is then cleared from the belt
+#                gate, once it has been out 120 ms (linekill -g; GATE_DWELL_MS=<ms> sets
+#                linekill -G). The box is then cleared from the belt
 #   BOX=cmd      (bench) always place boxes with `box`, never wait for a hand
 #   KEEP=1       leave the line running at the end (default: stop it, pins safe)
 #   BOX_WAIT=60  seconds to wait for each box you place
@@ -254,7 +255,7 @@ tk=$(field .t_ms)
 LKARGS=""
 [ "$PLANT_IS" = bench ] && LKARGS="-m"
 if [ "$PLANT_IS" = bench ] && [ "${GATE_KILL:-0}" = 1 ]; then
-    LKARGS="-m -g $(( BOX_WAIT * 1000 ))"
+    LKARGS="-m -g $(( BOX_WAIT * 1000 )) -G ${GATE_DWELL_MS:-120}"
     if [ $FAKE = 1 ]; then ( sleep 0.5; fake_pass "$ARR" ) & say "  stand-in arrival beam broken; terminating while that box's gate is out"
     elif [ "${BOX:-}" = cmd ]; then ( sleep 0.5; cmd box ) & say "  box sent; terminating while its gate is out"
     else say "  >> Pass a hand through the arrival beam once now: the runtime is terminated while that box's gate is out"; fi
