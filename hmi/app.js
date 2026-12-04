@@ -75,6 +75,9 @@
     // No process ids or device paths on screen
     out = out.replace(/\s*\(pid \d+\)/g, '').replace(/Runtime's link to \/dev\/plc closed/g, 'Controller software stopped').replace(/link to \/dev\/plc closed/g, 'Controller software stopped');
     out = out.replace(/Runtime stopped \(signal 9\)/g, 'Runtime killed').replace(/\s*\(signal \d+\)/g, '');
+    // A restart brings the software back, not the belt: the belt stays off until an operator presses Start
+    out = out.replace(/^Runtime restarted \(restart \d+\)\.?$/i, 'Software starting again. Belt stays off.');
+    out = out.replace(/^Runtime restarted\. Outputs held (safe )?until Start\.?$/i, 'Software restarted. Belt held for Start.');
     // State names the controller may print, in plain words
     out = out.replace(/\bPLC (RUNNING|STOPPED|TRANSITIONING|FAULT)\b/g, (m, w) => 'PLC ' + { RUNNING: 'running', STOPPED: 'stopped', TRANSITIONING: 'loading a program', FAULT: 'not responding' }[w]);
     for (const id in CFG.programs) out = out.split(id).join(CFG.programs[id].toLowerCase());
@@ -450,7 +453,8 @@
     const ss = $('sup-state');
     const recentRestart = heldForStart(f) || (restartAt != null && f.t_ms - restartAt < 10000 && f.supervisor.state === 'OK');
     ss.dataset.state = recentRestart ? 'RESTARTED' : f.supervisor.state;
-    setText('sup-state', recentRestart ? 'Restarted' : (SUP_WORD[f.supervisor.state] || f.supervisor.state));
+    // While it waits for Start, say what the belt is doing, not that something restarted
+    setText('sup-state', heldForStart(f) ? 'Belt held' : recentRestart ? 'Restarted' : (SUP_WORD[f.supervisor.state] || f.supervisor.state));
     setText('sup-restarts', String(f.supervisor.restarts));
     $('sup-restarts').classList.toggle('bumped', recentRestart);
     const le = f.supervisor.last_event || '';

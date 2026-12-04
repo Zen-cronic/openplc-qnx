@@ -65,7 +65,7 @@ Example: `await page.waitForSelector('#screen[data-state="safe-state"]')`.
 
 ## Start and the controller
 
-After a restart the supervisor holds the outputs until an operator presses Start. The page enables Start when `plc.state` is `RUNNING`, `belt.running` is false, `supervisor.state` is `SAFE_STATE` and `supervisor.last_event` says the outputs are held until Start. The button sends `POST /api/start`. If that fails, the page says so under the alarm banner and keeps the button enabled.
+After a restart the supervisor holds the outputs until an operator presses Start. The event log shows the supervisor's "Runtime restarted (restart N)." as "Software starting again. Belt stays off." and its "Runtime restarted. Outputs held safe until Start." as "Software restarted. Belt held for Start.", so the log never says the software restarted without saying the belt stays off. Until Start, the supervisor panel's state reads "Belt held", not "Restarted". The page enables Start when `plc.state` is `RUNNING`, `belt.running` is false, `supervisor.state` is `SAFE_STATE` and `supervisor.last_event` says the outputs are held until Start. The button sends `POST /api/start`. If that fails, the page says so under the alarm banner and keeps the button enabled.
 
 What the numbers mean:
 
