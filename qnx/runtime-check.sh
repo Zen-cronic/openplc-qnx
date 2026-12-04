@@ -1,9 +1,9 @@
 #!/bin/bash
-# Reproduce the port trial on the QEMU target: plc_main boots and loads
+# Check the bare runtime on the QEMU target, without the line: plc_main boots and loads
 # program 1 (RUNNING), then STOP, START, STOP, swap to program 2, START, all
 # in the same plc_main process. I/O goes through files and the qnxio plugin.
-#   qnx/run-trial.sh [target-ip]
-# The trial's /dev/plc/in0 and out0 resource manager (qnx/tools/plcio_rm.c) is
+#   qnx/runtime-check.sh [target-ip]
+# The first version's /dev/plc/in0 and out0 resource manager (qnx/tools/plcio_rm.c) is
 # no longer built by default, so /dev/plc has one owner (lineplant). Build it
 # with `make -C qnx WITH_PLCIO_RM=1`, start bin/plcio_rm on the target, and
 # export QNXIO_IN=/dev/plc/in0 QNXIO_OUT=/dev/plc/out0 before plc_main.
@@ -20,7 +20,7 @@ printf "qnxio,./plugins/libqnxio_plugin.so,1,1,./plugins/qnxio.json,\n" > plugin
 slay -s SIGINT plc_main 2>/dev/null; sleep 1
 rm -f build/libplc_*; cp programs/libplc_$P1.so build/; echo 0 > run/in0
 export LD_LIBRARY_PATH=/data/plc/lib
-(bin/plc_main --print-logs > trial.log 2>&1 &); sleep 2
+(bin/plc_main --print-logs > runtime-check.log 2>&1 &); sleep 2
 step() { echo $1 > run/in0; sleep 0.5; echo "in0=$1 -> out0=$(cat run/out0)"; }
 echo "== boot: $P1 loaded  --| %IX0.0 |--( %QX0.0 )--"; bin/plcctl STATUS
 step 1; step 0
@@ -35,4 +35,4 @@ echo "== program 2: $P2  --|/ %IX0.0 |--( %QX0.0 )--"
 step 0; step 1; step 0
 echo "== plc_main pid: $(pidin -f an | grep plc_main | head -1)"
 slay -s SIGINT plc_main; sleep 1
-grep -v "Log socket" trial.log | grep -E "QNXIO\] scan|PLC State|ERROR|transition" | head -40'
+grep -v "Log socket" runtime-check.log | grep -E "QNXIO\] scan|PLC State|ERROR|transition" | head -40'

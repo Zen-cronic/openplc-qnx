@@ -148,8 +148,8 @@ This repo is a port, not a copy: it pins [OpenPLC Runtime v4](https://github.com
 scripts/       fetch-upstream.sh and the upstream pins, check-facts.sh
 patches/       the patch series applied to openplc-runtime
 qnx/           QNX build (Makefile, common.mk, nto-x86_64-o, nto-aarch64-le), the plugins, tools,
-               env.sh, deploy, demo (sim and Pi), line-up, pi-check, calibrate, upstream-test and measurement scripts,
-               tools/gpiotool.c
+               env.sh, deploy, demo (sim and Pi), line-up, pi-check, calibrate, runtime-check,
+               upstream-test and measurement scripts, tools/gpiotool.c
 include/       line.h, the shared block (plant, supervisor, HMI server); plcdev.h, the /dev/plc devctl messages
 plant/         lineplant (/dev/plc: the simulated conveyor, or the Pi 5's pins in pi_io.c)
 supervisor/    linesup, linekill
