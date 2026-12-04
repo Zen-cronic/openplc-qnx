@@ -39,7 +39,7 @@ for run in $RUNS; do
     echo
     echo "== run: $run ($RUN_S s)"
     # Restart the program with no load running, so the runtime's counters
-    # start at zero. (Under full load a program change stalls: see FACTS.md.)
+    # start at zero.
     r 'grep -q "^supervisor      OK" /dev/plc || { echo start > /dev/plc; sleep 1; }
        echo hold=3000 > /dev/plc; bin/plcctl STOP >/dev/null; i=0; while [ "$(bin/plcctl STATUS)" != STATUS:STOPPED ] && [ $i -lt 250 ]; do sleep 0.02; i=$((i+1)); done
        bin/plcctl START >/dev/null; i=0; while [ "$(bin/plcctl STATUS)" != STATUS:RUNNING ] && [ $i -lt 250 ]; do sleep 0.02; i=$((i+1)); done

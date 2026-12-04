@@ -1,0 +1,80 @@
+== How this was run (2026-12-04, QEMU target, the current build: all five patches, patch 0001 at SCHED_OTHER priority 10 on QNX)
+The line was left running by `KEEP=1 qnx/demo-sim.sh` (ALL BEATS PASS just before). Then, from the host:
+  ssh target 'cd /data/plc && (bin/cpuload 9 0 150 &)'            # one SCHED_RR 9 thread per CPU, both CPUs
+  for each change: NO_BUILD=1 qnx/load-program.sh gate_time|gate_position   (alternating, 6 changes)
+                   and, 0.25 s into change 1, ssh target 'pidin -p plc_main'
+  for each kill:   ssh target 'cd /data/plc && bin/linekill -w 4000'; then 'echo start > /dev/plc'   (3 kills)
+"scan paused" is lineplant's own measure: from the runtime's last scan before the STOP to its first scan after
+the START. The host wall clock includes two ssh round trips. A restart includes the supervisor's
+restart_delay_ms = 1500 from config/line.conf.
+
+== program changes and restarts under full CPU load, 192.168.122.118, 2026-12-04 11:35:32 EST
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+plc             RUNNING, program gate_position
+supervisor      OK
+cpuload: 2 threads at SCHED_RR 9 for 150 s
+ 9973786 bin/cpuload                                                                      
+-- load check (top)
+Computing times...2 online CPUs; 27 processes; 134 threads;
+CPU states: 99.1% user, 0.8% kernel
+Memory: 1023M total, 828M avail, page size 4K
+
+      PID   TID PRI STATE    HH:MM:SS    CPU  COMMAND             
+  9973786     3   9 Rdy      00:00:02  49.46% cpuload             
+  9973786     2   9 Run      00:00:02  49.29% cpuload             
+        1     6 254 Intr     00:00:03   0.56% kernel              
+
+-- 6 program changes under load (qnx/load-program.sh, NO_BUILD=1), alternating rungs
+change 1 -> gate_time: Program gate_time is running (same process, plc_main pid 9859074). Program change: scan paused 629 ms, outputs held (host wall clock for the whole command, ssh included: 0.87 s)
+  cpuload still running
+change 2 -> gate_position: Program gate_position is running (same process, plc_main pid 9859074). Program change: scan paused 629 ms, outputs held (host wall clock for the whole command, ssh included: 0.87 s)
+  cpuload still running
+change 3 -> gate_time: Program gate_time is running (same process, plc_main pid 9859074). Program change: scan paused 611 ms, outputs held (host wall clock for the whole command, ssh included: 0.85 s)
+  cpuload still running
+change 4 -> gate_position: Program gate_position is running (same process, plc_main pid 9859074). Program change: scan paused 630 ms, outputs held (host wall clock for the whole command, ssh included: 0.87 s)
+  cpuload still running
+change 5 -> gate_time: Program gate_time is running (same process, plc_main pid 9859074). Program change: scan paused 631 ms, outputs held (host wall clock for the whole command, ssh included: 0.87 s)
+  cpuload still running
+change 6 -> gate_position: Program gate_position is running (same process, plc_main pid 9859074). Program change: scan paused 628 ms, outputs held (host wall clock for the whole command, ssh included: 0.87 s)
+  cpuload still running
+
+-- pidin -p plc_main 0.25 s into change 1 (prio o = SCHED_OTHER, f = SCHED_FIFO)
+     pid tid name                         prio STATE          Blocked                     
+ 9859074   1 bin/plc_main                  20f NANOSLEEP                                  
+ 9859074   2 bin/plc_main                  20f NANOSLEEP                                  
+ 9859074   3 bin/plc_main                  99f NANOSLEEP                                  
+ 9859074   4 bin/plc_main                  20f REPLY          163853                      
+ 9859074   5 bin/plc_main                  10o JOIN           6                           
+ 9859074   6 bin/plc_main                  98f NANOSLEEP                                  
+
+-- 3 kills under load (bin/linekill -w 4000), Start pressed between
+  cpuload threads running: 1
+runtime pid 9859074 killed (signal 9): outputs safe 0.169 ms later (motor off, gate home) by lineplant, /dev/plc close
+runtime restarted as pid 14426114, scanning 1661.4 ms after the kill
+plc             RUNNING, program gate_position supervisor      OK 
+  cpuload threads running: 1
+runtime pid 14426114 killed (signal 9): outputs safe 0.094 ms later (motor off, gate home) by lineplant, /dev/plc close
+runtime restarted as pid 14585858, scanning 1657.9 ms after the kill
+plc             RUNNING, program gate_position supervisor      OK 
+  cpuload threads running: 1
+runtime pid 14585858 killed (signal 9): outputs safe 0.092 ms later (motor off, gate home) by lineplant, /dev/plc close
+runtime restarted as pid 14745602, scanning 1657.5 ms after the kill
+plc             RUNNING, program gate_position supervisor      OK 
+
+-- supervisor events during this run
+sup.log:[  1569.927] supervisor: Runtime restarted (restart 1).
+sup.log:[  1569.937] supervisor: Runtime restarted. Outputs held safe until Start.
+sup.log:[  1631.216] supervisor: Runtime restarted (restart 2).
+sup.log:[  1631.227] supervisor: Runtime restarted. Outputs held safe until Start.
+sup.log:[  1634.767] supervisor: Runtime restarted (restart 3).
+sup.log:[  1634.777] supervisor: Runtime restarted. Outputs held safe until Start.
+sup.log:[  1638.315] supervisor: Runtime restarted (restart 4).
+sup.log:[  1638.322] supervisor: Runtime restarted. Outputs held safe until Start.
+plant.log:[  1560.972] plant: Program changed. Scan paused 632 ms, outputs held, belt kept moving.
+plant.log:[  1624.398] plant: Program changed. Scan paused 629 ms, outputs held, belt kept moving.
+plant.log:[  1625.369] plant: Program changed. Scan paused 629 ms, outputs held, belt kept moving.
+plant.log:[  1626.322] plant: Program changed. Scan paused 611 ms, outputs held, belt kept moving.
+plant.log:[  1627.295] plant: Program changed. Scan paused 630 ms, outputs held, belt kept moving.
+plant.log:[  1628.269] plant: Program changed. Scan paused 631 ms, outputs held, belt kept moving.
+plant.log:[  1629.240] plant: Program changed. Scan paused 628 ms, outputs held, belt kept moving.
+== ended 11:35:51 EST
