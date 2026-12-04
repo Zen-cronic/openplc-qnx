@@ -1,7 +1,8 @@
 // Conveyor HMI. Reads GET /api/state once, then follows GET /api/events (SSE, one "state" event per change).
 // The Start button sends POST /api/start.
 // Served from localhost it replays mock.js unless ?live=1 is set. ?mock=1 forces the replay anywhere.
-// Other URL options: ?theme=cabinet|dark|print, ?scan=number|ontime, ?layout=full|compact|stacked.
+// Other URL options: ?theme=cabinet|dark|print, ?scan=number|ontime, ?layout=full|compact|stacked,
+// and for the replay only ?plant=sim|bench|pi (live, the plant comes from GET /api/config).
 (function () {
   const CFG = window.HMI_CONFIG;
   // Options come from the query string or the hash (#scan=ontime works where a server refuses query strings)
@@ -25,6 +26,14 @@
   }
   pickLayout();
   addEventListener('resize', pickLayout);
+
+  // What the screen shows: a simulated line, the bench rig (simulated belt, real output pins) or a real belt (no label)
+  const PLANT_LABEL = { sim: 'Simulated line', bench: 'Simulated belt, real outputs' };
+  function setPlant(p) {
+    screen.dataset.plant = p;
+    const label = PLANT_LABEL[p] || '';
+    for (const n of document.querySelectorAll('.plant-label')) { n.textContent = label; n.hidden = !label; }
+  }
 
   // HMI-side memory
   let layout = { ...CFG.layout };
@@ -599,6 +608,7 @@
   });
 
   if (useMock) {
+    setPlant(q.get('plant') || 'sim');
     mock = window.HmiMock.start(onState);
   } else {
     fetch('/api/state', { cache: 'no-store' })
@@ -611,7 +621,7 @@
       .then(c => {
         const m = { sensor_to_gate_mm: 'gate_mm', divert_window_mm: 'window_mm', box_len_mm: 'box_mm', belt_len_mm: 'belt_mm', infeed_mm: 'infeed_mm', box_start_mm: 'box_start_mm' };
         for (const k in m) if (typeof c[k] === 'number') layout[m[k]] = c[k];
-        if (typeof c.plant === 'string') screen.dataset.plant = c.plant;  // sim, pi or bench (a hook; no label yet)
+        if (typeof c.plant === 'string') setPlant(c.plant);
         buildLine();
         if (lastFrame) render(lastFrame, false);
       })

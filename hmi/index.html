@@ -12,7 +12,10 @@
 
   <header class="band">
     <div class="band-title">
-      <h1>Conveyor 1 <span class="band-sub">Sort station</span></h1>
+      <div class="band-name">
+        <h1>Conveyor 1 <span class="band-sub">Sort station</span></h1>
+        <p class="plant-label" data-testid="plant-label" hidden></p>
+      </div>
       <p class="band-runtime">OpenPLC runtime on QNX 8.0</p>
     </div>
     <dl class="band-facts">
@@ -45,6 +48,7 @@
           <div><dt>Gate</dt><dd id="gate-cmd" data-testid="gate">--</dd></div>
         </dl>
       </header>
+      <p class="plant-label plant-label-mimic" hidden></p>
       <svg id="line" class="line" viewBox="-24 0 932 340" role="img" aria-label="Conveyor drawn to scale, with the arrival beam, the gate and each box"></svg>
     </section>
 

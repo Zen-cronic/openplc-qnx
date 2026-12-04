@@ -111,6 +111,13 @@ ul, ol { list-style: none; }
 }
 .band h1 { font-family: var(--f-display); font-weight: 700; font-size: 1.875rem; letter-spacing: 0.01em; line-height: 1; }
 .band-sub { font-weight: 600; color: var(--on-band-muted); margin-left: 0.5rem; }
+.band-name { display: flex; align-items: center; gap: 1rem; }
+/* Says the line on screen is simulated (plant = sim or bench). Neutral: it is a fact about the screen, not a state. */
+.plant-label {
+  font-family: var(--f-display); font-weight: 600; font-size: 1.125rem; line-height: 1; letter-spacing: 0.01em; white-space: nowrap;
+  padding: 0.25rem 0.6rem; border: 2px solid var(--on-band-muted); border-radius: 2px; color: var(--on-band);
+}
+.plant-label[hidden], .plant-label-mimic { display: none; }
 .band-runtime { color: var(--on-band-muted); font-size: 0.9375rem; margin-top: 0.3rem; }
 .band-facts { display: flex; gap: 2.5rem; }
 .band-facts dt { font-size: 0.8125rem; color: var(--on-band-muted); }
@@ -378,7 +385,11 @@ ul, ol { list-style: none; }
 [data-layout="compact"] .plc { grid-area: plc; }
 [data-layout="compact"] .sup { grid-area: sup; }
 [data-layout="compact"] .scan { grid-area: scan; }
-[data-layout="compact"] .mimic { padding: 2px 6px; }
+[data-layout="compact"] .mimic { padding: 2px 6px; position: relative; }
+[data-layout="compact"] .plant-label-mimic:not([hidden]) {
+  display: block; position: absolute; top: 10px; right: 12px;
+  font-size: 22px; color: var(--ink); border-color: var(--rule-strong); background: var(--panel);
+}
 [data-layout="compact"] .side .panel { padding: 8px 12px; }
 [data-layout="compact"] .panel h2 { font-size: 20px; }
 [data-layout="compact"] .side .panel-head { margin-bottom: 2px; }

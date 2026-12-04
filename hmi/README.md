@@ -29,6 +29,7 @@ Options work in the query string (`?scan=ontime`) or the hash (`#scan=ontime`). 
 | `?scan=number` or `?scan=ontime` | Scan panel shows the scan period and last scan time, or only "On time". The default is `scanDisplay` in `config.js`. |
 | `?layout=full`, `compact` or `stacked` | Force a layout. By default the page picks one from the window size: `compact` below 1280 px wide in landscape (the half-width layout at 960×540), `stacked` on narrow portrait screens. |
 | `?theme=cabinet`, `dark` or `print` | Colour theme. `cabinet` is the default. |
+| `?plant=sim`, `bench` or `pi` | Replay only: which "simulated" label to show (default `sim`). Live, the label follows `plant` in `GET /api/config`. |
 
 Simulated run, in seconds: box 1 misses at 3.05, program switch 5.0 to 5.6 (scan paused, outputs held, belt keeps moving), box 2 diverted at 9.35 (+5 mm), runtime killed at 12.0, restart at 15.0, outputs held for Start 16.2 to 19.2, box 3 diverted at 20.75 (+10 mm).
 
@@ -50,9 +51,11 @@ These hooks stay fixed for tests and screenshots.
 | `restarted` | For 10 s after `supervisor.restarts` goes up |
 | `running` | None of the above |
 
-It also carries `data-plc`, `data-supervisor`, `data-program` (program id), `data-layout`, `data-scan` and `data-link` (`live`, `stale` or `connecting`).
+It also carries `data-plc`, `data-supervisor`, `data-program` (program id), `data-plant` (`sim`, `bench` or `pi`, from `GET /api/config`), `data-layout`, `data-scan` and `data-link` (`live`, `stale` or `connecting`).
 
-Test ids: `screen`, `alarm`, `start`, `belt`, `gate`, `verdict` (with `data-result`), `plc-state`, `program`, `scan`, `supervisor`, `restarts`, `events`, `recent`.
+Test ids: `screen`, `alarm`, `start`, `belt`, `gate`, `verdict` (with `data-result`), `plc-state`, `program`, `scan`, `supervisor`, `restarts`, `events`, `recent`, `plant-label`.
+
+The screen says when the line on it is simulated. With `plant` `sim` the title band carries the label "Simulated line". With `bench` (the Pi bench rig: simulated belt and boxes, real motor light, gate servo and beams) it reads "Simulated belt, real outputs". With `pi` there is no label. The compact layout hides the title band, so there the same label sits in the top right corner of the conveyor drawing. In the replay, `?plant=sim|bench|pi` picks the label (default `sim`).
 
 Example: `await page.waitForSelector('#screen[data-state="safe-state"]')`.
 
