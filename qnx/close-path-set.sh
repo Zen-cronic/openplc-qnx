@@ -23,11 +23,12 @@ mkdir -p "$LOGS"
 r() { ssh -n "${SSH_OPTS[@]}" "$T" "cd $QNX_TARGET_DIR && $*"; }
 keep() { grep -E 'PASS|FAIL|BEATS|killed|simulated belt|plant tick|I/O through devctl|restarted as|NOT'; }
 demo() {  # demo <name> [VAR=value ...]: one demo-sim run, its full log kept in build/close-path-set/
-    local name=$1; shift
+    local name=$1 log; shift
+    log="$LOGS/${name//\//_}.log"
     echo; echo "== $name"
-    env "$@" NO_DEPLOY=${DEPLOYED:-${NO_DEPLOY:-}} "$ROOT/qnx/demo-sim.sh" "$QNX_TARGET_IP" > "$LOGS/$name.log" 2>&1
-    echo "   (exit $?)" >> "$LOGS/$name.log"
-    keep < "$LOGS/$name.log"
+    env "$@" NO_DEPLOY=${DEPLOYED:-${NO_DEPLOY:-}} "$ROOT/qnx/demo-sim.sh" "$QNX_TARGET_IP" > "$log" 2>&1
+    echo "   (exit $?)" >> "$log"
+    keep < "$log"
     DEPLOYED=1
 }
 
@@ -59,7 +60,7 @@ stats() {  # stats <label> <file> <regex with one number in it>
     grep -oE "$3" "$2" | grep -oE '[0-9]+\.[0-9]+' | sort -n | awk -v l="$1" '
       { v[NR] = $1 } END { if (!NR) { print l ": none"; exit }
         m = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2
-        printf "%s: %d kills, %.3f to %.3f ms, median %.3f ms\n", l, NR, v[1], v[NR], m }'
+        printf "%s: %d kill%s, %.3f to %.3f ms, median %.3f ms\n", l, NR, NR == 1 ? "" : "s", v[1], v[NR], m }'
 }
 } > "$OUT.tmp" 2>&1
 sed '/^== QNX_SAFE_ON_CLOSE=0/,$d' "$OUT.tmp" > "$OUT.close"
