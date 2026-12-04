@@ -74,7 +74,7 @@
     let out = String(t).replace(/[;:]\s*(\w)/g, (m, c) => '. ' + c.toUpperCase());
     // No process ids or device paths on screen
     out = out.replace(/\s*\(pid \d+\)/g, '').replace(/Runtime's link to \/dev\/plc closed/g, 'Controller software stopped').replace(/link to \/dev\/plc closed/g, 'Controller software stopped');
-    out = out.replace(/Runtime stopped \(signal 9\)/g, 'Runtime killed').replace(/\s*\(signal \d+\)/g, '');
+    out = out.replace(/Runtime stopped \(signal 9\)/g, 'Runtime terminated').replace(/\s*\(signal \d+\)/g, '');
     // A restart brings the software back, not the belt: the belt stays off until an operator presses Start
     out = out.replace(/^Runtime restarted \(restart \d+\)\.?$/i, 'Software starting again. Belt stays off.');
     out = out.replace(/^Runtime restarted\. Outputs held (safe )?until Start\.?$/i, 'Software restarted. Belt held for Start.');
@@ -466,7 +466,7 @@
     const evHtml = eventList.slice(-14).reverse().map(e => {
       const t = plain(e.text);
       const level = /until start/i.test(t) ? 'info'
-        : /interrupted|too long|link closed|software stopped|stopped \(|unexpectedly|killed|safe|fault/i.test(t) ? 'alarm'
+        : /interrupted|too long|link closed|software stopped|stopped \(|unexpectedly|terminated|killed|safe|fault/i.test(t) ? 'alarm'
         : /missed|restarting/i.test(t) ? 'warn'
         : /^PLC |operator|program|start|kept moving/i.test(t) ? 'info'
         : /stopped/i.test(t) ? 'alarm' : '';
