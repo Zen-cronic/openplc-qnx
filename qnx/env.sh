@@ -50,6 +50,9 @@ OPENPLC_EDITOR=${OPENPLC_EDITOR:-$(command -v open-plc-editor 2>/dev/null || tru
 
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10)
 [ -n "$QNX_KNOWN_HOSTS" ] && SSH_OPTS+=(-o UserKnownHostsFile="$QNX_KNOWN_HOSTS")
+# A freshly flashed Pi has a new host key: take it on first contact into the Pi's
+# own known_hosts file (a later change of key is still refused).
+[ "$QNX_BOARD" = pi ] && SSH_OPTS+=(-o StrictHostKeyChecking=accept-new)
 case $CPU in x86_64) VARIANT=nto-x86_64-o ;; aarch64le) VARIANT=nto-aarch64-le ;; *) echo "CPU=$CPU: x86_64 or aarch64le" >&2; exit 2 ;; esac
 
 # qnx_sdp: load the SDP's environment (qcc, q++, QNX_TARGET) once.
@@ -67,7 +70,7 @@ qnx_sdp() {
 # needs it: lineplant attaches /dev/plc, and linesup sets FIFO priorities.
 qnx_root() {
     local id
-    id=$(ssh "${SSH_OPTS[@]}" "$T" 'id -u' 2>/dev/null) || { echo "cannot ssh to $T" >&2; exit 1; }
+    id=$(ssh -n "${SSH_OPTS[@]}" "$T" 'id -u' 2>/dev/null) || { echo "cannot ssh to $T" >&2; exit 1; }
     [ "$id" = 0 ] && return 0
     cat >&2 <<EOT
 $T is not root (uid $id). The line needs root: lineplant attaches /dev/plc.

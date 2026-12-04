@@ -17,7 +17,7 @@ PROG=${2:-gate_time}
 D=$QNX_TARGET_DIR
 PORT=${HMI_PORT:-8080}
 if [ "$QNX_BOARD" = pi ]; then BIND=${HMI_BIND:-0.0.0.0}; else BIND=${HMI_BIND:-$QNX_TARGET_IP}; fi
-r() { ssh "${SSH_OPTS[@]}" "$T" "cd $D && $*"; }
+r() { ssh -n "${SSH_OPTS[@]}" "$T" "cd $D && $*"; }
 STOP='slay -f -s KILL linesup hmi-server 2>/dev/null; slay -f -s KILL plc_main 2>/dev/null; slay -f -s TERM lineplant 2>/dev/null; sleep 0.5'
 
 case $ACTION in
