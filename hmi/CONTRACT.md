@@ -35,6 +35,9 @@ The server binds to the controller's address (the QEMU VM on the libvirt NAT for
 | `belt.encoder_counts` | integer | Raw encoder count (unsigned 32-bit, wraps). |
 | `sensors.arrival` | boolean | Arrival break-beam is blocked. |
 | `sensors.gate` | boolean | Gate break-beam is blocked. |
+| `real_beams.arrival`, `real_beams.gate` | boolean | Additive. `plant = bench` only: the Pi's real break-beams are blocked (a hand). `false` on the other plants. The PLC and `sensors` see the simulated beams. |
+| `real_beams.arrival_breaks` | integer | Additive. `plant = bench`: real arrival-beam breaks that started a simulated box, one per hand pass (breaks within `beam_holdoff_ms`, 300 ms, of the last count once). `0` on the other plants. |
+| `real_beams.gate_breaks` | integer | Additive. `plant = bench`: real gate-beam breaks, logged only (they move no box). `0` on the other plants. |
 | `gate.cmd` | enum | `home` or `divert`: the gate servo command as the gate sees it. |
 | `gate.fired_at_mm` | number or null | Where the box being handled was (mm past the arrival beam) when the gate last went to `divert`, measured with the encoder: the gate position minus the belt travel between the gate command and that box breaking the gate beam. It updates when both edges are known, so for an early fire it appears when the box reaches the gate beam. `null` until the first measurement. |
 | `boxes[]` | array | Boxes on the belt plus the most recent finished ones, oldest first, at most 8. |
@@ -62,7 +65,9 @@ Static per run; read once on page load. Values come from `config/line.conf`.
 
 Additive fields: `box_start_mm` is where a new box's leading edge is placed, mm past the arrival beam (negative = before it). `infeed_mm` is the belt length before the arrival beam, for drawing (`infeed_mm` in `config/line.conf`; 100 until the conveyor is measured).
 
-`plant` is `"sim"` for the simulated conveyor and `"pi"` for the Raspberry Pi 5 driving the real belt. With `"pi"`, boxes are real: `POST /api/command` with `box` is refused (400), and a box appears in `boxes[]` when it blocks the arrival beam, tracked from there by the encoder. The page may label the screen by it (for example "simulated line" vs "Pi 5, live belt"); no other field changes.
+`plant` is `"sim"` for the simulated conveyor, `"bench"` for the Raspberry Pi 5 bench rig and `"pi"` for the Raspberry Pi 5 driving a real belt (written, not being built). With `"bench"` the belt, the encoder and the boxes are still simulated (on the Pi), so the screen is still a simulated line; the motor light (an LED standing in for the motor), the gate servo and both break-beams are real. A hand through the real arrival beam starts one simulated box at the arrival beam (`real_beams.arrival_breaks` counts them), and `POST /api/command` with `box` still works. With `"pi"`, boxes are real: `box` is refused (400), and a box appears in `boxes[]` when it blocks the arrival beam, tracked from there by the encoder. The page may label the screen by it (for example "simulated line" for `sim` and `bench`); no other field changes.
+
+Page hooks (no visible change): `#screen[data-plant]` is the `plant` value; `#screen[data-gate]` is `open` while `gate.cmd` is `divert`, else `closed`; `#screen[data-boxes-spawned]` and `#screen[data-gate-breaks]` mirror `real_beams.arrival_breaks` and `real_beams.gate_breaks`.
 
 Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the gate at `sensor_to_gate_mm`, and a box is diverted if the gate is in `divert` while the box's leading edge is between `sensor_to_gate_mm` and `sensor_to_gate_mm + divert_window_mm`.
 

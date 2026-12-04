@@ -79,6 +79,8 @@ static size_t state_body(char *b, size_t cap)
     P("\"belt\":{\"running\":%s,\"pos_mm\":%.1f,\"speed_mm_s\":%.1f,\"encoder_counts\":%u},",
       s->motor_out ? "true" : "false", s->belt_pos_mm, s->speed_mm_s, s->encoder);
     P("\"sensors\":{\"arrival\":%s,\"gate\":%s},", s->arrival ? "true" : "false", s->gate_beam ? "true" : "false");
+    P("\"real_beams\":{\"arrival\":%s,\"gate\":%s,\"arrival_breaks\":%u,\"gate_breaks\":%u},",
+      s->real_arrival ? "true" : "false", s->real_gate ? "true" : "false", s->real_arrival_breaks, s->real_gate_breaks);
     if (s->gate_fired_valid)
         P("\"gate\":{\"cmd\":\"%s\",\"fired_at_mm\":%.1f},", s->gate_out ? "divert" : "home", s->gate_fired_at_mm);
     else
@@ -213,7 +215,7 @@ static void handle(int fd, const char *method, const char *path, const char *bod
                          "\"mm_per_count\":%g,\"nominal_speed_mm_s\":%.1f,\"box_start_mm\":%.1f,\"infeed_mm\":%.1f,"
                          "\"plant\":\"%s\"}",
                          c->sensor_to_gate_mm, c->divert_window_mm, c->box_len_mm, c->belt_len_mm, c->mm_per_count,
-                         c->belt_speed_mm_s, c->box_start_mm, c->infeed_mm, c->plant_pi ? "pi" : "sim");
+                         c->belt_speed_mm_s, c->box_start_mm, c->infeed_mm, line_plant_name(c));
         reply(fd, 200, "OK", "application/json", doc, (size_t)n, keep);
     } else if (!strcmp(method, "POST") && (!strcmp(path, "/api/command") || !strcmp(path, "/api/start"))) {
         int rc = command(strcmp(path, "/api/start") ? body : "start");

@@ -329,6 +329,13 @@
     screen.dataset.supervisor = f.supervisor.state;
     screen.dataset.plc = f.plc.state;
     screen.dataset.program = f.plc.program || '';
+    // Test and film hooks, nothing visible: the gate's state, and on the bench rig the
+    // boxes started by the real arrival beam (one per hand pass) and the logged gate-beam breaks
+    screen.dataset.gate = f.gate.cmd === 'divert' ? 'open' : 'closed';
+    if (f.real_beams) {
+      screen.dataset.boxesSpawned = String(f.real_beams.arrival_breaks);
+      screen.dataset.gateBreaks = String(f.real_beams.gate_breaks);
+    }
 
     setText('clock', clock(f.t_ms));
     setText('link-text', stale ? 'No update' : (useMock ? 'Simulated' : 'Live'));
@@ -604,6 +611,7 @@
       .then(c => {
         const m = { sensor_to_gate_mm: 'gate_mm', divert_window_mm: 'window_mm', box_len_mm: 'box_mm', belt_len_mm: 'belt_mm', infeed_mm: 'infeed_mm', box_start_mm: 'box_start_mm' };
         for (const k in m) if (typeof c[k] === 'number') layout[m[k]] = c[k];
+        if (typeof c.plant === 'string') screen.dataset.plant = c.plant;  // sim, pi or bench (a hook; no label yet)
         buildLine();
         if (lastFrame) render(lastFrame, false);
       })
