@@ -117,6 +117,7 @@ GPIO 18 and 19 are the two hardware-PWM pins away from the serial console (GPIO 
 4. **Deploy:** `QNX_BOARD=pi qnx/deploy.sh`. It builds for aarch64le and writes `plant = pi` into the Pi's copy of `line.conf`; the repo's copy stays `sim`. The line lives in `/data/plc` (`QNX_PI_DIR`; not checked on the image yet).
 5. **Measure the belt:** `qnx/calibrate.sh`. Counts per roller turn, mm per count and belt speed, the servo's end points, the gate's swing time, arrival beam to gate, the infeed and the belt's end. It writes each into `config/line.conf`, then offers to regenerate the two rung programs from it and redeploy. The swing time is typed in by hand, from a phone's slow-motion video of the paddle (the script swings it on request): the gate arm sits above both beams, so a normal run never breaks the gate beam with the paddle, and the beam cannot time the swing either.
 6. **Run it:** `QNX_BOARD=pi qnx/line-up.sh start gate_time`, put boxes on the belt by hand, and watch `http://qnxpi.local:8080/`. `qnx/line-up.sh stop` leaves the pins safe.
+7. **Run the demo on the belt:** `QNX_BOARD=pi qnx/demo-pi.sh`. The same four beats and checks as `qnx/demo-sim.sh`, but the Pi refuses `box`, so the script asks you to put each box on the belt and waits for the arrival beam to see it, and asks you to press Start after the restart. Each beat prints PASS or FAIL with its numbers, from `/api/state` and the `/api/events` stream: the timer rung's miss and where the gate opened, the program change in the same process with the belt moving, the kill with how fast the close path made the outputs safe and when the pins were written, and the restart held until Start. It refuses `QNX_BOARD=vm`; `DRY=1 QNX_BOARD=vm qnx/demo-pi.sh` rehearses it on the VM's simulated line, where it places the boxes itself (`HAND=1` asks for them anyway).
 
 `build/bin/gpiotool` (aarch64le only) sets, reads, counts and sweeps single pins through `rpi_gpio` without lineplant, for when something does not move and you need to know whether it is the wiring.
 
@@ -147,7 +148,7 @@ This repo is a port, not a copy: it pins [OpenPLC Runtime v4](https://github.com
 scripts/       fetch-upstream.sh and the upstream pins, check-facts.sh
 patches/       the patch series applied to openplc-runtime
 qnx/           QNX build (Makefile, common.mk, nto-x86_64-o, nto-aarch64-le), the plugins, tools,
-               env.sh, deploy, demo, line-up, pi-check, calibrate, upstream-test and measurement scripts,
+               env.sh, deploy, demo (sim and Pi), line-up, pi-check, calibrate, upstream-test and measurement scripts,
                tools/gpiotool.c
 include/       line.h, the shared block (plant, supervisor, HMI server); plcdev.h, the /dev/plc devctl messages
 plant/         lineplant (/dev/plc: the simulated conveyor, or the Pi 5's pins in pi_io.c)
