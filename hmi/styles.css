@@ -277,7 +277,7 @@ ul, ol { list-style: none; }
 .state-word[data-state="ON_TIME"]::before { background: currentColor; }
 .state-word[data-state="NONE"] { color: var(--muted); }
 .state-word[data-state="LATE"] { color: var(--on-warn); background: var(--warn-fill); box-shadow: inset 0 0 0 2px var(--on-warn); padding: 0.35rem 0.6rem; border-radius: 2px; }
-.film-program, .film-row { display: none; }
+.compact-program, .compact-row { display: none; }
 .screen[data-scan="number"] .scan-ontime { display: none; }
 .screen[data-scan="ontime"] .scan-figs, .screen[data-scan="ontime"] .trend { display: none; }
 .scan-ontime .state-why { margin-top: 0.3rem; }
@@ -313,7 +313,7 @@ ul, ol { list-style: none; }
 .sup-count dt { font-size: 0.875rem; color: var(--muted); text-align: right; }
 .sup-count dd { font-size: 2.25rem; line-height: 1; text-align: right; }
 .sup-count dd.bumped { color: var(--on-info); background: var(--info-fill); padding: 0 0.3em; border-radius: 2px; }
-.film-program.loading { color: var(--info-text); }
+.compact-program.loading { color: var(--info-text); }
 .sup-last { font-size: 1rem; color: var(--muted); margin-top: 0.45rem; }
 
 /* Event log */
@@ -356,7 +356,7 @@ ul, ol { list-style: none; }
 [data-layout="stacked"] .start-wrap { margin-left: 0; }
 [data-layout="stacked"] .events { max-height: 22rem; }
 
-/* Compact: the 960x540 half of a side-by-side film frame. Key words at 24 px or more. */
+/* Compact: the half-width layout at 960x540, for a side-by-side frame. Key words at 24 px or more. */
 .screen[data-layout="compact"] { font-size: 16px; grid-template-rows: auto 1fr; }
 [data-layout="compact"] .band, [data-layout="compact"] .statusbar,
 [data-layout="compact"] .timing, [data-layout="compact"] .log,
@@ -372,7 +372,7 @@ ul, ol { list-style: none; }
 [data-layout="compact"] .start-msg { display: none; }
 [data-layout="compact"] .grid {
   grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto auto;
-  grid-template-areas: "mimic mimic mimic" "plc sup scan" "film film film"; gap: 8px; padding: 8px;
+  grid-template-areas: "mimic mimic mimic" "plc sup scan" "summary summary summary"; gap: 8px; padding: 8px;
 }
 [data-layout="compact"] .side { display: contents; }
 [data-layout="compact"] .plc { grid-area: plc; }
@@ -383,7 +383,7 @@ ul, ol { list-style: none; }
 [data-layout="compact"] .panel h2 { font-size: 20px; }
 [data-layout="compact"] .side .panel-head { margin-bottom: 2px; }
 [data-layout="compact"] .state-word, [data-layout="compact"] .state-word.small { font-size: 32px; }
-[data-layout="compact"] .film-program { display: block; font-weight: 700; font-size: 24px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-layout="compact"] .compact-program { display: block; font-weight: 700; font-size: 24px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-layout="compact"] .sup-row { flex-direction: column; align-items: flex-start; gap: 6px; }
 [data-layout="compact"] .sup-count { display: flex; align-items: baseline; gap: 10px; }
 [data-layout="compact"] .sup-count dt { font-size: 24px; color: var(--muted); }
@@ -392,9 +392,9 @@ ul, ol { list-style: none; }
 [data-layout="compact"] .scan-figs > div { display: flex; align-items: baseline; gap: 10px; }
 [data-layout="compact"] .scan-figs dt { font-size: 22px; }
 [data-layout="compact"] .scan-figs dd { font-size: 26px; }
-[data-layout="compact"] .film-row { grid-area: film; display: flex; align-items: center; gap: 20px; font-size: 24px; padding: 0 4px; }
-[data-layout="compact"] .film-belt .k { color: var(--muted); }
-[data-layout="compact"] .film-belt { white-space: nowrap; }
+[data-layout="compact"] .compact-row { grid-area: summary; display: flex; align-items: center; gap: 20px; font-size: 24px; padding: 0 4px; }
+[data-layout="compact"] .compact-belt .k { color: var(--muted); }
+[data-layout="compact"] .compact-belt { white-space: nowrap; }
 [data-layout="compact"] .recent { display: flex; gap: 16px; margin-left: auto; }
 [data-layout="compact"] .recent li { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 22px; }
 [data-layout="compact"] .recent li:nth-last-child(n+3) { display: none; }

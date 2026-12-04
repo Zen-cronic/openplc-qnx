@@ -13,7 +13,7 @@ The line HMI reads one JSON document. The QNX side (`hmi-server`, C, on the cont
 | `POST /api/start` | Same as `POST /api/command` with `start` (additive). |
 | `GET /<path>` | Static files from `hmi/`. `GET /` serves `hmi/index.html`. Types: `.html` `text/html`, `.css` `text/css`, `.js`/`.mjs` `text/javascript` (all `; charset=utf-8`), `.svg` `image/svg+xml`, `.ttf` `font/ttf`, `.woff2` `font/woff2`, `.woff` `font/woff`, `.otf` `font/otf`, `.png`, `.jpg`, `.ico`, `.json`. |
 
-The server binds to the controller's address (the QEMU VM on the libvirt NAT during simulation, the Pi on the bench later). There is no auth and no CORS header: the page is served by the same server.
+The server binds to the controller's address (the QEMU VM on the libvirt NAT for the simulated line, the Raspberry Pi 5 for the real belt). There is no auth and no CORS header: the page is served by the same server.
 
 ## `/api/state` payload
 
@@ -62,7 +62,7 @@ Static per run; read once on page load. Values come from `config/line.conf`.
 
 Additive fields: `box_start_mm` is where a new box's leading edge is placed, mm past the arrival beam (negative = before it). `infeed_mm` is the belt length before the arrival beam, for drawing (`infeed_mm` in `config/line.conf`; 100 until the conveyor is measured).
 
-`plant` (added 2026-12-04) is `"sim"` for the simulated conveyor and `"pi"` for the Raspberry Pi 5 driving the real belt. With `"pi"`, boxes are real: `POST /api/command` with `box` is refused (400), and a box appears in `boxes[]` when it blocks the arrival beam, tracked from there by the encoder. The page may label the screen by it (for example "simulated line" vs "Pi 5, live belt"); no other field changes.
+`plant` is `"sim"` for the simulated conveyor and `"pi"` for the Raspberry Pi 5 driving the real belt. With `"pi"`, boxes are real: `POST /api/command` with `box` is refused (400), and a box appears in `boxes[]` when it blocks the arrival beam, tracked from there by the encoder. The page may label the screen by it (for example "simulated line" vs "Pi 5, live belt"); no other field changes.
 
 Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the gate at `sensor_to_gate_mm`, and a box is diverted if the gate is in `divert` while the box's leading edge is between `sensor_to_gate_mm` and `sensor_to_gate_mm + divert_window_mm`.
 
@@ -80,7 +80,7 @@ Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the g
 3. **Belt during a switch.** The belt keeps moving. `qnx/load-program.sh` asks lineplant to hold the outputs at their last values before it stops the runtime, so `belt.running` stays true through the swap while `plc.state` goes `STOPPED` (or `TRANSITIONING`) and back to `RUNNING`, about 0.6 s. The event log gets "Program changed. Scan paused N ms, outputs held, belt kept moving." If the swap fails or takes longer than 3 s, the outputs go safe: "Program change took too long. Outputs safe." or "Program change interrupted. Outputs safe." `HOLD=0` gives OpenPLC's own STOP behaviour (belt off for the swap). Copy may say "the belt keeps moving"; it must not say the scan keeps running.
 4. **Slowdown.** Set through the plant: `POST /api/command` with `slowdown=1` or `slowdown=0` (or `echo slowdown=1 > /dev/plc`). `qnx/demo-sim.sh` sets it before beat 1. The page may offer the control; it is optional.
 5. **Infeed.** `/api/config` carries `infeed_mm` (100, a placeholder until measured) and `box_start_mm` (-20: boxes appear just before the arrival beam).
-6. **Event wording.** Box results use the film wording, with the run's own measured number: "Box 1 missed. Gate opened 75 mm early." and "Box 2 diverted. Gate on target (+2 mm)." Program events keep the program id that OpenPLC loaded ("PLC running program gate_time"), because that is what the runtime reports; the page maps ids to "Gate on timer" / "Gate on encoder".
+6. **Event wording.** Box results use this wording, with the run's own measured number: "Box 1 missed. Gate opened 75 mm early." and "Box 2 diverted. Gate on target (+2 mm)." Program events keep the program id that OpenPLC loaded ("PLC running program gate_time"), because that is what the runtime reports; the page maps ids to "Gate on timer" / "Gate on encoder".
 7. **Per-box fields.** `boxes[].fired_at_mm` and `boxes[].program`, both additive.
 8. **MIME types.** `.html` `text/html; charset=utf-8`, `.css` `text/css; charset=utf-8`, `.js` `text/javascript; charset=utf-8`, `.ttf` `font/ttf` (also `.woff2` `font/woff2`, `.woff` `font/woff`, `.otf` `font/otf`, `.svg` `image/svg+xml`). Static files are sent with `Cache-Control: no-cache`.
 9. **Kill events.** On a runtime kill, lineplant makes the outputs safe first, then the supervisor reacts. Events in order: "Runtime's link to /dev/plc closed (pid N). Motor off, gate home.", "Outputs held safe until Start.", "Runtime stopped (signal 9). Motor off, gate home.", then "Runtime restarted (restart N)." `supervisor.state` goes `SAFE_STATE`; `supervisor.last_event` can also read `runtime closed its I/O link: outputs safe`.

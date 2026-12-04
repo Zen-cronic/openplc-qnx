@@ -27,12 +27,14 @@ Options work in the query string (`?scan=ontime`) or the hash (`#scan=ontime`). 
 | `?rate=<n>` | Play faster or slower. |
 | `?hold=1` | After the restart, wait for the Start button instead of pressing it after 3 s. |
 | `?scan=number` or `?scan=ontime` | Scan panel shows the scan period and last scan time, or only "On time". The default is `scanDisplay` in `config.js`. |
-| `?layout=full`, `compact` or `stacked` | Force a layout. By default the page picks one from the window size: `compact` below 1280 px wide in landscape (the 960x540 film half), `stacked` on narrow portrait screens. |
-| `?theme=cabinet`, `dark` or `print` | Colour options under review. `cabinet` is the default. |
+| `?layout=full`, `compact` or `stacked` | Force a layout. By default the page picks one from the window size: `compact` below 1280 px wide in landscape (the half-width layout at 960×540), `stacked` on narrow portrait screens. |
+| `?theme=cabinet`, `dark` or `print` | Colour theme. `cabinet` is the default. |
 
 Simulated run, in seconds: box 1 misses at 3.05, program switch 5.0 to 5.6 (scan paused, outputs held, belt keeps moving), box 2 diverted at 9.35 (+5 mm), runtime killed at 12.0, restart at 15.0, outputs held for Start 16.2 to 19.2, box 3 diverted at 20.75 (+10 mm).
 
-## Selectors for scripted capture
+## Stable selectors
+
+These hooks stay fixed for tests and screenshots.
 
 `#screen` carries the current moment in `data-state`:
 

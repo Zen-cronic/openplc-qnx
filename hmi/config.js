@@ -5,7 +5,7 @@ window.HMI_CONFIG = {
     gate_mm: 300,        // sensor_to_gate_mm: the gate, measured from the arrival beam
     window_mm: 20,       // divert_window_mm: the box's leading edge must be this far past the gate at most
     box_mm: 40,          // box_len_mm
-    belt_mm: 600,        // belt_len_mm: belt end, mm past the arrival beam (boxes drop off here)
+    belt_mm: 530,        // belt_len_mm: belt end, mm past the arrival beam (boxes drop off here)
     infeed_mm: 100,      // infeed_mm: belt before the arrival beam
     box_start_mm: -20,   // box_start_mm: where a new box's leading edge is placed
   },

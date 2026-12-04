@@ -17,7 +17,7 @@
   const screen = $('screen');
   screen.dataset.scan = scanMode;
 
-  // Layout: "compact" is the 960x540 film half, "stacked" is a narrow portrait screen
+  // Layout: "compact" is the half-width layout at 960x540, "stacked" is a narrow portrait screen
   function pickLayout() {
     const forced = q.get('layout');
     const w = innerWidth, h = innerHeight;
@@ -258,7 +258,7 @@
   const heldForStart = f => f.supervisor.state === 'SAFE_STATE' && f.plc.state === 'RUNNING' && /until start/i.test(f.supervisor.last_event || '');
   const waitingForStart = f => heldForStart(f) && !f.belt.running;
 
-  // One word for the moment the film cuts on, kept on #screen[data-state]
+  // One word for the current moment, kept on #screen[data-state] for tests and screenshots
   function beat(f, stale) {
     if (stale) return 'stale';
     if (!f) return 'connecting';
@@ -339,7 +339,7 @@
     setFlag('sensor-gate', f.sensors.gate, 'Box present', 'Clear');
     const divert = f.gate.cmd === 'divert';
     setFlag('gate-cmd', divert, 'Open', 'Closed');
-    setText('film-belt', f.belt.running ? `Running, ${Math.round(f.belt.speed_mm_s)} mm/s` : (waiting ? 'Waiting for Start' : 'Stopped'));
+    setText('compact-belt', f.belt.running ? `Running, ${Math.round(f.belt.speed_mm_s)} mm/s` : (waiting ? 'Waiting for Start' : 'Stopped'));
 
     // Conveyor drawing
     if (!reduceMotion) parts.cleats.setAttribute('patternTransform', `translate(${(f.belt.pos_mm % 40).toFixed(1)} 0)`);
@@ -417,8 +417,8 @@
       li.classList.toggle('loading', swapping && li.dataset.program !== f.plc.program);
     }
     const loading = swapping ? [...$('programs').children].find(li => li.dataset.program !== f.plc.program) : null;
-    setText('film-program', loading ? loading.querySelector('.pname').textContent : progName(f.plc.program));
-    $('film-program').classList.toggle('loading', !!loading);
+    setText('compact-program', loading ? loading.querySelector('.pname').textContent : progName(f.plc.program));
+    $('compact-program').classList.toggle('loading', !!loading);
     const note = $('switch-note');
     if (lastSwitch && f.t_ms - lastSwitch.t_ms < 30000) {
       note.hidden = false;
