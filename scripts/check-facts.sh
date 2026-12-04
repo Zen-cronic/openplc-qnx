@@ -24,6 +24,7 @@ declare -A WANT=(
   [supervisor/linesup.c:64-74]='timer_create'
   [supervisor/linesup.c:109-125]='Start'
   [supervisor/linesup.c:181-193]='posix_spawnattr'
+  [supervisor/linesup.c:188]='held_note = 0'
   [supervisor/linesup.c:210]='waitpid'
   [supervisor/linesup.c:212-219]='by_close'
   [include/line.h:214]='line_force_safe'
