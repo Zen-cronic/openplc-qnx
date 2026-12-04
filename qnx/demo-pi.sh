@@ -173,9 +173,13 @@ if [ $FAKE = 1 ]; then
     say "bench rehearsal: build lineplant and linekill with the Pi backend for x86_64, and the stand-in GPIO"
     qnx_sdp
     make -s -C "$ROOT/qnx/nto-x86_64-o" benchtest > "$ROOT/build/make-benchtest.log" 2>&1 || { tail -20 "$ROOT/build/make-benchtest.log"; exit 1; }
-    r "mkdir -p benchtest" && scp -q "${SSH_OPTS[@]}" "$ROOT"/qnx/nto-x86_64-o/build/benchtest/* "$T:$QNX_TARGET_DIR/benchtest/" || exit 1
+    # Stop what runs from benchtest/ first, then copy beside the files and rename into
+    # place: QNX will not overwrite a binary that is still loaded (as in qnx/deploy.sh).
     "$ROOT/qnx/line-up.sh" stop >/dev/null
-    r "slay -f fake_rpi_gpio 2>/dev/null; sleep 0.2; (benchtest/fake_rpi_gpio > fakegpio.log 2>&1 &); sleep 0.3; test -e /dev/gpio/msg" ||
+    r "slay -f fake_rpi_gpio 2>/dev/null; rm -rf benchtest/.incoming; mkdir -p benchtest/.incoming" &&
+        scp -q "${SSH_OPTS[@]}" "$ROOT"/qnx/nto-x86_64-o/build/benchtest/* "$T:$QNX_TARGET_DIR/benchtest/.incoming/" &&
+        r "cd benchtest/.incoming && for f in *; do mv -f \$f ../\$f; done; cd .. && rm -rf .incoming" || exit 1
+    r "(benchtest/fake_rpi_gpio > fakegpio.log 2>&1 &); sleep 0.3; test -e /dev/gpio/msg" ||
         { say "fake_rpi_gpio did not start"; r "cat fakegpio.log"; exit 1; }
     say "  $(r "cat fakegpio.log")"
     export LINEPLANT=benchtest/lineplant PLANT_OVERRIDE=bench
