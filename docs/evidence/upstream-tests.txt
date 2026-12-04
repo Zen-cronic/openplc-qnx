@@ -1,4 +1,4 @@
-upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-02)
+upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-04)
 
 target: QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 upstream: https://github.com/Autonomy-Logic/openplc-runtime.git @ 4bae93003c001e04c1116d1149bdfac87add184a (v4.4.0) + patches/openplc-runtime
