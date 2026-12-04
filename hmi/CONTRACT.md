@@ -28,7 +28,7 @@ The server binds to the controller's address (the QEMU VM on the libvirt NAT for
 | `plc.program` | string | Name of the loaded ladder program, e.g. `gate_time` or `gate_position`. Empty string when none is loaded. |
 | `plc.scan_period_us` | integer | Measured scan period (µs), averaged over recent scans. 0 when not running. |
 | `plc.last_scan_us` | integer | Time the last scan spent between reading inputs and writing outputs (µs). |
-| `plc.overruns` | integer | Scans that started more than 50% late, since the runtime started. |
+| `plc.overruns` | integer | Late scans: scans that started more than 1.5 times the scan period after the one before, counted by the runtime's conveyor plugin since the program started. |
 | `belt.running` | boolean | Motor run output as the belt sees it (after the supervisor's safe override). |
 | `belt.pos_mm` | number | Belt travel since start, from the encoder (mm, one decimal). |
 | `belt.speed_mm_s` | number | Belt speed from the encoder (mm/s, one decimal). |

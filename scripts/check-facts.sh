@@ -32,6 +32,7 @@ declare -A WANT=(
   [plant/pi_io.c:315-325]='write_pin(cfg->pin_motor_dir, 0)'
   [qnx/plugins/conveyor_plugin.c:159-215]='DCMD_PLC_OUTPUTS'
   [qnx/plugins/conveyor_plugin.c:44-59]='O_CLOEXEC'
+  [qnx/plugins/conveyor_plugin.c:177]='1.5 * period_ns'
 )
 
 fail=0; n=0
