@@ -1,4 +1,4 @@
-/* lineplant's Raspberry Pi 5 I/O (plant = pi), through QNX's rpi_gpio resource
+/* lineplant's Raspberry Pi 5 I/O (plant = pi and plant = bench), through QNX's rpi_gpio resource
  * manager at /dev/gpio. lineplant is the only process that writes these pins.
  *
  * The interface is QNX's own message header, <sys/rpi_gpio.h>, from
@@ -25,7 +25,14 @@
  *   pin_motor_pwm   DRV8871 IN1: PWM duty = belt speed (or plain on/off, motor_drive = onoff)
  *   pin_motor_dir   DRV8871 IN2: held low (forward). IN1 and IN2 both low = the motor coasts
  *   pin_servo       MG90S signal: 50 Hz PWM, servo_home_us or servo_divert_us
- *                   (or servo_drive = pulse: servo_thread times the pulses itself) */
+ *                   (or servo_drive = pulse: servo_thread times the pulses itself)
+ *
+ * plant = bench (the bench rig: the belt simulated, these pins real):
+ *   pin_motor_pwm   an LED with a 330 ohm resistor, on/off: lit = motor on
+ *   pin_servo       the MG90S, as above
+ *   pin_arrival, pin_gate_beam   as above; lineplant starts a simulated box at a
+ *                   real arrival break and logs a real gate break
+ *   no encoder and no pin_motor_dir (there is no DRV8871) */
 #include "pi_io.h"
 #include <math.h>
 #include <stdatomic.h>
@@ -220,10 +227,13 @@ int pi_io_open(const struct line_cfg *c, char *err, size_t errlen)
     gfd = open("/dev/gpio/msg", O_RDWR);
     if (gfd == -1) FAIL("open /dev/gpio/msg: %s (is rpi_gpio running? pidin -f a | grep gpio)", strerror(errno));
 
-    /* motor first, so it is off before anything else happens. IN2 low, IN1 off. */
-    if (set_output(c->pin_motor_dir, 0) == -1) FAIL("motor IN2 (GPIO %d) as output: %s", c->pin_motor_dir, strerror(errno));
+    /* motor first, so it is off before anything else happens. IN2 low, IN1 off.
+     * On the bench the motor is an LED, driven on/off: one clean edge when it
+     * goes off, for the logic analyzer. */
+    if (!c->plant_bench && set_output(c->pin_motor_dir, 0) == -1)
+        FAIL("motor IN2 (GPIO %d) as output: %s", c->pin_motor_dir, strerror(errno));
     motor_pwm = 0;
-    if (!c->motor_onoff) {
+    if (!c->motor_onoff && !c->plant_bench) {
         /* [unverified] GPIO 19 is RP1 PWM channel 4 with its own range, so the
          * motor's frequency does not disturb the servo's (GPIO 18, channel 3) */
         if (pwm_setup(c->pin_motor_pwm, (unsigned)c->motor_pwm_hz, MOTOR_RANGE) == 0 && pwm_duty(c->pin_motor_pwm, 0) == 0)
@@ -233,7 +243,7 @@ int pi_io_open(const struct line_cfg *c, char *err, size_t errlen)
                     c->pin_motor_pwm, strerror(errno));
     }
     if (!motor_pwm && set_output(c->pin_motor_pwm, 0) == -1)
-        FAIL("motor IN1 (GPIO %d) as output: %s", c->pin_motor_pwm, strerror(errno));
+        FAIL("%s (GPIO %d) as output: %s", c->plant_bench ? "motor light" : "motor IN1", c->pin_motor_pwm, strerror(errno));
     last_motor_duty = 0;
 
     /* gate home */
@@ -254,8 +264,9 @@ int pi_io_open(const struct line_cfg *c, char *err, size_t errlen)
     }
     last_gate = 0;
 
-    /* inputs and their edge pulses */
-    if (input(c->pin_encoder_a) == -1) FAIL("encoder A (GPIO %d) as input: %s", c->pin_encoder_a, strerror(errno));
+    /* inputs and their edge pulses (the bench has no encoder) */
+    if (!c->plant_bench && input(c->pin_encoder_a) == -1)
+        FAIL("encoder A (GPIO %d) as input: %s", c->pin_encoder_a, strerror(errno));
     if (input(c->pin_arrival) == -1) FAIL("arrival beam (GPIO %d) as input: %s", c->pin_arrival, strerror(errno));
     if (input(c->pin_gate_beam) == -1) FAIL("gate beam (GPIO %d) as input: %s", c->pin_gate_beam, strerror(errno));
     atomic_store(&arrival_blocked, blocked(read_pin(c->pin_arrival)));
@@ -265,17 +276,22 @@ int pi_io_open(const struct line_cfg *c, char *err, size_t errlen)
     if (ev_chid == -1 || ev_coid == -1) FAIL("edge channel: %s", strerror(errno));
     int rc = start_thread(edge_thread, EDGE_PRIO);
     if (rc) FAIL("edge thread: %s", strerror(rc));
-    if (add_event(c->pin_encoder_a, RPI_EVENT_EDGE_RISING, EV_ENCODER) == -1)
+    if (!c->plant_bench && add_event(c->pin_encoder_a, RPI_EVENT_EDGE_RISING, EV_ENCODER) == -1)
         FAIL("encoder edge events (GPIO %d): %s", c->pin_encoder_a, strerror(errno));
     if (add_event(c->pin_arrival, RPI_EVENT_EDGE_RISING | RPI_EVENT_EDGE_FALLING, EV_ARRIVAL) == -1)
         FAIL("arrival beam edge events (GPIO %d): %s", c->pin_arrival, strerror(errno));
     if (add_event(c->pin_gate_beam, RPI_EVENT_EDGE_RISING | RPI_EVENT_EDGE_FALLING, EV_GATE) == -1)
         FAIL("gate beam edge events (GPIO %d): %s", c->pin_gate_beam, strerror(errno));
 
-    snprintf(describe, sizeof describe, "motor GPIO %d %s, servo GPIO %d %s, encoder GPIO %d, beams GPIO %d/%d",
-             c->pin_motor_pwm, motor_pwm ? "PWM (rpi_gpio)" : "on/off", c->pin_servo,
-             servo_pwm ? "PWM (rpi_gpio)" : "pulses timed by lineplant", c->pin_encoder_a, c->pin_arrival,
-             c->pin_gate_beam);
+    if (c->plant_bench)
+        snprintf(describe, sizeof describe, "motor light GPIO %d on/off, servo GPIO %d %s, beams GPIO %d/%d",
+                 c->pin_motor_pwm, c->pin_servo, servo_pwm ? "PWM (rpi_gpio)" : "pulses timed by lineplant",
+                 c->pin_arrival, c->pin_gate_beam);
+    else
+        snprintf(describe, sizeof describe, "motor GPIO %d %s, servo GPIO %d %s, encoder GPIO %d, beams GPIO %d/%d",
+                 c->pin_motor_pwm, motor_pwm ? "PWM (rpi_gpio)" : "on/off", c->pin_servo,
+                 servo_pwm ? "PWM (rpi_gpio)" : "pulses timed by lineplant", c->pin_encoder_a, c->pin_arrival,
+                 c->pin_gate_beam);
     return 0;
 }
 
@@ -317,7 +333,7 @@ int pi_io_safe(void)
     if (gfd == -1) return 1;
     int fails = 0;
     if (set_motor(0) == -1) fails++;
-    if (write_pin(cfg->pin_motor_dir, 0) == -1) fails++;
+    if (!cfg->plant_bench && write_pin(cfg->pin_motor_dir, 0) == -1) fails++;
     if (set_gate(0) == -1) fails++;
     last_motor_duty = fails ? -1 : 0;
     last_gate = fails ? -1 : 0;

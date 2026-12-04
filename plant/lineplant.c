@@ -28,6 +28,11 @@
  * the gate command and at the gate beam) stays the same. When the runtime's
  * connection closes, io_close writes motor off and gate home to the pins
  * itself, before it replies; it does not wait for the next tick.
+ * plant = bench (the bench rig) keeps the simulated belt and boxes and drives
+ * the Pi's real outputs: the motor output lights an LED, the gate output drives
+ * the servo, and io_close writes them safe the same way. A real arrival-beam
+ * break starts a simulated box at the arrival beam (echo box works too); a real
+ * gate-beam break is logged only.
  * Maintenance, only while no runtime is connected (qnx/calibrate.sh):
  *   echo jog=<ms> > /dev/plc             run the belt for <ms>
  *   echo swing=<ms> > /dev/plc           swing the gate out for <ms>
@@ -200,6 +205,50 @@ static void pi_tick(int motor, int gate, int slow, int64_t t)
     s->gate_beam = in.gate_beam;
 }
 
+/* plant = bench: the belt, the encoder and the boxes are simulated exactly as in
+ * sim_tick; the outputs and the beams are the Pi's real pins. The motor output
+ * lights the LED, the gate output drives the servo. A real arrival-beam break
+ * starts a simulated box at the arrival beam; a real gate-beam break is logged
+ * and moves nothing. The PLC sees the simulated beams, so the rungs act on the
+ * same box the simulated belt carries. */
+static void bench_tick(int motor, int gate, int slow, double dt, int64_t t)
+{
+    const struct line_cfg *c = &s->cfg;
+    static int started;
+    static uint32_t seen_arrival, seen_gate;
+    static int64_t last_arrival_ns, last_gate_ns;
+    const int64_t holdoff = (int64_t)c->beam_holdoff_ms * 1000000LL;
+    s->duty_pct = motor ? 100 : 0;
+    s->gpio_errors += (uint32_t)pi_io_outputs(motor, 100, gate);
+
+    struct pi_inputs in;
+    pi_io_inputs(&in);
+    if (!started) { started = 1; seen_arrival = in.arrival_edges; seen_gate = in.gate_edges; }
+    /* several breaks inside one tick, or a hand that bounces in the beam within
+     * beam_holdoff_ms, start one box */
+    if (seen_arrival != in.arrival_edges) {
+        seen_arrival = in.arrival_edges;
+        if (!last_arrival_ns || t - last_arrival_ns >= holdoff) {
+            last_arrival_ns = t;
+            struct line_box *b = add_box();
+            b->pos_mm = 0;
+            s->real_arrival_breaks++;
+            line_event(s, "plant", "Box %d started by the real arrival beam", b->id);
+        }
+    }
+    if (seen_gate != in.gate_edges) {
+        seen_gate = in.gate_edges;
+        if (!last_gate_ns || t - last_gate_ns >= holdoff) {
+            last_gate_ns = t;
+            s->real_gate_breaks++;
+            line_event(s, "plant", "Real gate beam broken (logged only)");
+        }
+    }
+    s->real_arrival = in.arrival;
+    s->real_gate = in.gate_beam;
+    sim_tick(motor, slow, dt);
+}
+
 static void tick(double dt, int64_t t)
 {
     const struct line_cfg *c = &s->cfg;
@@ -260,7 +309,8 @@ static void tick(double dt, int64_t t)
             if (b->id && b->on_belt && b->result == BOX_PENDING && b->pos_mm >= c->slow_at_mm && b->pos_mm <= G + W)
                 slow = 1;
         }
-    if (c->plant_pi) pi_tick(motor, gate, slow, t);
+    if (c->plant_bench) bench_tick(motor, gate, slow, dt, t);
+    else if (c->plant_pi) pi_tick(motor, gate, slow, t);
     else sim_tick(motor, slow, dt);
     /* the first tick after a safe latch: when the plant itself acted on it (in
      * simulation, the belt stops moving here); linekill reports it */
@@ -359,8 +409,8 @@ static void ocb_free(struct plc_ocb *o) { free(o); }
 static iofunc_funcs_t ocb_funcs = { .nfuncs = _IOFUNC_NFUNCS, .ocb_calloc = ocb_calloc, .ocb_free = ocb_free };
 static iofunc_mount_t mountpoint = { .funcs = &ocb_funcs };
 
-/* plant = pi: motor off and gate home, written to the pins from here, not at the
- * next tick. Called with mx held, so the tick cannot write in between. */
+/* plant = pi or bench: motor off and gate home, written to the pins from here,
+ * not at the next tick. Called with mx held, so the tick cannot write in between. */
 static void pins_safe(void)
 {
     if (!s->cfg.plant_pi) return;
@@ -393,7 +443,7 @@ static int io_close(resmgr_context_t *ctp, void *reserved, struct plc_ocb *ocb)
                 forced = 1;
             }
             s->plc_state = PLC_FAULT;
-            pins_safe();              /* on the Pi: motor off and gate home on the pins, now */
+            pins_safe();              /* on the Pi (pi or bench): motor off and gate home on the pins, now */
         }
         pthread_mutex_unlock(&mx);
         if (forced)
@@ -472,15 +522,22 @@ static size_t render(char *b, size_t cap)
     size_t o = 0;
 #define P(...) do { if (o < cap) o += (size_t)snprintf(b + o, cap - o, __VA_ARGS__); } while (0)
     pthread_mutex_lock(&mx);
-    if (s->cfg.plant_pi) P("plant           Raspberry Pi 5 GPIO: %s; %u GPIO messages refused\n", pi_io_describe(), s->gpio_errors);
+    if (s->cfg.plant_bench)
+        P("plant           bench rig: belt simulated; real pins on the Raspberry Pi 5 GPIO: %s; %u GPIO messages refused\n",
+          pi_io_describe(), s->gpio_errors);
+    else if (s->cfg.plant_pi) P("plant           Raspberry Pi 5 GPIO: %s; %u GPIO messages refused\n", pi_io_describe(), s->gpio_errors);
     else P("plant           simulated\n");
+    if (s->cfg.plant_bench)
+        P("real beams      arrival %s, gate %s; %u arrival breaks started a box, %u gate breaks logged\n",
+          s->real_arrival ? "blocked" : "clear", s->real_gate ? "blocked" : "clear", s->real_arrival_breaks,
+          s->real_gate_breaks);
     P("arrival beam    %s\n", s->arrival ? "blocked" : "clear");
     P("gate beam       %s\n", s->gate_beam ? "blocked" : "clear");
     P("run switch      %s\n", s->run_switch ? "on" : "off");
     P("encoder         %u counts (%.1f mm)\n", s->encoder, s->belt_pos_mm);
     P("belt motor      %s\n", s->motor_out ? "on" : "off");
     P("belt speed      %.0f mm/s\n", s->speed_mm_s);
-    if (s->cfg.plant_pi) P("motor duty      %.0f %%\n", s->duty_pct);
+    if (s->cfg.plant_pi && !s->cfg.plant_bench) P("motor duty      %.0f %%\n", s->duty_pct);
     P("gate            %s\n", s->gate_out ? "divert" : "home");
     if (s->gate_fired_valid) P("gate fired at   %.0f mm (gate at %.0f mm)\n", s->gate_fired_at_mm, s->cfg.sensor_to_gate_mm);
     if (s->beam_to_beam_mm > 0) P("beam to beam    %.1f mm (last box, by encoder)\n", s->beam_to_beam_mm);
@@ -517,8 +574,9 @@ static int command(char *k)
     int rc = EOK;
     pthread_mutex_lock(&mx);
     if (!strcmp(k, "box")) {
-        /* on the Pi a box is real: it is tracked from the arrival beam */
-        if (s->cfg.plant_pi) { pthread_mutex_unlock(&mx); return EINVAL; }
+        /* plant = pi: a box is real, tracked from the arrival beam. plant = bench
+         * takes it as well as a real arrival break */
+        if (s->cfg.plant_pi && !s->cfg.plant_bench) { pthread_mutex_unlock(&mx); return EINVAL; }
         struct line_box *b = add_box();
         pthread_mutex_unlock(&mx);
         line_event(s, "plant", "Box %d placed on the belt", b->id);
@@ -620,7 +678,7 @@ int main(int argc, char **argv)
     if (s->cfg.plant_pi) {
         char err[256];
         if (pi_io_open(&s->cfg, err, sizeof err) == -1) {
-            fprintf(stderr, "lineplant: plant = pi: %s\n", err);
+            fprintf(stderr, "lineplant: plant = %s: %s\n", line_plant_name(&s->cfg), err);
             pi_io_safe();
             return 1;
         }
@@ -663,7 +721,8 @@ int main(int argc, char **argv)
 
     line_event(s, "plant", "Line up: gate at %.0f mm, belt %.0f mm/s, %.3f mm/count",
                s->cfg.sensor_to_gate_mm, s->cfg.belt_speed_mm_s, s->cfg.mm_per_count);
-    if (s->cfg.plant_pi) line_event(s, "plant", "Pi 5 GPIO: %.80s", pi_io_describe());
+    if (s->cfg.plant_bench) line_event(s, "plant", "Bench rig, belt simulated. Pi 5 GPIO: %.50s", pi_io_describe());
+    else if (s->cfg.plant_pi) line_event(s, "plant", "Pi 5 GPIO: %.80s", pi_io_describe());
     if (!s->io_safe_on_close) line_event(s, "plant", "Safe on close is off (QNX_SAFE_ON_CLOSE=0)");
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
     for (;;) {

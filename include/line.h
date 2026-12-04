@@ -3,8 +3,10 @@
  * Processes:
  *   lineplant   the I/O owner. With plant = sim it is also the conveyor physics;
  *               with plant = pi it drives the Raspberry Pi 5's GPIO through QNX's
- *               rpi_gpio resource manager (plant/pi_io.c). It serves /dev/plc, a text
- *               view of the I/O image that also takes operator commands.
+ *               rpi_gpio resource manager (plant/pi_io.c); with plant = bench it
+ *               simulates the belt and drives the Pi's real outputs and beams (the
+ *               bench rig). It serves /dev/plc, a text view of the I/O image that
+ *               also takes operator commands.
  *   plc_main    OpenPLC Runtime v4. Its conveyor plugin copies the inputs from
  *               this block into the PLC image each scan and its outputs back.
  *   linesup     supervisor: spawns plc_main, watches it, latches safe outputs
@@ -34,7 +36,7 @@
 #define LINE_SHM      "/openplc_line"
 #define LINE_DEV      "/dev/plc"
 #define LINE_MAGIC    0x4f504c4eu   /* "OPLN" */
-#define LINE_VERSION  6
+#define LINE_VERSION  7
 #define LINE_NBOX     8
 #define LINE_NEV      32
 #define LINE_EVLEN    96
@@ -69,9 +71,14 @@ struct line_cfg {
     int    restart_delay_ms;
     int    runtime_priority;        /* SCHED_FIFO priority linesup spawns plc_main at */
 
-    /* plant backend: plant = sim (the simulated conveyor) or pi (Raspberry Pi 5
-     * GPIO); the environment variable PLANT overrides the file */
+    /* plant backend; the environment variable PLANT overrides the file:
+     *   sim    the simulated conveyor             plant_pi 0, plant_bench 0
+     *   pi     Raspberry Pi 5 GPIO, a real belt   plant_pi 1, plant_bench 0
+     *   bench  the bench rig: the belt simulated  plant_pi 1, plant_bench 1
+     *          on the Pi; LED (motor), gate servo and both beams real
+     * plant_pi means lineplant writes the Pi's pins, so the close path writes them */
     int    plant_pi;
+    int    plant_bench;
     /* Pi 5 wiring: BCM GPIO numbers (README "Wiring" has the header pins) */
     int    pin_encoder_a, pin_arrival, pin_gate_beam;
     int    pin_motor_pwm, pin_motor_dir, pin_servo;
@@ -82,6 +89,8 @@ struct line_cfg {
     double slow_duty_pct;           /* PWM duty for the slowdown (slow_speed_mm_s) */
     int    servo_pulse;             /* servo_drive = pulse: lineplant times the servo pulses itself */
     int    servo_hz, servo_home_us, servo_divert_us;
+    int    beam_holdoff_ms;         /* bench: a real beam break this soon after the last one is ignored */
+    int    pin_marker;              /* linekill -m raises it just before the kill (logic analyzer trigger) */
 };
 
 struct line_box {
@@ -124,6 +133,9 @@ struct line_state {
     int64_t  safe_applied_ns;         /* the end of the first plant tick that ran with the safe latch set: the simulated
                                        * belt (or, with plant = pi, the tick's own pin writes) took motor off and gate home */
     uint32_t gpio_errors;             /* plant = pi: GPIO messages rpi_gpio refused */
+    int32_t  real_arrival, real_gate; /* plant = bench: the real beams (1 = blocked); the PLC sees the simulated ones */
+    uint32_t real_arrival_breaks;     /* plant = bench: real arrival beam breaks that started a simulated box */
+    uint32_t real_gate_breaks;        /* plant = bench: real gate beam breaks (logged only) */
     int64_t  jog_until_ns;            /* maintenance (no runtime connected): motor on until then */
     int64_t  swing_until_ns;          /* maintenance: gate out until then */
     int64_t  swing_cmd_ns;            /* when the last maintenance swing was commanded */
@@ -247,6 +259,20 @@ static inline void line_event(struct line_state *s, const char *tag, const char 
     fflush(stdout);
 }
 
+/* plant = sim | pi | bench. Returns -1 (and leaves sim) for anything else. */
+static inline int line_plant_set(struct line_cfg *c, const char *v)
+{
+    int pi = !strcmp(v, "pi"), bench = !strcmp(v, "bench");
+    c->plant_pi = pi || bench;
+    c->plant_bench = bench;
+    return pi || bench || !strcmp(v, "sim") ? 0 : -1;
+}
+
+static inline const char *line_plant_name(const struct line_cfg *c)
+{
+    return c->plant_bench ? "bench" : c->plant_pi ? "pi" : "sim";
+}
+
 /* key = value lines; '#' starts a comment. Unknown keys are reported. */
 static inline int line_cfg_load(struct line_cfg *c, const char *path)
 {
@@ -259,7 +285,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
         .plant_pi = 0, .pin_encoder_a = 17, .pin_arrival = 22, .pin_gate_beam = 23, .pin_motor_pwm = 19,
         .pin_motor_dir = 26, .pin_servo = 18, .beam_blocked_level = 0, .motor_onoff = 0, .motor_pwm_hz = 1000,
         .motor_duty_pct = 70, .slow_duty_pct = 35, .servo_pulse = 0, .servo_hz = 50, .servo_home_us = 1000,
-        .servo_divert_us = 2000,
+        .servo_divert_us = 2000, .beam_holdoff_ms = 300, .pin_marker = 24,
     };
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "config %s: %s (using defaults)\n", path, strerror(errno)); return -1; }
@@ -280,8 +306,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
         else if (!strcmp(k, "runtime_priority")) c->runtime_priority = (int)d;
         else if (!strcmp(k, "resume_after_restart")) c->resume_auto = !strcmp(v, "auto");
         else if (!strcmp(k, "plant")) {
-            if (strcmp(v, "sim") && strcmp(v, "pi")) fprintf(stderr, "config %s: plant = %s (sim or pi)\n", path, v);
-            c->plant_pi = !strcmp(v, "pi");
+            if (line_plant_set(c, v) == -1) fprintf(stderr, "config %s: plant = %s (sim, pi or bench)\n", path, v);
         }
         else if (!strcmp(k, "motor_drive")) c->motor_onoff = !strcmp(v, "onoff");
         else if (!strcmp(k, "servo_drive")) c->servo_pulse = !strcmp(v, "pulse");
@@ -289,6 +314,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
 #define I(name) else if (!strcmp(k, #name)) c->name = (int)d
         I(pin_encoder_a); I(pin_arrival); I(pin_gate_beam); I(pin_motor_pwm); I(pin_motor_dir); I(pin_servo);
         I(beam_blocked_level); I(motor_pwm_hz); I(servo_hz); I(servo_home_us); I(servo_divert_us);
+        I(beam_holdoff_ms); I(pin_marker);
 #undef I
         else fprintf(stderr, "config %s: unknown key %s\n", path, k);
 #undef K
@@ -297,11 +323,11 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
     return 0;
 }
 
-/* PLANT=sim|pi in the environment overrides plant in the file. */
+/* PLANT=sim|pi|bench in the environment overrides plant in the file. */
 static inline void line_cfg_env(struct line_cfg *c)
 {
     const char *p = getenv("PLANT");
-    if (p && *p) c->plant_pi = !strcmp(p, "pi");
+    if (p && *p && line_plant_set(c, p) == -1) fprintf(stderr, "PLANT=%s: sim, pi or bench\n", p);
 }
 
 static inline const char *plc_state_name(int s)

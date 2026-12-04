@@ -142,9 +142,15 @@ build/bin/gpiotool: $(QNX_DIR)/tools/gpiotool.c | rpi_gpio_ready
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) $(PI_FLAGS) -o $@ $< -lm
 
-build/bin/linesup build/bin/linekill: build/bin/%: $(REPO_ROOT)/supervisor/%.c $(REPO_ROOT)/include/line.h
+build/bin/linesup: $(REPO_ROOT)/supervisor/linesup.c $(REPO_ROOT)/include/line.h
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) $(LINE_INC) -o $@ $< -lsocket
+
+# linekill -m writes the analyzer marker pin through rpi_gpio: Pi build only.
+build/bin/linekill: $(REPO_ROOT)/supervisor/linekill.c $(REPO_ROOT)/include/line.h | $(if $(PI_ON),rpi_gpio_ready)
+	@mkdir -p $(dir $@)
+	$(CC_Q) $(QFLAGS) $(LINE_INC) $(PI_FLAGS) -o $@ $< -lsocket
+
 
 build/bin/hmi-server: $(REPO_ROOT)/hmi-server/hmi_server.c $(REPO_ROOT)/include/line.h
 	@mkdir -p $(dir $@)

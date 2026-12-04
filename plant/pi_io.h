@@ -1,12 +1,16 @@
-/* lineplant's Raspberry Pi 5 I/O backend (plant = pi), in plant/pi_io.c.
+/* lineplant's Raspberry Pi 5 I/O backend (plant = pi and plant = bench), in plant/pi_io.c.
  *
  * Every pin goes through QNX's rpi_gpio resource manager, which the Pi 5 quick
  * start image runs at /dev/gpio: one connection to /dev/gpio/msg, _IO_MSG
  * messages for setup, reads, writes and PWM, and a registered sigevent pulse
  * per input edge. lineplant is the only process that writes these pins.
  *
+ * plant = bench (the bench rig) uses the same backend without the encoder and the
+ * DRV8871's IN2: the motor output drives an LED on/off, and the beams are read
+ * but only start or log simulated boxes (plant/lineplant.c, bench_tick).
+ *
  * Built only with PLANT_PI (the aarch64le build, qnx/common.mk). Without it the
- * stubs below make plant = pi fail at start with a clear message. */
+ * stubs below make plant = pi and plant = bench fail at start with a clear message. */
 #ifndef OPENPLC_QNX_PI_IO_H
 #define OPENPLC_QNX_PI_IO_H
 
@@ -24,7 +28,9 @@ struct pi_inputs {
 
 #ifdef PLANT_PI
 /* Open /dev/gpio/msg, set up the pins and start the edge thread. Returns 0, or
- * -1 with the reason in err. Outputs start safe: motor off, gate home. */
+ * -1 with the reason in err. Outputs start safe: motor off, gate home. With
+ * c->plant_bench: no encoder, no IN2, and the motor pin is a plain on/off output
+ * (the LED). */
 int  pi_io_open(const struct line_cfg *c, char *err, size_t errlen);
 /* A snapshot of the inputs. Called from the 1 ms tick; every 10th call also
  * reads the beam levels, in case an edge pulse was lost. */
