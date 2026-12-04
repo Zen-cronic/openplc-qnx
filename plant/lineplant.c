@@ -262,6 +262,9 @@ static void tick(double dt, int64_t t)
         }
     if (c->plant_pi) pi_tick(motor, gate, slow, t);
     else sim_tick(motor, slow, dt);
+    /* the first tick after a safe latch: when the plant itself acted on it (in
+     * simulation, the belt stops moving here); linekill reports it */
+    if (s->safe_latch && !motor && !gate && s->safe_applied_ns < s->safe_ns) s->safe_applied_ns = line_now_ns();
     enc_hist[nh++ % SPEED_WIN] = s->encoder;
     if (nh >= SPEED_WIN)
         s->speed_mm_s = (uint32_t)(s->encoder - enc_hist[nh % SPEED_WIN]) * c->mm_per_count * (1000.0 / (SPEED_WIN - 1));

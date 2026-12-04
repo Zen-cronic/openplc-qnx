@@ -2,9 +2,12 @@
  * took to go safe, from the timestamps in the shared block, and say which path
  * did it: lineplant's /dev/plc close handler or the supervisor.
  *   linekill [-s KILL|TERM] [-w ms]
- * Prints the fault -> outputs-safe time. With -w it then waits up to <ms> for
- * the restarted runtime to scan and prints that time too. With plant = pi it
- * also prints when lineplant had written motor off and gate home to the pins.
+ * Prints the kill -> safe-latch time: the moment the safe latch was set and the
+ * motor and gate output values in the shared block were cleared. Then the time
+ * the plant's next tick acted on them (in simulation, when the belt stops
+ * moving). With plant = pi it also prints when lineplant had written motor off
+ * and gate home to the pins. With -w it then waits up to <ms> for the restarted
+ * runtime to scan and prints that time too.
  * Timings are our own QEMU or Pi numbers, for internal use. */
 #include "line.h"
 #include <signal.h>
@@ -40,6 +43,12 @@ int main(int argc, char **argv)
                    s->pins_safe_ok ? "accepted" : "REFUSED one or more of");
         else printf("pins NOT written by lineplant within 100 ms\n");
     }
+    while (s->safe_applied_ns < safe_ns && line_now_ns() - t0 < 100000000LL) usleep(100);
+    if (s->safe_applied_ns >= safe_ns)
+        printf("%s %.3f ms after the kill, by the plant's first 1 ms tick after the latch\n",
+               s->cfg.plant_pi ? "plant tick ran with motor off and gate home" : "simulated belt stopped (motor off applied)",
+               (s->safe_applied_ns - t0) / 1e6);
+    else printf("plant tick did NOT apply the safe state within 100 ms\n");
     if (!wait_ms) return 0;
     while (line_now_ns() - t0 < (int64_t)wait_ms * 1000000LL) {
         if (s->child_pid > 0 && s->child_pid != pid && s->running_ns > t0) {

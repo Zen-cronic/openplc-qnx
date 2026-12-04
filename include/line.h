@@ -34,7 +34,7 @@
 #define LINE_SHM      "/openplc_line"
 #define LINE_DEV      "/dev/plc"
 #define LINE_MAGIC    0x4f504c4eu   /* "OPLN" */
-#define LINE_VERSION  5
+#define LINE_VERSION  6
 #define LINE_NBOX     8
 #define LINE_NEV      32
 #define LINE_EVLEN    96
@@ -121,6 +121,8 @@ struct line_state {
     double   duty_pct;                /* plant = pi: the motor PWM duty applied */
     int64_t  pins_safe_ns;            /* plant = pi: when lineplant itself last wrote motor off and gate home to the pins */
     int32_t  pins_safe_ok;            /* 1 if rpi_gpio accepted every one of those writes */
+    int64_t  safe_applied_ns;         /* the end of the first plant tick that ran with the safe latch set: the simulated
+                                       * belt (or, with plant = pi, the tick's own pin writes) took motor off and gate home */
     uint32_t gpio_errors;             /* plant = pi: GPIO messages rpi_gpio refused */
     int64_t  jog_until_ns;            /* maintenance (no runtime connected): motor on until then */
     int64_t  swing_until_ns;          /* maintenance: gate out until then */
