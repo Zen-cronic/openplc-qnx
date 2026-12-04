@@ -21,7 +21,14 @@
 #                      root's SSH key is in place (README, "On the Raspberry Pi 5").
 #   QNX_PI_KNOWN_HOSTS a separate known_hosts file for the Pi              default: $HOME/.ssh/known_hosts_qnxpi
 #   QNX_PI_DIR         where the line lives on the Pi                      default: /data/plc
-# and CPU becomes aarch64le, PLANT becomes pi.
+# and CPU becomes aarch64le, PLANT becomes pi unless it is set.
+#
+#   PLANT              what lineplant drives: sim (the simulated conveyor), pi (a real
+#                      belt: encoder, DRV8871, servo, beams) or bench (the bench rig:
+#                      the belt simulated on the Pi; the LED for the motor, the gate
+#                      servo and both beams real). pi and bench need QNX_BOARD=pi.
+#                      default: sim on the VM, pi on the Pi
+#   QNX_BOARD=pi PLANT=bench qnx/deploy.sh   writes plant = bench into the Pi's line.conf
 
 _qnx_env_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck disable=SC1091
@@ -46,6 +53,7 @@ pi)
     PLANT=${PLANT:-pi} ;;
 *)  echo "QNX_BOARD=$QNX_BOARD: vm or pi" >&2; exit 2 ;;
 esac
+case $PLANT in sim|pi|bench) ;; *) echo "PLANT=$PLANT: sim, pi or bench" >&2; exit 2 ;; esac
 OPENPLC_EDITOR=${OPENPLC_EDITOR:-$(command -v open-plc-editor 2>/dev/null || true)}
 
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10)

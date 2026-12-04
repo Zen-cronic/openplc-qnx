@@ -3,11 +3,12 @@
 #   close path on:  ...   lineplant's /dev/plc close handler (QNX_SAFE_ON_CLOSE=1)
 #   close path off: ...   the supervisor, after waitpid (QNX_SAFE_ON_CLOSE=0)
 #   qnx/close-path-ab.sh                 on the QEMU VM's simulated line
-#   QNX_BOARD=pi qnx/close-path-ab.sh    on the Raspberry Pi 5 and the real belt
+#   QNX_BOARD=pi qnx/close-path-ab.sh    on the Raspberry Pi 5 (plant = pi or bench, from the Pi's line.conf)
 # On the simulated line each number is kill -9 to the safe latch (motor and gate
 # values cleared; the simulated belt stops at the next 1 ms tick). On the Pi it is
 # kill -9 to the pins being written: by the close handler itself when the close
-# path is on, by the plant's next 1 ms tick when it is off.
+# path is on, by the plant's next 1 ms tick when it is off (on the bench rig that
+# tick also stops the simulated belt).
 # Each run restarts the line with gate_time, presses Start if needed, then kills
 # the runtime with bin/linekill. Afterwards the line is started again with the
 # close path on (STOP=1: stopped instead). Everything else goes to stderr.

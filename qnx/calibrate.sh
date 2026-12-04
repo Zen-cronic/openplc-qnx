@@ -13,6 +13,9 @@
 #     infeed   belt length before the arrival beam, and belt length: tape measure
 #   qnx/calibrate.sh travel gate     only those steps
 #   qnx/calibrate.sh set key=value…  write keys without measuring (e.g. what pi-check suggests)
+#   PLANT=bench qnx/calibrate.sh     the bench rig: only the servo step (its home and divert
+#                                    pulse widths). The belt is simulated there, so turns,
+#                                    travel, swing, gate and infeed do not apply
 #
 # Each step writes its keys into config/line.conf as it goes ("[measure]" becomes
 # "[measured <date>]") and lineplant restarts with the new file, so later steps
@@ -63,12 +66,12 @@ EOF
     printf '  line.conf: %s = %s\n' "$1" "$2"
 }
 
-# Copy the file to the target (plant = pi on the Pi) and restart lineplant alone
+# Copy the file to the target (plant = pi or bench on the Pi) and restart lineplant alone
 # with it: no runtime, so jog= and swing= work. $1 = a file other than $CONF.
 plant() {
     local f=${1:-$CONF} tmp="$ROOT/build/calibrate.conf"
     mkdir -p "$ROOT/build"
-    if [ "$PLANT" = pi ]; then sed 's/^plant = sim/plant = pi/' "$f" > "$tmp"; else cp "$f" "$tmp"; fi
+    if [ "$PLANT" != sim ]; then sed "s/^plant = sim/plant = $PLANT/" "$f" > "$tmp"; else cp "$f" "$tmp"; fi
     scp -q "${SSH_OPTS[@]}" "$tmp" "$T:$D/run/calibrate.conf"
     r "slay -f -s KILL linesup hmi-server 2>/dev/null; slay -f -s KILL plc_main 2>/dev/null; slay -f -s TERM lineplant 2>/dev/null; sleep 0.5
 rm -f /dev/shmem/openplc_line; export LD_LIBRARY_PATH=$D/lib
@@ -222,7 +225,12 @@ if [ "${1:-}" = set ]; then
     for kv in "$@"; do set_key "${kv%%=*}" "${kv#*=}"; done
     exit 0
 fi
-STEPS=${*:-turns travel servo swing gate infeed}
+if [ "$PLANT" = bench ]; then
+    STEPS=${*:-servo}
+    for s in $STEPS; do
+        [ "$s" = servo ] || { echo "PLANT=bench: the belt is simulated on the bench rig, so only the servo step applies (not $s)"; exit 2; }
+    done
+else STEPS=${*:-turns travel servo swing gate infeed}; fi
 for s in $STEPS; do declare -F "step_$s" >/dev/null || { echo "unknown step $s (turns travel servo swing gate infeed, or set)"; exit 2; }; done
 [ "$QNX_BOARD" = pi ] && qnx_root
 r "test -x bin/lineplant" || { echo "the line is not deployed on $T: run QNX_BOARD=$QNX_BOARD qnx/deploy.sh"; exit 1; }
@@ -234,6 +242,14 @@ echo
 echo "Changes to $CONF (the old file is $ROOT/build/line.conf.before-calibrate):"
 diff "$ROOT/build/line.conf.before-calibrate" "$CONF" || true
 [ "$CONF" = "$ROOT/config/line.conf" ] || exit 0
+if [ "$PLANT" = bench ]; then
+    # The rungs carry no servo numbers: only the Pi's line.conf needs the new end points.
+    echo
+    NEXT="QNX_BOARD=$QNX_BOARD PLANT=bench qnx/deploy.sh"
+    echo "To put the servo's end points on the Pi:  $NEXT"
+    if confirm "Run that now?"; then (cd "$ROOT" && eval "$NEXT" </dev/null); fi
+    exit 0
+fi
 echo
 echo "The rung programs carry sensor_to_gate_mm, belt_speed_mm_s, mm_per_count and gate_swing_ms"
 echo "as constants. To rebuild them and put everything on the target:"

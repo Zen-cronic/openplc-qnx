@@ -1,8 +1,22 @@
 #!/bin/bash
-# First-boot smoke test of the Raspberry Pi 5 and the conveyor's wiring, from
-# this machine. Wire the Pi as in the README's "Wiring" table first. Each step
-# says PASS or FAIL; anything that moves asks first.
+# First-boot smoke test of the Raspberry Pi 5 and its wiring, from this machine.
+# Wire the Pi as in the README's "Bench wiring" table first. Each step says PASS,
+# FAIL or SKIP; anything that moves asks first.
 #
+# PLANT=bench (the bench rig: the belt simulated, the LED, servo and beams real):
+#   1  target     as below
+#   2  gpio       as below
+#   3  output     the LED on GPIO 19 (the motor's stand-in) blinks 3 times
+#   4  inputs     both break-beams read clear, then blocked by your hand
+#   5  encoder    SKIP: the bench has no encoder (the belt is simulated)
+#   6  servo      as below
+#   7  kill       the line runs with the LED lit; you break the gate beam once (logged
+#                 only) and the arrival beam once (it starts a simulated box); the
+#                 runtime is terminated while the gate is out (linekill -g -m); the
+#                 close path writes the LED off and the servo home
+#   8  (KILL_PLANT=1) lineplant itself SIGKILLed while the LED is lit: is it still lit?
+#
+# Without PLANT (or PLANT=pi), the physical belt:
 #   1  target     the Pi answers on SSH, runs QNX on aarch64, and as which user
 #   2  gpio       QNX's GPIO resource manager is there (/dev/gpio/msg) and answers
 #   3  output     one output toggles: DRV8871 IN1 high for 0.3 s, the belt twitches
@@ -12,7 +26,7 @@
 #   7  kill       the line runs; the runtime is killed; lineplant's close path writes
 #                 motor off and gate home, and the encoder stops counting
 #
-#   qnx/pi-check.sh              steps 1 to 7
+#   qnx/pi-check.sh              steps 1 to 7 (PLANT=bench qnx/pi-check.sh for the bench rig)
 #   qnx/pi-check.sh 4 5          only those steps (1 and 2 always run)
 #   KILL_PLANT=1                 also step 8: SIGKILL lineplant itself while the belt
 #                                jogs, to see what QNX's rpi_gpio does with the pins of
@@ -39,6 +53,8 @@ confirm() { case $(ask "$1 [y/N]") in y|Y|yes) return 0 ;; *) return 1 ;; esac; 
 RESULTS=()
 pass() { echo "  PASS  $1"; RESULTS+=("PASS  $1"); }
 fail() { echo "  FAIL  $1"; RESULTS+=("FAIL  $1"); }
+skip() { echo "  SKIP  $1"; RESULTS+=("SKIP  $1"); }
+BENCH=0; [ "$PLANT" = bench ] && BENCH=1
 note() { echo "        $1"; }
 SUGGEST=()
 
@@ -49,9 +65,10 @@ LINE_UP=0
 GT_READY=0
 
 # Whatever happens, leave the motor off: the line's own stop if it was started,
-# otherwise both DRV8871 inputs low through gpiotool.
+# otherwise both DRV8871 inputs low (on the bench, the LED off) through gpiotool.
 cleanup() {
     if [ $LINE_UP = 1 ]; then "$ROOT/qnx/line-up.sh" stop </dev/null >/dev/null 2>&1 || true
+    elif [ $GT_READY = 1 ] && [ $BENCH = 1 ]; then r "$G out $IN1 0" >/dev/null 2>&1 || true
     elif [ $GT_READY = 1 ]; then r "$G out $IN1 0; $G out $IN2 0" >/dev/null 2>&1 || true; fi
 }
 trap cleanup EXIT
@@ -98,6 +115,7 @@ step2() {
 need_gt() { [ $GT_READY = 1 ] || { fail "$1: needs step 2 (gpiotool on the Pi)"; return 1; }; }
 
 step3() {
+    [ $BENCH = 1 ] && { step3_bench; return; }
     echo "== 3  output: GPIO $IN1 (DRV8871 IN1) high for 0.3 s, IN2 (GPIO $IN2) held low"
     need_gt output || return
     note "With the 12 V supply on, the belt twitches forward. Hands clear."
@@ -111,6 +129,18 @@ step3() {
     else fail "output: rpi_gpio refused: $out"; fi
 }
 
+step3_bench() {
+    echo "== 3  output: the motor light (the LED on GPIO $IN1, header pin 35) blinks 3 times"
+    need_gt output || return
+    confirm "Blink it now?" || { fail "output: skipped"; return; }
+    local out
+    if out=$(r "$G out $IN1 0 && $G bump $IN1 400 && sleep 0.3 && $G bump $IN1 400 && sleep 0.3 && $G bump $IN1 400 && $G fn $IN1" 2>&1); then
+        echo "$out" | sed 's/^/        /'
+        if confirm "Did the LED blink 3 times?"; then pass "output: GPIO $IN1 toggles the LED"
+        else fail "output: rpi_gpio took the writes but the LED stayed dark: check GPIO $IN1 -> header pin 35 -> 330 ohm -> LED long leg, short leg -> GND (pin 39)"; fi
+    else fail "output: rpi_gpio refused: $out"; fi
+}
+
 read_beam() { r "$G in $1 up" 2>/dev/null | tail -1; }
 
 step4() {
@@ -121,7 +151,8 @@ step4() {
         [ $name = arrival ] && pin=$ARR || pin=$GB
         ask "Clear the $name beam (nothing in it) and press Enter." >/dev/null
         c=$(read_beam "$pin")
-        ask "Block the $name beam with a box and press Enter." >/dev/null
+        if [ $BENCH = 1 ]; then ask "Block the $name beam with your hand (or a card) and press Enter." >/dev/null
+        else ask "Block the $name beam with a box and press Enter." >/dev/null; fi
         b=$(read_beam "$pin")
         note "$name beam: clear reads ${c:-?}, blocked reads ${b:-?}"
         if [ -z "$c" ] || [ -z "$b" ]; then fail "inputs: rpi_gpio refused a read on GPIO $pin"
@@ -136,6 +167,7 @@ step4() {
 }
 
 step5() {
+    if [ $BENCH = 1 ]; then echo "== 5  encoder"; skip "encoder: none on the bench rig (the belt is simulated)"; return; fi
     echo "== 5  encoder: channel A (GPIO $ENC), rising edges"
     need_gt encoder || return
     note "The motor is off. Turn the drive roller by hand, forward, steadily, for the 10 s count."
@@ -152,7 +184,8 @@ step5() {
 step6() {
     echo "== 6  servo: GPIO $SERVO, 50 Hz, home $HOME_US us -> divert $DIV_US us -> home"
     need_gt servo || return
-    note "Servo on 5 V with ground shared with the Pi. Fingers out of the paddle's path."
+    note "Servo on its own 5 V 2 A supply (barrel jack), ground shared with the Pi; never the Pi's 5 V pins."
+    note "Fingers out of the arm's path."
     confirm "Sweep it now?" || { fail "servo: skipped"; return; }
     local out
     if out=$(r "$G servo $SERVO $HOME_US $DIV_US $HOME_US" 2>&1) && confirm "Did the paddle swing out and back?"; then
@@ -172,6 +205,7 @@ dev() { r "cat /dev/plc" 2>/dev/null; }
 encoder_now() { dev | sed -n 's/^encoder *\([0-9]*\).*/\1/p'; }
 
 step7() {
+    [ $BENCH = 1 ] && { step7_bench; return; }
     echo "== 7  kill: the runtime dies; lineplant's close path writes the pins safe"
     if [ "${UID_T:-}" != 0 ]; then fail "kill: needs root on the Pi (QNX_PI_USER=root; README, \"On the Raspberry Pi 5\")"; return; fi
     if ! r "test -x $D/bin/lineplant && grep -q '^plant = pi' $D/config/line.conf"; then
@@ -208,7 +242,63 @@ step7() {
     LINE_UP=0
 }
 
+# kill_ok <linekill output>: the checks steps 7 and 7-bench share
+kill_ok() {
+    echo "$1" | grep -q 'by lineplant, /dev/plc close' && pass "kill: outputs latched safe by lineplant's close path ($(echo "$1" | sed -n 's/.*outputs safe \([0-9.]*\) ms later.*/\1/p') ms after the kill)" \
+        || fail "kill: not made safe by the close path"
+    echo "$1" | grep -q 'pins written safe .* accepted' && pass "kill: motor off and gate home written to the pins ($(echo "$1" | sed -n 's/^pins written safe \([0-9.]*\) ms.*/\1/p') ms after the kill)" \
+        || fail "kill: the pins were not written, or rpi_gpio refused a write"
+}
+
+step7_bench() {
+    echo "== 7  kill (bench): the runtime dies while the gate is out; the close path writes the LED off and the servo home"
+    if [ "${UID_T:-}" != 0 ]; then fail "kill: needs root on the Pi (QNX_PI_USER=root; README, \"On the Raspberry Pi 5\")"; return; fi
+    if ! r "test -x $D/bin/lineplant && grep -q '^plant = bench' $D/config/line.conf"; then
+        note "the line is not deployed for the bench rig yet"
+        confirm "Build and deploy it now (QNX_BOARD=pi PLANT=bench qnx/deploy.sh)?" || { fail "kill: not deployed"; return; }
+        "$ROOT/qnx/deploy.sh" </dev/null || { fail "kill: deploy failed"; return; }
+    fi
+    note "The line runs under the PLC (gate_time): the LED lights, the servo swings for each box. Fingers clear."
+    confirm "Start the line now?" || { fail "kill: skipped"; return; }
+    LINE_UP=1
+    "$ROOT/qnx/line-up.sh" start gate_time </dev/null | sed 's/^/        /'
+    local kl a0 a1 g0 g1
+    for _ in $(seq 1 30); do dev | grep -q '^belt motor *on' && dev | grep -q '^plc *RUNNING' && break; sleep 0.5; done
+    dev | grep -E '^(plant|real beams|plc|belt motor|outputs owner)' | sed 's/^/        /'
+    confirm "Is the motor light (LED) lit?" && pass "kill: LED lit while the belt runs" || fail "kill: LED not lit with the belt motor on (step 3)"
+    g0=$(dev | sed -n 's/^real beams.* \([0-9]*\) gate breaks logged.*/\1/p')
+    ask "Break the GATE beam once with your hand (it is only logged), then press Enter." >/dev/null
+    g1=$(dev | sed -n 's/^real beams.* \([0-9]*\) gate breaks logged.*/\1/p')
+    if [ -n "$g1" ] && [ "${g1:-0}" -gt "${g0:-0}" ]; then pass "kill: real gate beam break logged ($g0 -> $g1), no box started"
+    else fail "kill: the gate beam break was not logged ($g0 -> $g1): step 4, beam_blocked_level"; fi
+    a0=$(dev | sed -n 's/^real beams.*; \([0-9]*\) arrival breaks.*/\1/p')
+    note "Next: break the ARRIVAL beam once by hand. It starts a simulated box; the gate swings out"
+    note "about 1.5 s later, and the runtime is terminated while it is out (linekill -g, waits up to 20 s)."
+    note "If the logic analyzer is recording with its trigger on the marker (GPIO $(get pin_marker)), this is the capture."
+    ask "Press Enter, then break the arrival beam." >/dev/null
+    kl=$(r "cd $D && bin/linekill -m -g 20000" 2>&1)
+    if echo "$kl" | grep -q 'did not go out'; then
+        note "no gate in 20 s; starting the box with \`echo box\` instead"
+        kl=$(r "cd $D && echo box > /dev/plc && bin/linekill -m -g 5000" 2>&1)
+    fi
+    echo "$kl" | sed 's/^/        /'
+    a1=$(dev | sed -n 's/^real beams.*; \([0-9]*\) arrival breaks.*/\1/p')
+    if [ "${a1:-0}" -gt "${a0:-0}" ]; then pass "kill: real arrival beam break started a simulated box ($a0 -> $a1)"
+    else fail "kill: the arrival beam break did not start a box ($a0 -> $a1; echo box was used)"; fi
+    kill_ok "$kl"
+    echo "$kl" | grep -q '(motor off, gate home)' || note "linekill saw the outputs as: $(echo "$kl" | sed -n 's/.*(\(motor [^)]*\)).*/\1/p')"
+    sleep 0.5
+    dev | grep -E '^(belt motor|gate |pins made safe|supervisor)' | sed 's/^/        /'
+    dev | grep -q '^belt motor *off' && dev | grep -q '^gate *home' && pass "kill: /dev/plc shows motor off, gate home" \
+        || fail "kill: /dev/plc does not show motor off and gate home"
+    confirm "Did the motor light go off and the servo arm swing back home?" && pass "kill: seen LED off and servo home" \
+        || fail "kill: not seen LED off and servo home"
+    "$ROOT/qnx/line-up.sh" stop </dev/null | sed 's/^/        /'
+    LINE_UP=0
+}
+
 step8() {
+    [ $BENCH = 1 ] && { step8_bench; return; }
     echo "== 8  lineplant itself SIGKILLed while the belt jogs (what rpi_gpio does with a dead client's pins)"
     [ "${UID_T:-}" = 0 ] && [ $GT_READY = 1 ] || { fail "plant kill: needs root and step 2"; return; }
     confirm "Jog the belt and SIGKILL lineplant? (the script then stops the motor itself)" || { fail "plant kill: skipped"; return; }
@@ -223,9 +313,24 @@ step8() {
     else fail "plant kill: the belt kept running ($n edges in 2 s) after lineplant died; the script stopped it. Record this in FACTS.md"; fi
 }
 
+step8_bench() {
+    echo "== 8  lineplant itself SIGKILLed while the LED is lit (what rpi_gpio does with a dead client's pins)"
+    [ "${UID_T:-}" = 0 ] && [ $GT_READY = 1 ] || { fail "plant kill: needs root and step 2"; return; }
+    confirm "Light the LED (a maintenance jog) and SIGKILL lineplant? (the script then turns it off itself)" || { fail "plant kill: skipped"; return; }
+    LINE_UP=1
+    PLANT_ONLY=1 "$ROOT/qnx/line-up.sh" start </dev/null >/dev/null
+    r "echo jog=8000 > /dev/plc; sleep 1; slay -f -s KILL lineplant; sleep 1" >/dev/null 2>&1
+    local lit=no
+    confirm "Is the LED still lit?" && lit=yes
+    r "$G out $IN1 0; $G servo $SERVO $HOME_US" >/dev/null 2>&1
+    "$ROOT/qnx/line-up.sh" stop </dev/null >/dev/null; LINE_UP=0
+    if [ $lit = no ]; then pass "plant kill: the LED went off when lineplant died (rpi_gpio reset the pin; record in FACTS.md P11)"
+    else pass "plant kill: recorded: the LED stayed lit after lineplant died, so rpi_gpio leaves a dead client's pins as they were (record in FACTS.md P11)"; fi
+}
+
 STEPS=${*:-2 3 4 5 6 7}
 [ -n "${KILL_PLANT:-}" ] && STEPS="$STEPS 8"
-echo "pi-check $(date '+%F %T %Z') against $T; pins from $CONF"
+echo "pi-check $(date '+%F %T %Z') against $T, plant $PLANT; pins from $CONF"
 for s in $STEPS; do declare -F "step$s" >/dev/null || { echo "no step $s (1 to 8)"; exit 2; }; done
 step1
 echo; step2

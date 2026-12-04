@@ -3,6 +3,7 @@
 #   qnx/deploy.sh [target]            the QEMU VM: x86_64, default $QNX_TARGET_IP (qnx/env.sh)
 #   QNX_BOARD=pi qnx/deploy.sh        the Raspberry Pi 5: aarch64le, $QNX_PI_HOST (default qnxpi.local),
 #                                     logged in as root, and plant = pi in the Pi's copy of config/line.conf
+#   QNX_BOARD=pi PLANT=bench qnx/deploy.sh   the same, with plant = bench (the bench rig)
 # Target layout: $QNX_TARGET_DIR/{bin,lib,plugins,programs,run,build,config,hmi}
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -10,6 +11,9 @@ source "$ROOT/qnx/env.sh"
 qnx_target "${1:-}"
 O=("${SSH_OPTS[@]}")
 D=$QNX_TARGET_DIR
+if [ "$PLANT" != sim ] && [ "$CPU" != aarch64le ]; then
+    echo "PLANT=$PLANT needs the Pi (QNX_BOARD=pi): the $CPU build has no Pi backend" >&2; exit 2
+fi
 [ "$QNX_BOARD" = pi ] && qnx_root
 qnx_sdp
 "$ROOT/scripts/fetch-upstream.sh" >/dev/null
@@ -36,10 +40,10 @@ ssh "${O[@]}" $T "cd $D/.incoming && for d in bin lib plugins programs; do for f
 if [ -d "$ROOT/config" ]; then
     scp -q "${O[@]}" "$ROOT"/config/* $T:$D/config/
     # The target's copy says which plant it drives; the repo's copy stays sim.
-    if [ "$PLANT" = pi ]; then
-        sed 's/^plant = sim/plant = pi/' "$ROOT/config/line.conf" > "$ROOT/build/line-pi.conf"
-        grep -q '^plant = pi' "$ROOT/build/line-pi.conf" || { echo "no 'plant = ' line in config/line.conf"; exit 1; }
-        scp -q "${O[@]}" "$ROOT/build/line-pi.conf" $T:$D/config/line.conf
+    if [ "$PLANT" != sim ]; then
+        sed "s/^plant = sim/plant = $PLANT/" "$ROOT/config/line.conf" > "$ROOT/build/line-$PLANT.conf"
+        grep -q "^plant = $PLANT\b" "$ROOT/build/line-$PLANT.conf" || { echo "no 'plant = sim' line in config/line.conf"; exit 1; }
+        scp -q "${O[@]}" "$ROOT/build/line-$PLANT.conf" $T:$D/config/line.conf
     fi
 fi
 if [ -d "$ROOT/hmi" ]; then scp -q -r "${O[@]}" "$ROOT"/hmi/. $T:$D/hmi/; fi
