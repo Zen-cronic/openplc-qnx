@@ -15,9 +15,10 @@
 #      (gate_position), with the outputs held so the belt keeps moving (checked
 #      from outside by sampling the HMI backend through the swap); the next box
 #      is diverted.
-#   3. Kill the runtime: the supervisor forces motor off and gate home.
-#   4. The supervisor restarts the runtime; outputs stay safe until Start; Start;
-#      the next box is diverted.
+#   3. Kill the runtime: lineplant's /dev/plc close handler forces motor off and
+#      gate home (the supervisor is the second line, after waitpid).
+#   4. The supervisor restarts the runtime; outputs stay safe until Start (still
+#      stopped 1 s later); Start; the next box is diverted.
 # Every check reads the HMI backend (/api/state); exit status 0 only if all beats pass.
 set -euo pipefail
 PORT=${HMI_PORT:-8080}
@@ -35,8 +36,23 @@ say() { ts; echo "$*"; }
 r() { ssh "${O[@]}" "$T" "cd $QNX_TARGET_DIR && $*"; }
 state() { curl -s --max-time 2 "$API/state"; }
 field() { state | jq -r "$1"; }
-check() {  # check <label> <jq expression that must be true>
-    if [ "$(state | jq -r "$2")" = "true" ]; then say "  PASS  $1"; else say "  FAIL  $1  ($(state | jq -c "$2 // ."))"; FAIL=1; fi
+check() {  # check <label> <jq expression that must be true now>; a FAIL prints the state it read
+    local doc; doc=$(state || true)
+    if [ "$(jq -r "$2" <<<"$doc" 2>/dev/null)" = "true" ]; then say "  PASS  $1"
+    else say "  FAIL  $1  ($(jq -c . <<<"$doc" 2>/dev/null || echo "no state: $doc"))"; FAIL=1; fi
+}
+# expect <label> <jq expression> <seconds>: for a state the line moves into
+# (after a kill, a restart, a Start). Polls /api/state every 0.1 s until the
+# expression is true; a FAIL after the time limit prints the last state read.
+expect() {
+    local doc end=$(( $(date +%s%N) + ${3:-5} * 1000000000 ))
+    while :; do
+        doc=$(state || true)
+        [ "$(jq -r "$2" <<<"$doc" 2>/dev/null)" = "true" ] && { say "  PASS  $1"; return 0; }
+        [ "$(date +%s%N)" -lt "$end" ] || break
+        sleep 0.1
+    done
+    say "  FAIL  $1  (not seen in ${3:-5} s; last state: $(jq -c . <<<"$doc" 2>/dev/null || echo "none: $doc"))"; FAIL=1
 }
 # Place a box and wait until the plant has judged it; prints its result.
 run_box() {
@@ -105,9 +121,8 @@ if [ -n "${BUILD_RUNG:-}" ]; then "$ROOT/qnx/load-program.sh" gate_position "$IP
 else NO_BUILD=1 "$ROOT/qnx/load-program.sh" gate_position "$IP" | while read -r l; do say "  $l"; done; fi
 wait $SAMPLER || true
 pid2=$(r "pidin -f an | awk '/bin\/plc_main/ {print \$1; exit}'")
-wait_for '.plc.state == "RUNNING" and .plc.program == "gate_position"' 5 || true
 check "same plc_main process ($pid1 -> $pid2)" "\"$pid1\" == \"$pid2\""
-check "program gate_position running" '.plc.program == "gate_position" and .plc.state == "RUNNING"'
+expect "program gate_position running" '.plc.program == "gate_position" and .plc.state == "RUNNING"' 5
 n_all=$(wc -l < "$SAMPLES"); n_off=$(grep -c ' false$' "$SAMPLES" || true); n_stopped=$(grep -c -v '^RUNNING' "$SAMPLES" || true)
 if [ "${HOLD:-1}" = 1 ]; then
     if [ "$n_off" = 0 ] && [ "$n_stopped" -gt 0 ]; then say "  PASS  belt kept moving: $n_all samples, $n_stopped with the PLC stopped for the swap, 0 with the belt off"
@@ -123,28 +138,31 @@ if [ "$SUP" = 1 ]; then
     say "BEAT 3  kill the runtime"
     t=$(field .t_ms)
     KL=$(r "bin/linekill")
-    say "  $KL"
-    sleep 0.2
-    events_since "$t"
-    check "outputs safe: motor off, gate home" '(.belt.running | not) and .gate.cmd == "home"'
+    echo "$KL" | while read -r l; do say "  $l"; done
+    expect "outputs safe: motor off, gate home" '(.belt.running | not) and .gate.cmd == "home"' 2
     if [ "$DEVCTL" != 0 ] && [ "$SAFE_ON_CLOSE" != 0 ]; then
         if echo "$KL" | grep -q 'by lineplant, /dev/plc close'; then
             say "  PASS  outputs made safe by the close path in $(echo "$KL" | sed -n 's/.*outputs safe \([0-9.]*\) ms later.*/\1/p') ms, before the supervisor saw the exit"
         else say "  FAIL  outputs not made safe by the close path"; FAIL=1; fi
     fi
-    check "supervisor SAFE_STATE, PLC FAULT" '.supervisor.state == "SAFE_STATE" and .plc.state == "FAULT"'
+    expect "supervisor SAFE_STATE, PLC FAULT" '.supervisor.state == "SAFE_STATE" and .plc.state == "FAULT"' 2
+    events_since "$t"
 
     echo
     say "BEAT 4  restart"
     t=$(field .t_ms)
-    wait_for '.plc.state == "RUNNING" and .supervisor.state != "RESTARTING"' 10 || true
+    # The supervisor restarts the runtime after restart_delay_ms (1.5 s). The
+    # runtime reports RUNNING a few ms before the supervisor sees its first scan
+    # and moves from RESTARTING to SAFE_STATE (held until Start), so wait for
+    # the held state itself rather than sampling once.
+    expect "runtime restarted, outputs held until Start" '.plc.state == "RUNNING" and (.belt.running | not) and .supervisor.state == "SAFE_STATE"' 10
     events_since "$t"
-    check "runtime restarted, outputs held until Start" '.plc.state == "RUNNING" and (.belt.running | not) and .supervisor.state == "SAFE_STATE"'
+    sleep 1
+    check "belt still stopped 1 s later, waiting for Start" '(.belt.running | not) and .supervisor.state == "SAFE_STATE"'
     say "  Start"
     t=$(field .t_ms)
     curl -s --max-time 2 -X POST --data start "$API/command" >/dev/null
-    wait_for '.supervisor.state == "OK" and .belt.running' 3 || true
-    check "supervisor OK, belt running, restarts $(field .supervisor.restarts)" '.supervisor.state == "OK" and .belt.running'
+    expect "supervisor OK, belt running, restarts $(field .supervisor.restarts)" '.supervisor.state == "OK" and .belt.running' 3
     read -r id res < <(run_box)
     events_since "$t"
     check "box $id diverted after the restart" "[.boxes[] | select(.id == $id) | .result] == [\"diverted\"]"

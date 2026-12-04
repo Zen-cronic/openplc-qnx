@@ -54,8 +54,23 @@ r() { ssh -n "${SSH_OPTS[@]}" "$T" "cd $QNX_TARGET_DIR && $*"; }
 state() { curl -s --max-time 2 "$API/state"; }
 field() { state | jq -r "$1"; }
 cmd() { curl -s --max-time 2 -X POST --data "$1" "$API/command" >/dev/null; }
-check() {  # check <label> <jq expression on /api/state that must be true>
-    if [ "$(state | jq -r "$2")" = "true" ]; then pass "$1"; else fail "$1  ($(state | jq -c "$2 // ."))"; fi
+check() {  # check <label> <jq expression on /api/state that must be true now>; a FAIL prints the state it read
+    local doc; doc=$(state)
+    if [ "$(jq -r "$2" <<<"$doc" 2>/dev/null)" = "true" ]; then pass "$1"
+    else fail "$1  ($(jq -c . <<<"$doc" 2>/dev/null || echo "no state: $doc"))"; fi
+}
+# expect <label> <jq expression> <seconds>: for a state the line moves into
+# (after a restart, a Start). Polls /api/state every 0.1 s until the expression
+# is true; a FAIL after the time limit prints the last state read.
+expect() {
+    local doc end=$(( $(date +%s%N) + ${3:-5} * 1000000000 ))
+    while :; do
+        doc=$(state)
+        [ "$(jq -r "$2" <<<"$doc" 2>/dev/null)" = "true" ] && { pass "$1"; return 0; }
+        [ "$(date +%s%N)" -lt "$end" ] || break
+        sleep 0.1
+    done
+    fail "$1  (not seen in ${3:-5} s; last state: $(jq -c . <<<"$doc" 2>/dev/null || echo "none: $doc"))"
 }
 wait_for() {  # wait_for <jq expression> <seconds>
     for _ in $(seq 1 $(( ${2:-5} * 10 ))); do [ "$(state | jq -r "$1")" = "true" ] && return 0; sleep 0.1; done
@@ -137,9 +152,8 @@ sleep 0.5
 NO_BUILD=1 "$ROOT/qnx/load-program.sh" gate_position | while read -r l; do say "  $l"; done
 wait "$SSE_PID" 2>/dev/null
 pid2=$(pid_plc)
-wait_for '.plc.state == "RUNNING" and .plc.program == "gate_position"' 5
 if [ -n "$pid1" ] && [ "$pid1" = "$pid2" ]; then pass "same plc_main process ($pid1 -> $pid2)"; else fail "same plc_main process ($pid1 -> $pid2)"; fi
-check "program gate_position running" '.plc.program == "gate_position" and .plc.state == "RUNNING"'
+expect "program gate_position running" '.plc.program == "gate_position" and .plc.state == "RUNNING"' 5
 n_all=$(wc -l < "$SSE")
 n_stop=$(jq -rR 'fromjson? | select(.plc.state != "RUNNING") | 1' "$SSE" | wc -l)
 n_off=$(jq -rR 'fromjson? | select(.belt.running | not) | 1' "$SSE" | wc -l)
@@ -179,9 +193,11 @@ fi
 
 echo
 say "BEAT 4  restart, held until Start"
-wait_for '.plc.state == "RUNNING" and .supervisor.state != "RESTARTING"' 10
+# The runtime reports RUNNING a few ms before the supervisor sees its first scan
+# and moves from RESTARTING to SAFE_STATE (held until Start): wait for the held
+# state itself rather than sampling once.
+expect "runtime restarted, outputs held until Start" '.plc.state == "RUNNING" and (.belt.running | not) and .supervisor.state == "SAFE_STATE"' 10
 events_since "$t"
-check "runtime restarted, outputs held until Start" '.plc.state == "RUNNING" and (.belt.running | not) and .supervisor.state == "SAFE_STATE"'
 restart_ms=$(state | jq -r --argjson t "$tk" '[.events[] | select(.t_ms > $t)] as $e |
   ([$e[] | select(.text | test("link to /dev/plc closed|Runtime stopped")) | .t_ms] | min) as $k |
   ([$e[] | select(.text | test("^Runtime restarted")) | .t_ms] | min) as $r |
@@ -199,8 +215,7 @@ else
         if [ -t 0 ]; then read -r -t 0.2 && { cmd start; say "  Start sent from here"; }; else sleep 0.2; fi
     done
 fi
-wait_for '.supervisor.state == "OK" and .belt.running' 3
-check "Start: supervisor OK, belt running, restarts $(field .supervisor.restarts)" '.supervisor.state == "OK" and .belt.running'
+expect "Start: supervisor OK, belt running, restarts $(field .supervisor.restarts)" '.supervisor.state == "OK" and .belt.running' 3
 t=$(field .t_ms)
 read -r id res < <(box)
 events_since "$t"
