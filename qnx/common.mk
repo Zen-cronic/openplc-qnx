@@ -151,6 +151,27 @@ build/bin/linekill: $(REPO_ROOT)/supervisor/linekill.c $(REPO_ROOT)/include/line
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) $(LINE_INC) $(PI_FLAGS) -o $@ $< -lsocket
 
+# Bench rehearsal without a Pi (opt-in, x86_64): lineplant and linekill built
+# with the Pi backend, and fake_rpi_gpio, a stand-in for QNX's rpi_gpio that
+# answers the same messages at /dev/gpio/msg on the QEMU target and logs every
+# pin write. Not QNX's rpi_gpio and not hardware: it checks our side of the
+# messages and the bench logic. qnx/demo-pi.sh DRY=1 PLANT=bench builds and uses it.
+#   make -C qnx/nto-x86_64-o benchtest      -> build/benchtest/
+BENCH_FLAGS = -DPLANT_PI -I$(RPI_GPIO_INC)
+.PHONY: benchtest
+benchtest: build/benchtest/lineplant build/benchtest/linekill build/benchtest/fake_rpi_gpio
+
+build/benchtest/lineplant: $(REPO_ROOT)/plant/lineplant.c $(REPO_ROOT)/plant/pi_io.c $(REPO_ROOT)/plant/pi_io.h $(REPO_ROOT)/include/line.h | rpi_gpio_ready
+	@mkdir -p $(dir $@)
+	$(CC_Q) $(QFLAGS) $(LINE_INC) $(BENCH_FLAGS) -o $@ $(REPO_ROOT)/plant/lineplant.c $(REPO_ROOT)/plant/pi_io.c -lm
+
+build/benchtest/linekill: $(REPO_ROOT)/supervisor/linekill.c $(REPO_ROOT)/include/line.h | rpi_gpio_ready
+	@mkdir -p $(dir $@)
+	$(CC_Q) $(QFLAGS) $(LINE_INC) $(BENCH_FLAGS) -o $@ $< -lsocket
+
+build/benchtest/fake_rpi_gpio: $(QNX_DIR)/tools/fake_rpi_gpio.c | rpi_gpio_ready
+	@mkdir -p $(dir $@)
+	$(CC_Q) $(QFLAGS) $(BENCH_FLAGS) -o $@ $<
 
 build/bin/hmi-server: $(REPO_ROOT)/hmi-server/hmi_server.c $(REPO_ROOT)/include/line.h
 	@mkdir -p $(dir $@)
