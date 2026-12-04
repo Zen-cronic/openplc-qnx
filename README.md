@@ -1,6 +1,6 @@
 # OpenPLC Runtime v4 on QNX 8.0, running a conveyor
 
-**25 of 25 of OpenPLC's own tests pass on QNX 8.0. Kill the runtime and the conveyor's outputs are off in under 0.2 ms. With every CPU busy for 10 minutes, 0 of 60,328 scans ran late.**
+**OpenPLC's 25 host tests pass on QNX 8.0. Kill the runtime and the conveyor's outputs are off in under 0.2 ms. With every CPU busy for 10 minutes, 0 of 60,328 scans ran late.**
 
 All of it is on a simulated conveyor in a QNX 8.0 virtual machine today; the Raspberry Pi 5 and the real belt come next. Every number links to how it was measured in [FACTS.md](FACTS.md).
 
@@ -18,7 +18,7 @@ Demo video: _coming soon (YouTube link goes here)._
 | SCHED_FIFO priorities, `posix_spawnattr` | The supervisor starts the runtime at FIFO 20; OpenPLC puts its scan task at FIFO 48 and its dispatcher at 98; lineplant answers `/dev/plc` at 49 | `supervisor/linesup.c:181-193` | 10 min with every CPU busy: 0 late scans of 60,328; scan period 9.68 to 10.31 ms. Again after the I/O moved to `devctl()`: 0 late of 60,329, period 3.79 to 16.26 ms ([F10, F10b](FACTS.md#real-time)) |
 | Resource manager (`resmgr_attach`, `iofunc_*`) | `/dev/plc` is also the line's I/O as text. `cat /dev/plc` prints beams, encoder, motor, gate, PLC state and the outputs' owner in plain words; `echo box > /dev/plc` places a box | `plant/lineplant.c:631-643` | answers while the line runs |
 | Timer pulses (`timer_create`, `MsgReceivePulse`) | The conveyor ticks every 1 ms at FIFO 60. The supervisor's watchdog checks the scan every 5 ms at FIFO 50 | `plant/lineplant.c:318-329`, `supervisor/linesup.c:64-74` | the watchdog stops a scan that has not reported for 50 ms |
-| `qcc`/`q++`, qnx-ports layout | Upstream is fetched at a pinned commit and patched, then built for x86_64 and aarch64le with the qnx-ports `common.mk` layout | `qnx/common.mk`, `patches/` | 0 warnings; OpenPLC's own tests on QNX: 25 of 25 ([F12](FACTS.md#the-port)) |
+| `qcc`/`q++`, qnx-ports layout | Upstream is fetched at a pinned commit and patched, then built for x86_64 and aarch64le with the qnx-ports `common.mk` layout | `qnx/common.mk`, `patches/` | 0 warnings; OpenPLC's host tests on QNX: 25 of 25 ([F12](FACTS.md#the-port)) |
 
 Upstream: a pull request and two issues to OpenPLC ([PR 288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) and a build recipe for QNX's open-source ports ([build-files PR 357](https://github.com/qnx-ports/build-files/pull/357)). All open as of 2026-12-02.
 
@@ -71,7 +71,7 @@ You need a Linux x86_64 host with KVM, QEMU and libvirt (for the `virbr0` networ
    ```
    It ends with `ALL BEATS PASS`. The operator screen is then at `http://<target-ip>:8080/`.
 6. **Optional, to change a rung.** Install the OpenPLC Editor v4.4.0 AppImage (https://github.com/Autonomy-Logic/openplc-editor/releases), extract it, and put its `open-plc-editor` on `PATH` or set `OPENPLC_EDITOR`. Then `qnx/load-program.sh gate_position` compiles the Editor project and loads it into the running line. Without the Editor, the compiled programs in `programs/` are used (`NO_BUILD=1`).
-7. **Optional, the measurements.** `qnx/upstream-tests.sh run` builds and runs OpenPLC's own tests on the target. `qnx/scan-under-load.sh` measures the scan with every CPU busy and without (20 minutes). `scripts/check-facts.sh` checks that every file:line in FACTS.md and this README still points at the code it describes.
+7. **Optional, the measurements.** `qnx/upstream-tests.sh run` builds and runs OpenPLC's host tests on the target. `qnx/scan-under-load.sh` measures the scan with every CPU busy and without (20 minutes). `scripts/check-facts.sh` checks that every file:line in FACTS.md and this README still points at the code it describes.
 
 ## On the Raspberry Pi 5
 
