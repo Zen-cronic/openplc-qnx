@@ -11,6 +11,7 @@ cd "$ROOT"
 # reference -> text that must appear in those lines
 declare -A WANT=(
   [plant/lineplant.c:94-103]='measured('
+  [plant/lineplant.c:265-267]='safe_applied_ns'
   [plant/lineplant.c:212-235]='hold_req'
   [plant/lineplant.c:240-244]='plc_ok'
   [plant/lineplant.c:321-332]='MsgReceivePulse'
