@@ -73,7 +73,7 @@
     // Controller text may join two clauses with a semicolon or a colon. Show them as two sentences.
     let out = String(t).replace(/[;:]\s*(\w)/g, (m, c) => '. ' + c.toUpperCase());
     // No process ids or device paths on screen
-    out = out.replace(/\s*\(pid \d+\)/g, '').replace(/link to \/dev\/plc closed/g, 'I/O link closed');
+    out = out.replace(/\s*\(pid \d+\)/g, '').replace(/Runtime's link to \/dev\/plc closed/g, 'Controller software stopped').replace(/link to \/dev\/plc closed/g, 'Controller software stopped');
     out = out.replace(/Runtime stopped \(signal 9\)/g, 'Runtime killed').replace(/\s*\(signal \d+\)/g, '');
     // State names the controller may print, in plain words
     out = out.replace(/\bPLC (RUNNING|STOPPED|TRANSITIONING|FAULT)\b/g, (m, w) => 'PLC ' + { RUNNING: 'running', STOPPED: 'stopped', TRANSITIONING: 'loading a program', FAULT: 'not responding' }[w]);
@@ -282,8 +282,8 @@
       // The plant makes the outputs safe the moment the runtime's I/O link closes, before the supervisor reacts
       const closed = /link/i.test(f.supervisor.last_event || '') || recentEvent(f, /link to \/dev\/plc closed|link closed/i, 15000);
       return closed
-        ? { level: 'alarm', tag: 'Safe state', text: 'The PLC runtime stopped and its I/O link closed. The plant turned the motor off and sent the gate home at once.', short: 'I/O link closed. Outputs safe.' }
-        : { level: 'alarm', tag: 'Safe state', text: 'The PLC runtime stopped. The supervisor is holding the belt off and the gate closed.', short: 'Runtime stopped. Outputs held safe.' };
+        ? { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The plant turned the motor off and sent the gate home at once.', short: 'Controller software stopped. Motor off, gate home.' }
+        : { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The supervisor is holding the belt off and the gate closed.', short: 'Runtime stopped. Outputs held safe.' };
     }
     if (f.plc.state === 'FAULT') return { level: 'alarm', tag: 'PLC fault', text: 'The PLC runtime stopped responding.', short: 'Runtime not responding' };
     if (f.supervisor.state === 'RESTARTING') return { level: 'warn', tag: 'Restarting', text: 'The supervisor is starting the runtime again. Outputs stay safe until it runs.', short: 'Restarting the runtime' };
@@ -462,7 +462,7 @@
     const evHtml = eventList.slice(-14).reverse().map(e => {
       const t = plain(e.text);
       const level = /until start/i.test(t) ? 'info'
-        : /interrupted|too long|link closed|stopped \(|unexpectedly|killed|safe|fault/i.test(t) ? 'alarm'
+        : /interrupted|too long|link closed|software stopped|stopped \(|unexpectedly|killed|safe|fault/i.test(t) ? 'alarm'
         : /missed|restarting/i.test(t) ? 'warn'
         : /^PLC |operator|program|start|kept moving/i.test(t) ? 'info'
         : /stopped/i.test(t) ? 'alarm' : '';
