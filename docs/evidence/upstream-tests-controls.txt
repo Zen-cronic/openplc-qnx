@@ -1,0 +1,107 @@
+== How this was run: the control for F12, 2026-12-04 ~12:50 EST, QEMU target 192.168.122.118
+qnx/upstream-tests.sh run three times on the same pinned upstream tree (build/src/openplc-runtime): once with patch 0004
+reversed (git apply -R), once with patch 0005 reversed, then with all five patches again. Nothing else changed between the
+runs. Each block below is that run's summary as the script wrote it.
+
+== without-0004
+upstream tests on QNX: 9 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-04)
+
+target: QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+upstream: https://github.com/Autonomy-Logic/openplc-runtime.git @ 4bae93003c001e04c1116d1149bdfac87add184a (v4.4.0) + patches/openplc-runtime
+built 25 of 25; ran 25; passed 9
+
+test_debug_write_journal  PASS
+test_hmi_bad_manifest-0  FAIL (exit 1)
+test_hmi_bad_manifest-1  FAIL (exit 1)
+test_hmi_bad_manifest-10  FAIL (exit 1)
+test_hmi_bad_manifest-11  FAIL (exit 1)
+test_hmi_bad_manifest-12  FAIL (exit 1)
+test_hmi_bad_manifest-13  FAIL (exit 1)
+test_hmi_bad_manifest-14  FAIL (exit 1)
+test_hmi_bad_manifest-2  FAIL (exit 1)
+test_hmi_bad_manifest-3  FAIL (exit 1)
+test_hmi_bad_manifest-4  FAIL (exit 1)
+test_hmi_bad_manifest-5  FAIL (exit 1)
+test_hmi_bad_manifest-6  FAIL (exit 1)
+test_hmi_bad_manifest-7  FAIL (exit 1)
+test_hmi_bad_manifest-8  FAIL (exit 1)
+test_hmi_bad_manifest-9  FAIL (exit 1)
+test_hmi_host_units  PASS
+test_hmi_plugin  FAIL (timeout 60 s)
+test_image_outputs  PASS
+test_plc_boot  PASS
+test_plc_retain_file_store  PASS
+test_plc_switch_gate  PASS
+test_plugin_seal  PASS
+test_rt_mutex  PASS
+test_task_policy  PASS
+
+
+== without-0005
+upstream tests on QNX: 9 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-04)
+
+target: QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+upstream: https://github.com/Autonomy-Logic/openplc-runtime.git @ 4bae93003c001e04c1116d1149bdfac87add184a (v4.4.0) + patches/openplc-runtime
+built 25 of 25; ran 25; passed 9
+
+test_debug_write_journal  PASS
+test_hmi_bad_manifest-0  FAIL (exit 1)
+test_hmi_bad_manifest-1  FAIL (exit 1)
+test_hmi_bad_manifest-10  FAIL (exit 1)
+test_hmi_bad_manifest-11  FAIL (exit 1)
+test_hmi_bad_manifest-12  FAIL (exit 1)
+test_hmi_bad_manifest-13  FAIL (exit 1)
+test_hmi_bad_manifest-14  FAIL (exit 1)
+test_hmi_bad_manifest-2  FAIL (exit 1)
+test_hmi_bad_manifest-3  FAIL (exit 1)
+test_hmi_bad_manifest-4  FAIL (exit 1)
+test_hmi_bad_manifest-5  FAIL (exit 1)
+test_hmi_bad_manifest-6  FAIL (exit 1)
+test_hmi_bad_manifest-7  FAIL (exit 1)
+test_hmi_bad_manifest-8  FAIL (exit 1)
+test_hmi_bad_manifest-9  FAIL (exit 1)
+test_hmi_host_units  PASS
+test_hmi_plugin  FAIL (timeout 60 s)
+test_image_outputs  PASS
+test_plc_boot  PASS
+test_plc_retain_file_store  PASS
+test_plc_switch_gate  PASS
+test_plugin_seal  PASS
+test_rt_mutex  PASS
+test_task_policy  PASS
+
+
+== all-five
+upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-04)
+
+target: QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+upstream: https://github.com/Autonomy-Logic/openplc-runtime.git @ 4bae93003c001e04c1116d1149bdfac87add184a (v4.4.0) + patches/openplc-runtime
+built 25 of 25; ran 25; passed 25
+
+test_debug_write_journal  PASS
+test_hmi_bad_manifest-0  PASS
+test_hmi_bad_manifest-1  PASS
+test_hmi_bad_manifest-10  PASS
+test_hmi_bad_manifest-11  PASS
+test_hmi_bad_manifest-12  PASS
+test_hmi_bad_manifest-13  PASS
+test_hmi_bad_manifest-14  PASS
+test_hmi_bad_manifest-2  PASS
+test_hmi_bad_manifest-3  PASS
+test_hmi_bad_manifest-4  PASS
+test_hmi_bad_manifest-5  PASS
+test_hmi_bad_manifest-6  PASS
+test_hmi_bad_manifest-7  PASS
+test_hmi_bad_manifest-8  PASS
+test_hmi_bad_manifest-9  PASS
+test_hmi_host_units  PASS
+test_hmi_plugin  PASS
+test_image_outputs  PASS
+test_plc_boot  PASS
+test_plc_retain_file_store  PASS
+test_plc_switch_gate  PASS
+test_plugin_seal  PASS
+test_rt_mutex  PASS
+test_task_policy  PASS
+
+

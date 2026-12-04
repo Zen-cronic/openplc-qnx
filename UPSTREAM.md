@@ -12,7 +12,7 @@ The pins live in `scripts/upstream.env`. `scripts/fetch-upstream.sh` clones exac
 
 ## Patch series (`patches/openplc-runtime/`)
 
-With all five, upstream's own host tests pass on QNX: 25 of 25 (`qnx/upstream-tests.sh run`, [docs/evidence/upstream-tests.txt](docs/evidence/upstream-tests.txt)). Without 0004 or without 0005, 9 of 25: the 16 HMI tests fail because the HMI plugin cannot start.
+With all five, upstream's own host tests pass on QNX: 25 of 25 (`qnx/upstream-tests.sh run`, [docs/evidence/upstream-tests.txt](docs/evidence/upstream-tests.txt)). Without 0004 or without 0005, 9 of 25: the 16 HMI tests fail because the HMI plugin cannot start ([docs/evidence/upstream-tests-controls.txt](docs/evidence/upstream-tests-controls.txt)).
 
 | Patch | Why | Upstream status |
 |---|---|---|
