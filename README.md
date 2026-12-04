@@ -1,8 +1,16 @@
 # OpenPLC Runtime v4 on QNX 8.0, running a conveyor
 
-**OpenPLC's 25 host tests pass on QNX 8.0. Terminate the runtime and a QNX resource manager latches the conveyor's outputs off a median 0.12 ms later (0.096 to 3.61 ms over 56 terminations; the three over 0.25 ms came with every core of the laptop under the VM busy); the simulated belt stops at the plant's next 1 ms tick. With every CPU of the VM busy for 10 minutes, 0 of 60,347 scans ran late (none started more than 1.5 times the 10 ms period after the one before).**
+**OpenPLC, the open-source PLC, ported to QNX 8.0 for integrators who build small sorting lines. When the PLC runtime dies, a QNX resource manager latches the conveyor's outputs off within one 10 ms scan, and the belt stays stopped until a person presses Start.**
+
+OpenPLC's 25 host tests pass on QNX 8.0. Over 56 terminations of the runtime, the outputs were latched off a median 0.12 ms later, 0.096 to 3.61 ms (the three over 0.25 ms came with every core of the laptop under the VM busy); the simulated belt stops at the plant's next 1 ms tick. With every CPU of the VM busy for 10 minutes, 0 of 60,347 scans ran late (none started more than 1.5 times the 10 ms period after the one before).
 
 All of it runs on a simulated conveyor in a QNX 8.0 virtual machine today. Next is a Raspberry Pi 5 bench rig: the belt stays simulated, on the Pi, while the gate servo, a motor light standing in for the belt motor, and two break-beams I trigger by hand are real. Every number links to how it was measured in [FACTS.md](FACTS.md).
+
+## Who it's for
+
+A controls integrator who builds small sorting and packaging lines, and wants the open-source PLC runtime on a real-time OS without giving up the OpenPLC Editor. QNX already runs factory PLCs and SCADA systems ([QNX, industrial automation](https://qnx.software/en/industries/industrial-automation)); OpenPLC's runtime runs on Linux, and this port puts it on QNX. Also a college PLC lab that teaches ladder logic and wants students to see what the operating system does underneath it. In one such course, OpenPLC stations cost about $500 each, where industrial hardware and software "would have cost multiple thousands per station" ([ASEE 2023](https://peer.asee.org/44420)).
+
+The line follows the usual machine rule against unexpected start-up (the idea behind ISO 14118): when the runtime dies, the outputs go off, the supervisor restarts the runtime, and **the belt stays stopped until a person presses Start**. OSHA's example of what that rule guards against: "A jammed conveyor system suddenly releases, crushing a worker who is trying to clear the jam" ([OSHA](https://www.osha.gov/control-hazardous-energy)). Here, in all 56 terminations the outputs were latched off within one 10 ms scan: a median 0.12 ms, against 0.68 ms when only the supervisor does it ([F3, F3a](FACTS.md#the-line)). It is the software's half of the rule, not a safety function and not certified; on a real machine the emergency stop stays in hardware. What it adds is a predictable stop: a crash ends with the outputs off and the belt waiting, never with the machine running on its last outputs or starting again by itself.
 
 ![The line's operator screen, live from the QNX target: the encoder rung has just diverted a box on target, after the timer rung missed one by 75 mm](docs/hmi-live.png)
 
@@ -21,12 +29,6 @@ Demo video: [VIDEO LINK]
 | `qcc`/`q++`, qnx-ports layout | Upstream is fetched at a pinned commit and patched, then built for x86_64 and aarch64le with the qnx-ports `common.mk` layout | `qnx/common.mk`, `patches/` | 0 warnings; OpenPLC's host tests on QNX: 25 of 25, which are 9 core runtime tests, the HMI plugin's test and 15 cases of its bad-manifest test ([F12](FACTS.md#the-port)) |
 
 Upstream: a pull request and two issues to OpenPLC ([PR 288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) and a build recipe for QNX's open-source ports ([build-files PR 357](https://github.com/qnx-ports/build-files/pull/357)). A maintainer replied to both issues on 2026-12-03; the pull request and build-files PR 357 are open (checked 2026-12-04). Three of the five patches went upstream, 0001 as the pull request and 0002 and 0003 as issue 287; 0004 and 0005 are drafted and not sent yet ([UPSTREAM.md](UPSTREAM.md)).
-
-## Who it's for
-
-A controls integrator who builds small sorting and packaging lines, and wants the open-source PLC runtime on a real-time OS without giving up the OpenPLC Editor. Also a college PLC lab that teaches ladder logic and wants students to see what the operating system does underneath it.
-
-The line follows the usual machine rule against unexpected start-up (the idea behind ISO 14118): when the runtime dies, the outputs go off, the supervisor restarts the runtime, and **the belt stays stopped until a person presses Start**. It never starts by itself after a fault.
 
 ## What you see in the demo
 
