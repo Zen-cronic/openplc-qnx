@@ -105,7 +105,7 @@ BCM GPIO numbers, as in `config/line.conf`; the header pin is the physical pin o
 | | power (red), ground (brown) | its own 5 V 2 A wall supply (5.5 × 2.1 mm plug) through a barrel-to-screw-terminal jack: + to red, − to brown, and − also to Pi ground (pin 34). **Never the Pi's 5 V pins (2 and 4)** | | |
 | Arrival break-beam | receiver signal | 15 | 22 | `pin_arrival` |
 | Gate break-beam | receiver signal | 16 | 23 | `pin_gate_beam` |
-| Both break-beams | emitter and receiver power, ground | 17 (3.3 V), 20 and 25 | | `beam_blocked_level` (pi-check shows it) |
+| Both break-beams (ECSiNG QT30CM, 5 V, NPN open-collector output) | emitter and receiver power (red), ground (black); the receiver's signal (yellow or white) goes straight to its GPIO with **no external pull-up**: the plant turns on the Pi's internal pull-up to 3.3 V. Before connecting a signal wire, power the receiver and check with a meter that the signal never reads 5 V | 2 (5 V: both pairs draw about 60 mA; the servo still never uses it), 20 and 25 | | `beam_blocked_level` (pi-check shows it) |
 | Logic analyzer marker (optional) | `linekill -m` raises it just before it terminates the runtime | 18 | 24 | `pin_marker` |
 | Logic analyzer ground | | 30 | | |
 

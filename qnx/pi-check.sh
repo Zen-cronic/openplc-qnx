@@ -156,7 +156,7 @@ step4() {
         b=$(read_beam "$pin")
         note "$name beam: clear reads ${c:-?}, blocked reads ${b:-?}"
         if [ -z "$c" ] || [ -z "$b" ]; then fail "inputs: rpi_gpio refused a read on GPIO $pin"
-        elif [ "$c" = "$b" ]; then fail "inputs: the $name beam reads $c either way: check its receiver wire (GPIO $pin), 3.3 V/GND, alignment"
+        elif [ "$c" = "$b" ]; then fail "inputs: the $name beam reads $c either way: check its receiver wire (GPIO $pin), 5 V/GND, alignment"
         else pass "inputs: the $name beam reads $c clear, $b blocked"; seen="$seen $b"; fi
     done
     for b in $seen; do
