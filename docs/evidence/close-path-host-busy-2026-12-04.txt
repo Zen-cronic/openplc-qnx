@@ -1,0 +1,275 @@
+== How this was run: qnx/demo-sim.sh four times, linekill --brief once and qnx/close-path-ab.sh once on the QEMU target
+192.168.122.118, 2026-12-04 13:00-13:05 EST, while the laptop running the VM was also capturing the operator screen
+(headless Chrome through Playwright, 1920x1080 at device scale 2, a screenshot on every state change and every 3 s).
+These runs were made for the Devpost gallery, not as a measurement. The logs were kept in a scratch folder and are
+copied here unedited, so that every recorded kill is counted. The host's load average was not recorded.
+Build: the working tree between 181b360 (12:52) and 9708e4c (13:06). 9708e4c changes only hmi/app.js, so the kill
+path (lineplant, linesup, linekill) is the same code as in every other 2026-12-04 close-path file.
+
+What else the host was doing, from the capture logs' times:
+  13:00:20 demo-sim run 1          one Chrome capture running (13:00:16-13:02:06)
+  13:01:41 demo-sim run 2          two Chrome captures running (the first, and a second from 13:01:37-13:02:52)
+  13:02:34 linekill --brief        one Chrome capture running (the second)
+  13:02:41 close-path-ab.sh        one Chrome capture running (the second)
+  13:04:42 demo-sim run 3          no capture log covers this time; other host activity unknown
+  13:05:10 demo-sim run 4          one Chrome capture running (13:05:06-13:06:22)
+One more kill, at about 13:05:54 during a short capture (13:05:50-13:06:04), has no saved timing and is not counted.
+
+Kill -9 to the safe latch, close path on (lineplant's /dev/plc close handler), 6 kills:
+  0.162, 0.221, 0.136, 0.197 ms (demo-sim runs 1 to 4), 0.096 ms (linekill --brief), 0.100 ms (close-path-ab, on)
+  0.096 to 0.221 ms, median 0.149 ms. Two of the six are over 0.2 ms.
+Kill -9 to the simulated belt stopping (the plant's first 1 ms tick after the latch), the same 6 kills:
+  0.886, 1.199, 1.027, 1.137, 0.654, 0.652 ms: 0.652 to 1.199 ms, median 0.957 ms
+Close path off (the supervisor after waitpid), 1 kill: safe latch 0.750 ms, simulated belt stopped 0.870 ms after the kill.
+
+== demo-sim run 1 (13:00:20): KEEP=1 qnx/demo-sim.sh, full output
+[13:00:20 +  0.00s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
+[13:00:20 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[13:00:21 +  1.05s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+[13:00:22 +  1.26s]   PASS  runtime does not map the line's shared block; outputs owner   pid 65495060 (devctl), safe on close on
+
+[13:00:22 +  1.36s] BEAT 1  time-based rung (gate_time), belt slows to 100 mm/s under load
+        Box 1 placed on the belt
+        Gate opened for box 1
+        Box 1 missed. Gate opened 75 mm early.
+[13:00:24 +  4.01s]   PASS  box 1 missed
+[13:00:24 +  4.03s]   gate fired at 225.4 mm by the encoder; the gate is at 300.0 mm
+
+[13:00:24 +  4.03s] BEAT 2  program change to the encoder-position rung (gate_position), same process, outputs held
+[13:00:26 +  5.31s]   Program gate_position is running (same process, plc_main pid 65495060).
+[13:00:26 +  5.31s]   Program change: scan paused 623 ms, outputs held
+[13:00:31 + 10.26s]   PASS  same plc_main process (65495060 -> 65495060)
+[13:00:31 + 10.27s]   PASS  program gate_position running
+[13:00:31 + 10.28s]   PASS  belt kept moving: 101 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+        PLC STOPPED
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Program changed. Scan paused 623 ms, outputs held, belt kept moving.
+        Box 2 placed on the belt
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+0 mm).
+[13:00:33 + 12.72s]   PASS  box 2 diverted
+
+[13:00:33 + 12.72s] BEAT 3  kill the runtime
+[13:00:33 + 12.83s]   runtime pid 65495060 killed (signal 9): outputs safe 0.162 ms later (motor off, gate home) by lineplant, /dev/plc close
+[13:00:33 + 12.84s]   simulated belt stopped (motor off applied) 0.886 ms after the kill, by the plant's first 1 ms tick after the latch
+[13:00:33 + 12.85s]   PASS  outputs safe: motor off, gate home
+[13:00:33 + 12.86s]   PASS  outputs made safe by the close path in 0.162 ms, before the supervisor saw the exit
+[13:00:33 + 12.87s]   PASS  supervisor SAFE_STATE, PLC FAULT
+        Runtime's link to /dev/plc closed (pid 65495060). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+
+[13:00:33 + 12.88s] BEAT 4  restart
+[13:00:35 + 14.59s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[13:00:36 + 15.61s]   PASS  belt still stopped 1 s later, waiting for Start
+[13:00:36 + 15.61s]   Start
+[13:00:36 + 15.64s]   PASS  supervisor OK, belt running, restarts 1
+        Start pressed
+        Outputs released. Line running.
+        Box 3 placed on the belt
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+[13:00:38 + 18.09s]   PASS  box 3 diverted after the restart
+
+[13:00:38 + 18.10s] upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-04)
+[13:00:38 + 18.10s] ALL BEATS PASS
+[13:00:38 + 18.10s] line left running; HMI at http://192.168.122.118:8080/
+
+== demo-sim run 2 (13:01:41): KEEP=1 qnx/demo-sim.sh, full output
+[13:01:41 +  0.00s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
+[13:01:41 +  0.00s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[13:01:43 +  1.06s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+[13:01:43 +  1.28s]   PASS  runtime does not map the line's shared block; outputs owner   pid 66498562 (devctl), safe on close on
+
+[13:01:43 +  1.38s] BEAT 1  time-based rung (gate_time), belt slows to 100 mm/s under load
+        Box 1 placed on the belt
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[13:01:45 +  4.05s]   PASS  box 1 missed
+[13:01:46 +  4.07s]   gate fired at 225.8 mm by the encoder; the gate is at 300.0 mm
+
+[13:01:46 +  4.07s] BEAT 2  program change to the encoder-position rung (gate_position), same process, outputs held
+[13:01:47 +  5.33s]   Program gate_position is running (same process, plc_main pid 66498562).
+[13:01:47 +  5.34s]   Program change: scan paused 625 ms, outputs held
+[13:01:52 + 10.20s]   PASS  same plc_main process (66498562 -> 66498562)
+[13:01:52 + 10.22s]   PASS  program gate_position running
+[13:01:52 + 10.22s]   PASS  belt kept moving: 99 samples, 3 with the PLC stopped for the swap, 0 with the belt off
+        PLC STOPPED
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Program changed. Scan paused 625 ms, outputs held, belt kept moving.
+        Box 2 placed on the belt
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+1 mm).
+[13:01:54 + 12.67s]   PASS  box 2 diverted
+
+[13:01:54 + 12.67s] BEAT 3  kill the runtime
+[13:01:54 + 12.79s]   runtime pid 66498562 killed (signal 9): outputs safe 0.221 ms later (motor off, gate home) by lineplant, /dev/plc close
+[13:01:54 + 12.79s]   simulated belt stopped (motor off applied) 1.199 ms after the kill, by the plant's first 1 ms tick after the latch
+[13:01:54 + 12.81s]   PASS  outputs safe: motor off, gate home
+[13:01:54 + 12.81s]   PASS  outputs made safe by the close path in 0.221 ms, before the supervisor saw the exit
+[13:01:54 + 12.83s]   PASS  supervisor SAFE_STATE, PLC FAULT
+        Runtime's link to /dev/plc closed (pid 66498562). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+
+[13:01:54 + 12.84s] BEAT 4  restart
+[13:01:56 + 14.55s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[13:01:57 + 15.57s]   PASS  belt still stopped 1 s later, waiting for Start
+[13:01:57 + 15.58s]   Start
+[13:01:57 + 15.61s]   PASS  supervisor OK, belt running, restarts 1
+        Start pressed
+        Outputs released. Line running.
+        Box 3 placed on the belt
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+0 mm).
+[13:01:59 + 18.05s]   PASS  box 3 diverted after the restart
+
+[13:01:59 + 18.05s] upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-04)
+[13:01:59 + 18.06s] ALL BEATS PASS
+[13:02:00 + 18.06s] line left running; HMI at http://192.168.122.118:8080/
+
+== demo-sim run 3 (13:04:42): KEEP=1 qnx/demo-sim.sh, full output
+[13:04:42 +  0.00s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
+[13:04:42 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[13:04:43 +  1.05s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+[13:04:43 +  1.26s]   PASS  runtime does not map the line's shared block; outputs owner   pid 68698132 (devctl), safe on close on
+
+[13:04:43 +  1.37s] BEAT 1  time-based rung (gate_time), belt slows to 100 mm/s under load
+        Box 1 placed on the belt
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[13:04:46 +  4.01s]   PASS  box 1 missed
+[13:04:46 +  4.03s]   gate fired at 225.7 mm by the encoder; the gate is at 300.0 mm
+
+[13:04:46 +  4.03s] BEAT 2  program change to the encoder-position rung (gate_position), same process, outputs held
+[13:04:47 +  5.30s]   Program gate_position is running (same process, plc_main pid 68698132).
+[13:04:47 +  5.31s]   Program change: scan paused 629 ms, outputs held
+[13:04:52 +  9.89s]   PASS  same plc_main process (68698132 -> 68698132)
+[13:04:52 +  9.90s]   PASS  program gate_position running
+[13:04:52 +  9.91s]   PASS  belt kept moving: 96 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+        PLC STOPPED
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Program changed. Scan paused 629 ms, outputs held, belt kept moving.
+        Box 2 placed on the belt
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+0 mm).
+[13:04:54 + 12.32s]   PASS  box 2 diverted
+
+[13:04:54 + 12.33s] BEAT 3  kill the runtime
+[13:04:54 + 12.44s]   runtime pid 68698132 killed (signal 9): outputs safe 0.136 ms later (motor off, gate home) by lineplant, /dev/plc close
+[13:04:54 + 12.44s]   simulated belt stopped (motor off applied) 1.027 ms after the kill, by the plant's first 1 ms tick after the latch
+[13:04:54 + 12.46s]   PASS  outputs safe: motor off, gate home
+[13:04:54 + 12.46s]   PASS  outputs made safe by the close path in 0.136 ms, before the supervisor saw the exit
+[13:04:54 + 12.47s]   PASS  supervisor SAFE_STATE, PLC FAULT
+        Runtime's link to /dev/plc closed (pid 68698132). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+
+[13:04:54 + 12.48s] BEAT 4  restart
+[13:04:56 + 14.18s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[13:04:57 + 15.20s]   PASS  belt still stopped 1 s later, waiting for Start
+[13:04:57 + 15.20s]   Start
+[13:04:57 + 15.23s]   PASS  supervisor OK, belt running, restarts 1
+        Start pressed
+        Outputs released. Line running.
+        Box 3 placed on the belt
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+[13:04:59 + 17.65s]   PASS  box 3 diverted after the restart
+
+[13:04:59 + 17.66s] upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-04)
+[13:04:59 + 17.66s] ALL BEATS PASS
+[13:04:59 + 17.66s] line left running; HMI at http://192.168.122.118:8080/
+
+== demo-sim run 4 (13:05:10): KEEP=1 qnx/demo-sim.sh, full output
+[13:05:10 +  0.00s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
+[13:05:10 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[13:05:12 +  1.05s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
+[13:05:12 +  1.28s]   PASS  runtime does not map the line's shared block; outputs owner   pid 69718018 (devctl), safe on close on
+
+[13:05:12 +  1.38s] BEAT 1  time-based rung (gate_time), belt slows to 100 mm/s under load
+        Box 1 placed on the belt
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[13:05:15 +  4.05s]   PASS  box 1 missed
+[13:05:15 +  4.06s]   gate fired at 226.1 mm by the encoder; the gate is at 300.0 mm
+
+[13:05:15 +  4.07s] BEAT 2  program change to the encoder-position rung (gate_position), same process, outputs held
+[13:05:16 +  5.34s]   Program gate_position is running (same process, plc_main pid 69718018).
+[13:05:16 +  5.34s]   Program change: scan paused 613 ms, outputs held
+[13:05:21 + 10.17s]   PASS  same plc_main process (69718018 -> 69718018)
+[13:05:21 + 10.19s]   PASS  program gate_position running
+[13:05:21 + 10.19s]   PASS  belt kept moving: 99 samples, 1 with the PLC stopped for the swap, 0 with the belt off
+        PLC STOPPED
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Program changed. Scan paused 613 ms, outputs held, belt kept moving.
+        Box 2 placed on the belt
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+2 mm).
+[13:05:23 + 12.63s]   PASS  box 2 diverted
+
+[13:05:23 + 12.63s] BEAT 3  kill the runtime
+[13:05:23 + 12.75s]   runtime pid 69718018 killed (signal 9): outputs safe 0.197 ms later (motor off, gate home) by lineplant, /dev/plc close
+[13:05:23 + 12.75s]   simulated belt stopped (motor off applied) 1.137 ms after the kill, by the plant's first 1 ms tick after the latch
+[13:05:23 + 12.77s]   PASS  outputs safe: motor off, gate home
+[13:05:23 + 12.77s]   PASS  outputs made safe by the close path in 0.197 ms, before the supervisor saw the exit
+[13:05:23 + 12.79s]   PASS  supervisor SAFE_STATE, PLC FAULT
+        Runtime's link to /dev/plc closed (pid 69718018). Motor off, gate home.
+        Runtime stopped (signal 9). Motor off, gate home.
+
+[13:05:23 + 12.80s] BEAT 4  restart
+[13:05:25 + 14.50s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[13:05:26 + 15.52s]   PASS  belt still stopped 1 s later, waiting for Start
+[13:05:26 + 15.52s]   Start
+[13:05:26 + 15.56s]   PASS  supervisor OK, belt running, restarts 1
+        Start pressed
+        Outputs released. Line running.
+        Box 3 placed on the belt
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+2 mm).
+[13:05:28 + 17.99s]   PASS  box 3 diverted after the restart
+
+[13:05:28 + 18.00s] upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-04)
+[13:05:28 + 18.00s] ALL BEATS PASS
+[13:05:28 + 18.01s] line left running; HMI at http://192.168.122.118:8080/
+
+== linekill --brief (13:02:34), its stderr
+outputs latched safe 0.096 ms after the kill (motor off, gate home), by lineplant's /dev/plc close handler
+simulated belt stopped 0.654 ms after the kill, at the next 1 ms tick
+runtime restarted, scanning 1661 ms after the kill
+
+== qnx/close-path-ab.sh (13:02:41): stdout
+close path on:  outputs latched safe 0.10 ms after kill -9
+close path off: outputs latched safe 0.75 ms after kill -9 (supervisor)
+   and stderr (linekill --brief's own lines)
+plant           simulated
+line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+plant           simulated
+line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
+outputs latched safe 0.100 ms after the kill (motor off, gate home), by lineplant's /dev/plc close handler
+simulated belt stopped 0.652 ms after the kill, at the next 1 ms tick
+outputs latched safe 0.750 ms after the kill (motor off, gate home), by the supervisor
+simulated belt stopped 0.870 ms after the kill, at the next 1 ms tick
+plant           simulated
+line up on root@192.168.122.118 with gate_time; operator screen at http://192.168.122.118:8080/
