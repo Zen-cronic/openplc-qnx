@@ -3,7 +3,7 @@
 Every number and claim in the README, the operator screen (`hmi/`) and the demo film, with where it comes from and how to get it again.
 
 - **Sim** means the simulated conveyor (`plant/lineplant.c`) on a QNX 8.0 QEMU virtual machine (x86_64, 2 CPUs) on my laptop.
-- **HW** means the Raspberry Pi 5 and the real belt. **Nothing here is HW yet.** Every Sim number gets measured again on the Pi, and this file will say which is which.
+- **HW** means the Raspberry Pi 5 bench rig: QNX 8.0 on the Pi, with the motor light (an LED standing in for the belt motor), the gate servo and both break-beams real, and the belt, its motor, the encoder and the boxes simulated on the Pi. There is no physical belt. **Nothing here is HW yet.** Every Sim number gets measured again on the Pi, and this file will say which is which.
 - Times are US Eastern. Measured 2026-12-02 unless the row says otherwise.
 - QNX SDP 8.0.6 (GCC 12.2.0). Target: `QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`.
 
@@ -66,23 +66,21 @@ Every Sim time here comes from QNX 8.0 in a QEMU/KVM virtual machine (2 virtual 
 
 ## On the Raspberry Pi 5
 
-Placeholders. Each row gets its value from the run named in "How to get it" on the Pi and the real belt; until then the value is `[HW pending]` and nothing here may be quoted. The Sim rows above are measured again on the Pi and marked HW when they are.
+Placeholders for the bench rig (`plant = bench`; README, "On the Raspberry Pi 5"). Each row gets its value from the run named in "How to get it" on the Pi; until then the value is `[HW pending]` and nothing here may be quoted. The Sim rows above are measured again on the Pi and marked HW when they are. Rows that measure the simulated belt say so: the belt runs on the Pi, but it is still the simulation. P3 to P5 and P7 measured a physical belt (encoder counts per turn, mm per count and belt speed, encoder edges at full speed, the paddle's swing time onto the belt) and were dropped on 2026-12-04 with the conveyor build; the IDs are not reused.
 
 | ID | Claim, as worded | Value | How to get it | Sim/HW |
 |---|---|---|---|---|
-| P1 | The aarch64le build runs on the Pi 5 under the QNX quick start image | [HW pending] | `qnx/pi-check.sh` step 1, `QNX_BOARD=pi qnx/deploy.sh` | HW |
-| P2 | lineplant drives the pins through QNX's `rpi_gpio` resource manager (`/dev/gpio/msg`): an output toggles, both beams read clear and blocked | [HW pending] | `qnx/pi-check.sh` steps 2 to 4 | HW |
-| P3 | Encoder channel A edges per roller turn | [HW pending] | `qnx/calibrate.sh turns` (10 turns by hand) | HW |
-| P4 | mm of belt per encoder count, and the belt speed at `motor_duty_pct` | [HW pending] | `qnx/calibrate.sh travel` (a 3 s run, the distance a mark moved) | HW |
-| P5 | Every encoder edge is counted at full belt speed | [HW pending] | the logic analyzer's count on header pin 11 against lineplant's `encoder` over the same run | HW |
-| P6 | The gate servo runs on `rpi_gpio`'s PWM (or on pulses lineplant times, if PWM is refused) | [HW pending] | `qnx/pi-check.sh` step 6; `cat /dev/plc` line `plant` | HW |
-| P7 | Gate swing time, from the divert command to the paddle across the belt | [HW pending] | `qnx/calibrate.sh swing` (entered from a phone slow-motion count: the gate arm sits above both beams) | HW |
-| P8 | Arrival beam to gate, measured by the encoder | [HW pending] | `qnx/calibrate.sh gate` | HW |
-| P9 | Terminate the runtime and lineplant has **written motor off and gate home to the pins** within a stated time | [HW pending] | `qnx/pi-check.sh` step 7 (`bin/linekill`, line `pins written safe`) | HW |
-| P10 | After that termination the belt stops: encoder edges per second before and after | [HW pending] | `qnx/pi-check.sh` step 7 | HW |
-| P11 | What `rpi_gpio` does with the pins when lineplant itself is terminated with SIGKILL | [HW pending] | `KILL_PLANT=1 qnx/pi-check.sh 8` | HW |
-| P12 | F1 and F2 on the real belt: where the timer rung and the encoder rung open the gate | [HW pending] | `QNX_BOARD=pi qnx/line-up.sh start gate_time`, then `gate_position`; boxes placed by hand | HW |
+| P1 | The aarch64le build runs on the Pi 5 under the QNX quick start image | [HW pending] | `PLANT=bench qnx/pi-check.sh` step 1, `QNX_BOARD=pi PLANT=bench qnx/deploy.sh` | HW |
+| P2 | lineplant drives the pins through QNX's `rpi_gpio` resource manager (`/dev/gpio/msg`): the motor light toggles, both beams read clear and blocked | [HW pending] | `PLANT=bench qnx/pi-check.sh` steps 2 to 4 | HW |
+| P6 | The gate servo runs on `rpi_gpio`'s PWM (or on pulses lineplant times, if PWM is refused) | [HW pending] | `PLANT=bench qnx/pi-check.sh` step 6; `cat /dev/plc` line `plant` | HW |
+| P8 | Arrival beam to gate on the simulated belt, run on the Pi, as the encoder rung uses it | [HW pending] (`sensor_to_gate_mm = 300` in `config/line.conf`) | after one box on the Pi, `cat /dev/plc` line `beam to beam` (the simulated encoder's travel between the two simulated beams) | simulated belt, on the Pi |
+| P9 | Terminate the runtime and lineplant has **written the motor light off and the servo home to the pins** within a stated time | [HW pending] | `PLANT=bench qnx/pi-check.sh` step 7, or `bin/linekill --brief` on the Pi (line `pins written safe`) | HW |
+| P10 | After that termination the motor light goes off and the servo returns home | [HW pending] | `PLANT=bench qnx/pi-check.sh` step 7 (the runtime is terminated while the gate is out, `linekill -g`), seen and filmed; the logic analyzer trace for when (P14) | HW |
+| P11 | What `rpi_gpio` does with the pins when lineplant itself is terminated with SIGKILL | [HW pending] | `KILL_PLANT=1 PLANT=bench qnx/pi-check.sh 8` (is the motor light still lit?) | HW |
+| P12 | F1 and F2 on the simulated belt, run on the Pi: where the timer rung and the encoder rung open the gate, with each box started by a hand through the real arrival beam | [HW pending] | `QNX_BOARD=pi PLANT=bench qnx/demo-pi.sh`, beats 1 and 2 | simulated belt, on the Pi |
 | P13 | F10 on the Pi: late scans with every CPU busy | [HW pending] | `QNX_BOARD=pi qnx/scan-under-load.sh` | HW |
+| P14 | On the logic analyzer, the motor light's pin falls a stated time after linekill's marker pin rises | [HW pending] | README, "Logic analyzer": `bin/linekill -m -g 20000` with the trigger on the marker (GPIO 24) | HW |
+| P15 | One hand pass through the real arrival beam starts exactly one simulated box | [HW pending] | `QNX_BOARD=pi PLANT=bench qnx/demo-pi.sh` (each box), `PLANT=bench qnx/pi-check.sh` step 7; the screen's `data-boxes-spawned` counter | HW |
 
 ## Runs that failed
 
@@ -95,11 +93,11 @@ Every evidence file is kept as it was run. One run failed a check.
 
 ## What "safe" means here
 
-A software latch in the line's shared memory block (`include/line.h:226`, `line_force_safe`). lineplant sets it when the runtime's `/dev/plc` connection closes (F22); the supervisor sets it when `waitpid()` reports the runtime gone or its scan stalls (F3a). Setting it also clears the motor and gate output values in the block, and that moment is what F3 times. While the latch is set, lineplant's 1 ms tick keeps the motor off and the gate home (`plant/lineplant.c:289-293`); in simulation that tick is when the belt stops (F3b). With `plant = pi`, the close handler also writes the pins itself before it returns: DRV8871 IN1 and IN2 low (the motor coasts) and the servo's home pulse width (`plant/lineplant.c:414-421`, `plant/pi_io.c:331-341`); the servo then needs its swing time to get home, and nothing reads its position back (P9 to P11, HW pending). That is all it is. It is not a safety function: it is not certified and nothing checks it independently. The block is now mode 0600 and the runtime no longer maps it (F21), but `plc_main` still runs as root, so the operating system does not yet stop it from opening the block; running it as its own user is the next step and is not done. On a real machine, an emergency stop and guarding stay in hardware.
+A software latch in the line's shared memory block (`include/line.h:226`, `line_force_safe`). lineplant sets it when the runtime's `/dev/plc` connection closes (F22); the supervisor sets it when `waitpid()` reports the runtime gone or its scan stalls (F3a). Setting it also clears the motor and gate output values in the block, and that moment is what F3 times. While the latch is set, lineplant's 1 ms tick keeps the motor off and the gate home (`plant/lineplant.c:289-293`); in simulation that tick is when the belt stops (F3b). On the Pi bench rig (`plant = bench`), the close handler also writes the pins itself before it returns: the motor light off and the servo's home pulse width (`plant/lineplant.c:414-421`, `plant/pi_io.c:331-341`); the servo then needs its swing time to get home, and nothing reads its position back (P9 to P11, HW pending). That is all it is. It is not a safety function: it is not certified and nothing checks it independently. The block is now mode 0600 and the runtime no longer maps it (F21), but `plc_main` still runs as root, so the operating system does not yet stop it from opening the block; running it as its own user is the next step and is not done. On a real machine, an emergency stop and guarding stay in hardware.
 
 ## Never claimed
 
 - That this is safety-rated or certified, or a safety PLC.
 - Any speed comparison between QNX and another operating system. Every number here is this project's own, on this setup.
 - That the scan is driven by a QNX timer pulse. OpenPLC's own dispatcher times the scan with `clock_nanosleep`. Timer pulses drive the plant and the supervisor (F18, F19).
-- That anything has run on the Pi or a real belt.
+- That anything has run on the Pi, or that there is a physical belt. On the Pi bench rig the belt is simulated.
