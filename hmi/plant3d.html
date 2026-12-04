@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conveyor 1, 3D view</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #d9d9d9; font: 16px/1.3 sans-serif; color: #111; }
+  #plant3d { position: fixed; inset: 0; }
+  #view { position: absolute; inset: 0; }
+  #view canvas { display: block; }
+  #overlay { position: absolute; left: 12px; top: 10px; pointer-events: none; }
+  #overlay p { margin: 0 0 4px; }
+  #plant-label { font-weight: bold; }
+  #plant-label:empty { display: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<!-- Contract: CONTRACT.md, "3D plant view". Every moving part follows /api/state. -->
+<main id="plant3d" data-testid="plant3d" data-state="connecting" data-link="connecting" data-plant="" data-gate="closed" data-motor="off" data-arrival="clear" data-gate-beam="clear" data-boxes-on-belt="0" data-frames="0">
+  <div id="view"></div>
+  <div id="overlay">
+    <p id="plant-label" data-testid="plant-label"></p>
+    <p id="status" data-testid="status">Connecting</p>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="mock.js"></script>
+<script type="module" src="plant3d.js"></script>
+</body>
+</html>
