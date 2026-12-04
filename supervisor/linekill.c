@@ -3,8 +3,9 @@
  * did it: lineplant's /dev/plc close handler or the supervisor.
  *   linekill [-s KILL|TERM] [-w ms]
  * Prints the fault -> outputs-safe time. With -w it then waits up to <ms> for
- * the restarted runtime to scan and prints that time too. Timings are our own
- * QEMU or Pi numbers, for internal use. */
+ * the restarted runtime to scan and prints that time too. With plant = pi it
+ * also prints when lineplant had written motor off and gate home to the pins.
+ * Timings are our own QEMU or Pi numbers, for internal use. */
 #include "line.h"
 #include <signal.h>
 
@@ -32,6 +33,13 @@ int main(int argc, char **argv)
     printf("runtime pid %d killed (signal %d): outputs safe %.3f ms later (motor %s, gate %s) by %s\n", pid, sig,
            (safe_ns - t0) / 1e6, s->motor_out ? "ON" : "off", s->gate_out ? "DIVERT" : "home",
            reason > 0 && reason <= SAFE_CLOSE ? by[reason] : "?");
+    if (s->cfg.plant_pi && reason == SAFE_CLOSE) {
+        while (s->pins_safe_ns < safe_ns && line_now_ns() - t0 < 100000000LL) usleep(100);
+        if (s->pins_safe_ns >= safe_ns)
+            printf("pins written safe %.3f ms after the kill (rpi_gpio %s every write)\n", (s->pins_safe_ns - t0) / 1e6,
+                   s->pins_safe_ok ? "accepted" : "REFUSED one or more of");
+        else printf("pins NOT written by lineplant within 100 ms\n");
+    }
     if (!wait_ms) return 0;
     while (line_now_ns() - t0 < (int64_t)wait_ms * 1000000LL) {
         if (s->child_pid > 0 && s->child_pid != pid && s->running_ns > t0) {

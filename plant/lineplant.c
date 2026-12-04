@@ -21,13 +21,22 @@
  * QNX message passing runs each handler at the sender's priority, so a shell's
  * cat never delays the tick or the PLC scan.
  *
- * On the Pi the physics goes away: the tick reads the encoder and the beams
- * from GPIO and drives the motor PWM and the gate servo. The measurement
- * (encoder latched at the gate command and at the gate beam) stays the same.
+ * plant = pi (config/line.conf, or PLANT=pi) swaps the physics for the
+ * Raspberry Pi 5's pins (plant/pi_io.c): the tick drives the motor PWM and the
+ * gate servo, reads the encoder count and the two beams, and tracks each box
+ * from the arrival beam by encoder travel. The measurement (encoder latched at
+ * the gate command and at the gate beam) stays the same. When the runtime's
+ * connection closes, io_close writes motor off and gate home to the pins
+ * itself, before it replies; it does not wait for the next tick.
+ * Maintenance, only while no runtime is connected (qnx/calibrate.sh):
+ *   echo jog=<ms> > /dev/plc             run the belt for <ms>
+ *   echo swing=<ms> > /dev/plc           swing the gate out for <ms>
  *
  * usage: lineplant [-c config/line.conf] */
 #include "line.h"
 #include "plcdev.h"
+#include "pi_io.h"
+#include <signal.h>
 #include <math.h>
 struct plc_ocb;
 #define IOFUNC_OCB_T struct plc_ocb
@@ -93,10 +102,108 @@ static void measured(struct line_box *b)
     fflush(stdout);
 }
 
+/* The gate beam saw this box: latch the encoder, and the box's travel from the
+ * arrival beam (qnx/calibrate.sh reads it as the sensor-to-gate distance). */
+static void at_gate_beam(struct line_box *b, uint32_t enc)
+{
+    b->has_beam = 1;
+    b->enc_beam = enc;
+    if (b->has_arrival) s->beam_to_beam_mm = (float)((uint32_t)(enc - b->enc_arrival) * s->cfg.mm_per_count);
+    if (b->has_fire) measured(b);
+}
+
+/* plant = sim: move the belt and the boxes; the beams follow the boxes. */
+static void sim_tick(int motor, int slow, double dt)
+{
+    const struct line_cfg *c = &s->cfg;
+    const double G = c->sensor_to_gate_mm, L = c->box_len_mm;
+    double v = motor ? (slow ? c->slow_speed_mm_s : s->belt_speed_set) : 0;
+    double dx = v * dt;
+    s->belt_pos_mm += dx;
+    s->encoder = (uint32_t)llround(s->belt_pos_mm / c->mm_per_count);
+    int arrival = 0, gate_beam = 0;
+    for (int i = 0; i < LINE_NBOX; i++) {
+        struct line_box *b = &s->boxes[i];
+        if (!b->id || !b->on_belt) continue;
+        b->pos_mm += dx;
+        if (b->pos_mm >= 0 && b->pos_mm <= L) arrival = 1;
+        if (b->pos_mm >= G && b->pos_mm <= G + L) gate_beam = 1;
+        if (b->pos_mm >= 0 && !b->has_arrival) { b->has_arrival = 1; b->enc_arrival = s->encoder; }
+        if (b->pos_mm >= G && !b->has_beam) at_gate_beam(b, s->encoder);
+    }
+    s->arrival = arrival;
+    s->gate_beam = gate_beam;
+}
+
+/* The pending box the gate beam is waiting for: the one furthest along that
+ * has not reached it yet. */
+static struct line_box *beam_box(void)
+{
+    struct line_box *best = NULL;
+    for (int i = 0; i < LINE_NBOX; i++) {
+        struct line_box *b = &s->boxes[i];
+        if (!b->id || !b->on_belt || b->result != BOX_PENDING || b->has_beam) continue;
+        if (!best || b->pos_mm > best->pos_mm) best = b;
+    }
+    return best;
+}
+
+/* plant = pi: write the outputs to the pins, then read the encoder and the
+ * beams. A box starts being tracked when it blocks the arrival beam, and moves
+ * by encoder travel from there. */
+static void pi_tick(int motor, int gate, int slow, int64_t t)
+{
+    const struct line_cfg *c = &s->cfg;
+    static int started;
+    static uint32_t seen_arrival, seen_gate;
+    double duty = slow ? c->slow_duty_pct
+                       : c->motor_duty_pct * (c->belt_speed_mm_s > 0 ? s->belt_speed_set / c->belt_speed_mm_s : 1);
+    s->duty_pct = motor ? duty : 0;
+    s->gpio_errors += (uint32_t)pi_io_outputs(motor, duty, gate);
+
+    struct pi_inputs in;
+    pi_io_inputs(&in);
+    if (!started) { started = 1; seen_arrival = in.arrival_edges; seen_gate = in.gate_edges; s->encoder = in.encoder; }
+    double dx = (uint32_t)(in.encoder - s->encoder) * c->mm_per_count;
+    s->encoder = in.encoder;
+    s->belt_pos_mm = in.encoder * c->mm_per_count;
+    for (int i = 0; i < LINE_NBOX; i++) {
+        struct line_box *b = &s->boxes[i];
+        if (b->id && b->on_belt) b->pos_mm += dx;
+    }
+    if (in.arrival_edges - seen_arrival > 4) seen_arrival = in.arrival_edges - 1;
+    while (seen_arrival != in.arrival_edges) {
+        seen_arrival++;
+        struct line_box *b = add_box();
+        b->has_arrival = 1;
+        b->enc_arrival = in.enc_at_arrival;
+        b->pos_mm = (uint32_t)(in.encoder - in.enc_at_arrival) * c->mm_per_count;
+        line_event(s, "plant", "Box %d at the arrival beam", b->id);
+    }
+    if (seen_gate != in.gate_edges) {
+        seen_gate = in.gate_edges;
+        /* the gate beam went blocked: the paddle of a maintenance swing (its
+         * swing time), or the next tracked box */
+        struct line_box *b = beam_box();
+        if (s->swing_cmd_ns && in.gate_edge_ns > s->swing_cmd_ns && in.gate_edge_ns - s->swing_cmd_ns < 1000000000LL &&
+            t < s->swing_until_ns + 500000000LL) {
+            s->swing_ms = (float)((in.gate_edge_ns - s->swing_cmd_ns) / 1e6);
+            s->swing_cmd_ns = 0;
+            line_event(s, "plant", "Gate swing: %.0f ms from the command to the gate beam", s->swing_ms);
+        } else if (b) {
+            at_gate_beam(b, in.enc_at_gate);
+        } else {
+            line_event(s, "plant", "Gate beam blocked with no box tracked");
+        }
+    }
+    s->arrival = in.arrival;
+    s->gate_beam = in.gate_beam;
+}
+
 static void tick(double dt, int64_t t)
 {
     const struct line_cfg *c = &s->cfg;
-    const double G = c->sensor_to_gate_mm, W = c->divert_window_mm, L = c->box_len_mm;
+    const double G = c->sensor_to_gate_mm, W = c->divert_window_mm;
     static int64_t gate_cmd_since;
     static int prev_cmd, prev_eff;
     static uint32_t enc_hist[SPEED_WIN];
@@ -128,50 +235,36 @@ static void tick(double dt, int64_t t)
     }
 
     /* outputs: the PLC's command only while it runs and the supervisor allows
-     * it, or the held values during a program change */
+     * it, or the held values during a program change. With no runtime
+     * connected and nothing latched safe, a maintenance jog or swing. */
     int holding = s->hold_req;
     int plc_ok = !holding && s->plc_state == PLC_RUNNING && !s->safe_latch;
-    int motor = plc_ok ? s->plc_motor_cmd : holding ? s->hold_motor : 0;
-    int gate = plc_ok ? s->plc_gate_cmd : holding ? s->hold_gate : 0;
+    int maint = !plc_ok && !holding && !s->io_owner_pid && !s->safe_latch;
+    int motor = plc_ok ? s->plc_motor_cmd : holding ? s->hold_motor : maint && t < s->jog_until_ns;
+    int gate = plc_ok ? s->plc_gate_cmd : holding ? s->hold_gate : maint && t < s->swing_until_ns;
     s->motor_out = motor;
     s->gate_out = gate;
-    if (gate && !prev_cmd) gate_cmd_since = t;
+    if (gate && !prev_cmd) {
+        gate_cmd_since = t;
+        if (maint) s->swing_cmd_ns = t;
+    }
     prev_cmd = gate;
     int gate_eff = gate && (t - gate_cmd_since) >= (int64_t)(c->gate_swing_ms * 1e6);
 
-    /* belt speed: nominal, or the simulated load while a box sits between the
-     * slowdown point and the gate */
-    double v_set = s->belt_speed_set;
+    /* belt speed: nominal, or slowed while a box sits between the slowdown
+     * point and the gate (simulated load; on the Pi, a lower PWM duty) */
+    int slow = 0;
     if (s->slowdown && c->slow_at_mm > 0)
         for (int i = 0; i < LINE_NBOX; i++) {
             struct line_box *b = &s->boxes[i];
             if (b->id && b->on_belt && b->result == BOX_PENDING && b->pos_mm >= c->slow_at_mm && b->pos_mm <= G + W)
-                v_set = c->slow_speed_mm_s;
+                slow = 1;
         }
-    double v = motor ? v_set : 0;
-    double dx = v * dt;
-    s->belt_pos_mm += dx;
-    s->encoder = (uint32_t)llround(s->belt_pos_mm / c->mm_per_count);
+    if (c->plant_pi) pi_tick(motor, gate, slow, t);
+    else sim_tick(motor, slow, dt);
     enc_hist[nh++ % SPEED_WIN] = s->encoder;
     if (nh >= SPEED_WIN)
         s->speed_mm_s = (uint32_t)(s->encoder - enc_hist[nh % SPEED_WIN]) * c->mm_per_count * (1000.0 / (SPEED_WIN - 1));
-
-    int arrival = 0, gate_beam = 0;
-    for (int i = 0; i < LINE_NBOX; i++) {
-        struct line_box *b = &s->boxes[i];
-        if (!b->id || !b->on_belt) continue;
-        b->pos_mm += dx;
-        if (b->pos_mm >= 0 && b->pos_mm <= L) arrival = 1;
-        if (b->pos_mm >= G && b->pos_mm <= G + L) gate_beam = 1;
-        if (b->pos_mm >= G && !b->has_beam) {
-            /* the gate beam sees this box: latch the encoder */
-            b->has_beam = 1;
-            b->enc_beam = s->encoder;
-            if (b->has_fire) measured(b);
-        }
-    }
-    s->arrival = arrival;
-    s->gate_beam = gate_beam;
 
     /* gate fires: record where the box it is acting for actually is */
     if (gate_eff && !prev_eff) {
@@ -248,7 +341,7 @@ static void *tick_thread(void *arg)
 static resmgr_connect_funcs_t connect_funcs;
 static resmgr_io_funcs_t io_funcs;
 static iofunc_attr_t attr;
-static char text[2048];
+static char text[3072];
 static size_t textlen;
 static struct plc_ocb *owner;     /* the connection that owns the outputs, or NULL */
 
@@ -262,6 +355,17 @@ static struct plc_ocb *ocb_calloc(resmgr_context_t *ctp, iofunc_attr_t *a)
 static void ocb_free(struct plc_ocb *o) { free(o); }
 static iofunc_funcs_t ocb_funcs = { .nfuncs = _IOFUNC_NFUNCS, .ocb_calloc = ocb_calloc, .ocb_free = ocb_free };
 static iofunc_mount_t mountpoint = { .funcs = &ocb_funcs };
+
+/* plant = pi: motor off and gate home, written to the pins from here, not at the
+ * next tick. Called with mx held, so the tick cannot write in between. */
+static void pins_safe(void)
+{
+    if (!s->cfg.plant_pi) return;
+    int fails = pi_io_safe();
+    s->pins_safe_ns = line_now_ns();
+    s->pins_safe_ok = !fails;
+    s->gpio_errors += (uint32_t)fails;
+}
 
 /* The owner's connection closed: the runtime exited or was killed. Called by the
  * resource manager library when the last fd on this OCB goes away; the kernel
@@ -286,6 +390,7 @@ static int io_close(resmgr_context_t *ctp, void *reserved, struct plc_ocb *ocb)
                 forced = 1;
             }
             s->plc_state = PLC_FAULT;
+            pins_safe();              /* on the Pi: motor off and gate home on the pins, now */
         }
         pthread_mutex_unlock(&mx);
         if (forced)
@@ -364,14 +469,25 @@ static size_t render(char *b, size_t cap)
     size_t o = 0;
 #define P(...) do { if (o < cap) o += (size_t)snprintf(b + o, cap - o, __VA_ARGS__); } while (0)
     pthread_mutex_lock(&mx);
+    if (s->cfg.plant_pi) P("plant           Raspberry Pi 5 GPIO: %s; %u GPIO messages refused\n", pi_io_describe(), s->gpio_errors);
+    else P("plant           simulated\n");
     P("arrival beam    %s\n", s->arrival ? "blocked" : "clear");
     P("gate beam       %s\n", s->gate_beam ? "blocked" : "clear");
     P("run switch      %s\n", s->run_switch ? "on" : "off");
     P("encoder         %u counts (%.1f mm)\n", s->encoder, s->belt_pos_mm);
     P("belt motor      %s\n", s->motor_out ? "on" : "off");
     P("belt speed      %.0f mm/s\n", s->speed_mm_s);
+    if (s->cfg.plant_pi) P("motor duty      %.0f %%\n", s->duty_pct);
     P("gate            %s\n", s->gate_out ? "divert" : "home");
     if (s->gate_fired_valid) P("gate fired at   %.0f mm (gate at %.0f mm)\n", s->gate_fired_at_mm, s->cfg.sensor_to_gate_mm);
+    if (s->beam_to_beam_mm > 0) P("beam to beam    %.1f mm (last box, by encoder)\n", s->beam_to_beam_mm);
+    if (s->swing_ms > 0) P("gate swing      %.0f ms (command to the gate beam)\n", s->swing_ms);
+    if (s->pins_safe_ns && s->pins_safe_ns >= s->safe_ns)
+        P("pins made safe  %.3f ms after the safe latch, by lineplant on close%s\n", (s->pins_safe_ns - s->safe_ns) / 1e6,
+          s->pins_safe_ok ? "" : " (a GPIO write was refused)");
+    int64_t now = line_now_ns();
+    if (now < s->jog_until_ns) P("jog             %.1f s left\n", (s->jog_until_ns - now) / 1e9);
+    if (now < s->swing_until_ns) P("swing           %.1f s left\n", (s->swing_until_ns - now) / 1e9);
     P("slowdown        %s\n", s->slowdown ? "on" : "off");
     P("plc             %s%s%s\n", plc_state_name(s->plc_state), s->program[0] ? ", program " : "", s->program);
     P("supervisor      %s%s\n", sup_state_name(s->sup_state), s->safe_latch ? ", outputs held safe" : "");
@@ -396,6 +512,8 @@ static int command(char *k)
     int rc = EOK;
     pthread_mutex_lock(&mx);
     if (!strcmp(k, "box")) {
+        /* on the Pi a box is real: it is tracked from the arrival beam */
+        if (s->cfg.plant_pi) { pthread_mutex_unlock(&mx); return EINVAL; }
         struct line_box *b = add_box();
         pthread_mutex_unlock(&mx);
         line_event(s, "plant", "Box %d placed on the belt", b->id);
@@ -421,6 +539,13 @@ static int command(char *k)
             s->hold_req = 1;
         } else if (iv > 0) rc = EBUSY;
         else s->hold_req = 0;
+    }
+    else if ((!strcmp(k, "jog") || !strcmp(k, "swing")) && v) {
+        /* jog=<ms>, swing=<ms>: maintenance, only with no runtime connected and
+         * nothing latched safe; 0 stops it */
+        int64_t *until = !strcmp(k, "jog") ? &s->jog_until_ns : &s->swing_until_ns;
+        if (iv > 0 && (s->io_owner_pid || s->safe_latch || s->plc_state == PLC_RUNNING)) rc = EBUSY;
+        else *until = iv > 0 ? line_now_ns() + (int64_t)iv * 1000000LL : 0;
     }
     else if (!strcmp(k, "clear")) {
         memset(s->boxes, 0, sizeof s->boxes);
@@ -468,6 +593,16 @@ static int io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb)
     return _RESMGR_NPARTS(0);
 }
 
+/* SIGTERM or SIGINT (slay, Ctrl-C): leave the pins safe on the way out. A
+ * SIGKILL cannot be caught; then rpi_gpio's own close handler is what is left
+ * ([unverified] it zeroes the PWM duty of a client that goes away). */
+static void on_term(int sig)
+{
+    (void)sig;
+    if (s && s->cfg.plant_pi) pi_io_safe();
+    _exit(0);
+}
+
 int main(int argc, char **argv)
 {
     const char *cfg = "config/line.conf";
@@ -476,6 +611,17 @@ int main(int argc, char **argv)
     s = line_map(1);
     if (!s) return 1;
     line_cfg_load(&s->cfg, cfg);
+    line_cfg_env(&s->cfg);
+    if (s->cfg.plant_pi) {
+        char err[256];
+        if (pi_io_open(&s->cfg, err, sizeof err) == -1) {
+            fprintf(stderr, "lineplant: plant = pi: %s\n", err);
+            pi_io_safe();
+            return 1;
+        }
+    }
+    signal(SIGTERM, on_term);
+    signal(SIGINT, on_term);
     s->belt_speed_set = s->cfg.belt_speed_mm_s;
     s->run_switch = 1;
     s->plc_state = PLC_STOPPED;
@@ -512,6 +658,7 @@ int main(int argc, char **argv)
 
     line_event(s, "plant", "Line up: gate at %.0f mm, belt %.0f mm/s, %.3f mm/count",
                s->cfg.sensor_to_gate_mm, s->cfg.belt_speed_mm_s, s->cfg.mm_per_count);
+    if (s->cfg.plant_pi) line_event(s, "plant", "Pi 5 GPIO: %.80s", pi_io_describe());
     if (!s->io_safe_on_close) line_event(s, "plant", "Safe on close is off (QNX_SAFE_ON_CLOSE=0)");
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
     for (;;) {

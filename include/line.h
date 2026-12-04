@@ -1,8 +1,9 @@
 /* Shared definitions for the conveyor line around the OpenPLC runtime.
  *
  * Processes:
- *   lineplant   the I/O owner. In simulation it is also the conveyor physics; on
- *               the Pi it becomes the GPIO/PWM layer. It serves /dev/plc, a text
+ *   lineplant   the I/O owner. With plant = sim it is also the conveyor physics;
+ *               with plant = pi it drives the Raspberry Pi 5's GPIO through QNX's
+ *               rpi_gpio resource manager (plant/pi_io.c). It serves /dev/plc, a text
  *               view of the I/O image that also takes operator commands.
  *   plc_main    OpenPLC Runtime v4. Its conveyor plugin copies the inputs from
  *               this block into the PLC image each scan and its outputs back.
@@ -33,7 +34,7 @@
 #define LINE_SHM      "/openplc_line"
 #define LINE_DEV      "/dev/plc"
 #define LINE_MAGIC    0x4f504c4eu   /* "OPLN" */
-#define LINE_VERSION  4
+#define LINE_VERSION  5
 #define LINE_NBOX     8
 #define LINE_NEV      32
 #define LINE_EVLEN    96
@@ -67,6 +68,20 @@ struct line_cfg {
     int    resume_auto;             /* after a restart: 0 = hold outputs safe until Start, 1 = resume */
     int    restart_delay_ms;
     int    runtime_priority;        /* SCHED_FIFO priority linesup spawns plc_main at */
+
+    /* plant backend: plant = sim (the simulated conveyor) or pi (Raspberry Pi 5
+     * GPIO); the environment variable PLANT overrides the file */
+    int    plant_pi;
+    /* Pi 5 wiring: BCM GPIO numbers (README "Wiring" has the header pins) */
+    int    pin_encoder_a, pin_arrival, pin_gate_beam;
+    int    pin_motor_pwm, pin_motor_dir, pin_servo;
+    int    beam_blocked_level;      /* the beam receiver's output level while a box blocks the beam */
+    int    motor_onoff;             /* motor_drive = onoff: plain on/off output, no PWM */
+    int    motor_pwm_hz;
+    double motor_duty_pct;          /* PWM duty for belt_speed_mm_s */
+    double slow_duty_pct;           /* PWM duty for the slowdown (slow_speed_mm_s) */
+    int    servo_pulse;             /* servo_drive = pulse: lineplant times the servo pulses itself */
+    int    servo_hz, servo_home_us, servo_divert_us;
 };
 
 struct line_box {
@@ -77,6 +92,8 @@ struct line_box {
     double  pos_mm;          /* leading edge, mm past the arrival beam */
     int32_t has_fire, has_beam;     /* encoder latched at the gate firing / at the gate beam */
     uint32_t enc_fire, enc_beam;
+    int32_t has_arrival;
+    uint32_t enc_arrival;           /* encoder latched at the arrival beam */
     float   fired_at_mm;            /* measured: gate position minus encoder travel from fire to beam */
     float   truth_at_mm;            /* simulation only: the box's true position at the fire */
     char    program[48];            /* PLC program when the box was placed; replaced by the one that fired the gate */
@@ -101,6 +118,15 @@ struct line_state {
     double   belt_speed_set;          /* current motor speed (mm/s) when running */
     int32_t  slowdown;                /* 1: each box slows the belt at slow_at_mm until it clears the gate */
     int32_t  motor_out, gate_out;     /* applied to the actuators, after the safe override */
+    double   duty_pct;                /* plant = pi: the motor PWM duty applied */
+    int64_t  pins_safe_ns;            /* plant = pi: when lineplant itself last wrote motor off and gate home to the pins */
+    int32_t  pins_safe_ok;            /* 1 if rpi_gpio accepted every one of those writes */
+    uint32_t gpio_errors;             /* plant = pi: GPIO messages rpi_gpio refused */
+    int64_t  jog_until_ns;            /* maintenance (no runtime connected): motor on until then */
+    int64_t  swing_until_ns;          /* maintenance: gate out until then */
+    int64_t  swing_cmd_ns;            /* when the last maintenance swing was commanded */
+    float    swing_ms;                /* measured: swing command to the gate beam blocking (0: not seen) */
+    float    beam_to_beam_mm;         /* measured: encoder travel of the last box from the arrival beam to the gate beam */
     int32_t  gate_fired_valid;
     float    gate_fired_at_mm;
     uint32_t next_box_id;
@@ -228,6 +254,10 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
         .gate_swing_ms = 0, .gate_hold_ms = 200, .belt_speed_mm_s = 200, .slow_at_mm = 150,
         .slow_speed_mm_s = 100, .watchdog_ms = 50, .resume_auto = 0, .restart_delay_ms = 1500,
         .runtime_priority = 20,
+        .plant_pi = 0, .pin_encoder_a = 17, .pin_arrival = 22, .pin_gate_beam = 23, .pin_motor_pwm = 19,
+        .pin_motor_dir = 26, .pin_servo = 18, .beam_blocked_level = 0, .motor_onoff = 0, .motor_pwm_hz = 1000,
+        .motor_duty_pct = 70, .slow_duty_pct = 35, .servo_pulse = 0, .servo_hz = 50, .servo_home_us = 1000,
+        .servo_divert_us = 2000,
     };
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "config %s: %s (using defaults)\n", path, strerror(errno)); return -1; }
@@ -247,11 +277,29 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
         else if (!strcmp(k, "restart_delay_ms")) c->restart_delay_ms = (int)d;
         else if (!strcmp(k, "runtime_priority")) c->runtime_priority = (int)d;
         else if (!strcmp(k, "resume_after_restart")) c->resume_auto = !strcmp(v, "auto");
+        else if (!strcmp(k, "plant")) {
+            if (strcmp(v, "sim") && strcmp(v, "pi")) fprintf(stderr, "config %s: plant = %s (sim or pi)\n", path, v);
+            c->plant_pi = !strcmp(v, "pi");
+        }
+        else if (!strcmp(k, "motor_drive")) c->motor_onoff = !strcmp(v, "onoff");
+        else if (!strcmp(k, "servo_drive")) c->servo_pulse = !strcmp(v, "pulse");
+        K(motor_duty_pct); K(slow_duty_pct);
+#define I(name) else if (!strcmp(k, #name)) c->name = (int)d
+        I(pin_encoder_a); I(pin_arrival); I(pin_gate_beam); I(pin_motor_pwm); I(pin_motor_dir); I(pin_servo);
+        I(beam_blocked_level); I(motor_pwm_hz); I(servo_hz); I(servo_home_us); I(servo_divert_us);
+#undef I
         else fprintf(stderr, "config %s: unknown key %s\n", path, k);
 #undef K
     }
     fclose(f);
     return 0;
+}
+
+/* PLANT=sim|pi in the environment overrides plant in the file. */
+static inline void line_cfg_env(struct line_cfg *c)
+{
+    const char *p = getenv("PLANT");
+    if (p && *p) c->plant_pi = !strcmp(p, "pi");
 }
 
 static inline const char *plc_state_name(int s)
