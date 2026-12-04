@@ -9,7 +9,7 @@
  *   GET  /<file>       static files from the HMI folder (`/` -> index.html)
  *
  * Reads the shared line block only; commands go through /dev/plc like a shell's.
- * Plain C, no libraries, a thread per connection (the watch-link spike's pattern).
+ * Plain C, no libraries, a thread per connection.
  * usage: hmi-server [-b bind-address] [-p port] [-r hmi-folder]   (default 127.0.0.1:8080, ./hmi) */
 #include "line.h"
 #include <arpa/inet.h>

@@ -1,4 +1,4 @@
-== H1: outputs owned by lineplant's /dev/plc, made safe on the runtime's close. 2026-12-03 00:02 EST, QEMU target 192.168.122.118 (QNX 8.0), openplc-qnx working tree after ca3b3b6
+== Close path: outputs owned by lineplant's /dev/plc, made safe on the runtime's close. 2026-12-03 00:02 EST, QEMU target 192.168.122.118 (QNX 8.0), openplc-qnx working tree after "docs(programs): point the rebuild command at OPENPLC_EDITOR"
 
 == default run 1 (QNX_IO_DEVCTL=1 QNX_SAFE_ON_CLOSE=1)
 [00:02:50 +  1.27s]   PASS  runtime does not map the line's shared block; outputs owner   pid 67264532 (devctl), safe on close on

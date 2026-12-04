@@ -1,4 +1,4 @@
-=== run 1 of 5, 2026-12-02 23:19:46 EST, openplc-qnx e27b4d7 + working tree
+=== run 1 of 5, 2026-12-02 23:19:46 EST, openplc-qnx at "fix(hmi-server): ignore the query string when routing" + working tree
 [23:19:46 +  0.00s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
 [23:19:47 +  1.06s] line up: PLC RUNNING, program gate_time, belt 200.0 mm/s
 
@@ -49,7 +49,7 @@
 [23:20:02 + 16.84s] ALL BEATS PASS
 [23:20:02 + 16.85s] line left running; HMI at http://192.168.122.118:8080/
 
-=== run 2 of 5, 2026-12-02 23:20:02 EST, openplc-qnx e27b4d7 + working tree
+=== run 2 of 5, 2026-12-02 23:20:02 EST, openplc-qnx at "fix(hmi-server): ignore the query string when routing" + working tree
 [23:20:02 +  0.00s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
 [23:20:03 +  0.95s] line up: PLC RUNNING, program gate_time, belt 18.2 mm/s
 
@@ -100,7 +100,7 @@
 [23:20:18 + 16.00s] ALL BEATS PASS
 [23:20:18 + 16.00s] line left running; HMI at http://192.168.122.118:8080/
 
-=== run 3 of 5, 2026-12-02 23:20:18 EST, openplc-qnx e27b4d7 + working tree
+=== run 3 of 5, 2026-12-02 23:20:18 EST, openplc-qnx at "fix(hmi-server): ignore the query string when routing" + working tree
 [23:20:19 +  0.00s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
 [23:20:19 +  0.94s] line up: PLC RUNNING, program gate_time, belt 18.2 mm/s
 
@@ -151,7 +151,7 @@
 [23:20:35 + 16.02s] ALL BEATS PASS
 [23:20:35 + 16.02s] line left running; HMI at http://192.168.122.118:8080/
 
-=== run 4 of 5, 2026-12-02 23:20:35 EST, openplc-qnx e27b4d7 + working tree
+=== run 4 of 5, 2026-12-02 23:20:35 EST, openplc-qnx at "fix(hmi-server): ignore the query string when routing" + working tree
 [23:20:35 +  0.00s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
 [23:20:35 +  0.95s] line up: PLC RUNNING, program gate_time, belt 18.2 mm/s
 
@@ -202,7 +202,7 @@
 [23:20:50 + 15.95s] ALL BEATS PASS
 [23:20:50 + 15.95s] line left running; HMI at http://192.168.122.118:8080/
 
-=== run 5 of 5, 2026-12-02 23:20:50 EST, openplc-qnx e27b4d7 + working tree
+=== run 5 of 5, 2026-12-02 23:20:50 EST, openplc-qnx at "fix(hmi-server): ignore the query string when routing" + working tree
 [23:20:50 +  0.00s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
 [23:20:51 +  0.94s] line up: PLC RUNNING, program gate_time, belt 20.2 mm/s
 

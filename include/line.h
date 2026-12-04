@@ -49,7 +49,7 @@ enum { BOX_PENDING, BOX_DIVERTED, BOX_MISSED, BOX_PASSED };
 enum { SAFE_NONE, SAFE_EXIT, SAFE_WATCHDOG, SAFE_SHUTDOWN, SAFE_CRASHLOOP, SAFE_CLOSE };
 
 /* config/line.conf. Until the operator measures the real conveyor these are
- * the line-controller spike's numbers. */
+ * an earlier prototype's numbers. */
 struct line_cfg {
     double encoder_counts_per_rev;
     double mm_per_count;

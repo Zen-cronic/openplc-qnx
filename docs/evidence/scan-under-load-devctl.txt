@@ -1,4 +1,4 @@
-== Second loaded run, with the H1 build (runtime I/O through devctl on /dev/plc, ac77336), 2026-12-03 00:09-00:19 EST, same QEMU target
+== Second loaded run, with the close-path build (runtime I/O through devctl on /dev/plc, commit "feat(plant): make /dev/plc the output owner, safe when the runtime's link closes"), 2026-12-03 00:09-00:19 EST, same QEMU target
 == scan timing on 192.168.122.118, 2026-12-03 00:09:35 EST, runs of 600 s: load
 QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 CPU:X86_64 Release:8.0.0  FreeMem:829MB/1023MB BootTime:Dec 02 22:38:30 UTC 2026

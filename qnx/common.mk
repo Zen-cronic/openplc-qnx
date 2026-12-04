@@ -86,7 +86,7 @@ PI_ON     = $(filter 1,$(PLANT_PI))
 PI_FLAGS  = $(if $(PI_ON),-DPLANT_PI -I$(RPI_GPIO_INC))
 PI_SRCS   = $(if $(PI_ON),$(REPO_ROOT)/plant/pi_io.c)
 
-# plcio_rm (the port trial's /dev/plc/in0, out0) is not built by default, so
+# plcio_rm (the first version's /dev/plc/in0, out0) is not built by default, so
 # /dev/plc has one owner: lineplant. WITH_PLCIO_RM=1 builds it.
 TOOLS     = build/bin/plcctl build/bin/cpuload $(if $(WITH_PLCIO_RM),build/bin/plcio_rm) $(if $(PI_ON),build/bin/gpiotool)
 LINE_BINS = $(if $(wildcard $(REPO_ROOT)/plant/lineplant.c),build/bin/lineplant) \
