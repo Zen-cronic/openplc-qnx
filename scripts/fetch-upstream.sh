@@ -4,7 +4,7 @@
 #   scripts/fetch-upstream.sh           fetch if missing, then check the pins
 #   scripts/fetch-upstream.sh --clean   delete build/src/ and fetch again
 #
-# OPENPLC_MIRROR / STRUCPP_MIRROR may point at a local clone to fetch from
+# OPENPLC_MIRROR / STRUCPP_MIRROR / RPI_SAMPLES_MIRROR may point at a local clone to fetch from
 # instead of GitHub (the commit pins are still checked).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,6 +30,28 @@ fetch() {
     git init -q "$dir"
     git -C "$dir" remote add origin "$url"
     git -C "$dir" fetch -q --depth 1 origin "$commit"
+    git -C "$dir" -c advice.detachedHead=false checkout -q FETCH_HEAD
+    test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
+}
+
+# fetch_path <dir> <url> <commit> <path>: one folder of one commit (a partial,
+# sparse clone: only that folder's files are downloaded).
+fetch_path() {
+    local dir=$1 url=$2 commit=$3 path=$4
+    if [ -d "$dir/.git" ]; then
+        local have
+        have=$(git -C "$dir" rev-parse HEAD)
+        if [ "$have" != "$commit" ]; then
+            echo "error: $dir is at $have, pinned $commit; run with --clean" >&2
+            exit 1
+        fi
+        return 0
+    fi
+    echo "== fetch $url @ $commit ($path only)"
+    git init -q "$dir"
+    git -C "$dir" remote add origin "$url"
+    git -C "$dir" sparse-checkout set --no-cone "/$path/"
+    git -C "$dir" fetch -q --depth 1 --filter=blob:none origin "$commit"
     git -C "$dir" -c advice.detachedHead=false checkout -q FETCH_HEAD
     test "$(git -C "$dir" rev-parse HEAD)" = "$commit"
 }
@@ -63,6 +85,9 @@ apply_patches "$SRC/openplc-runtime" "$ROOT/patches/openplc-runtime"
 
 fetch "$SRC/strucpp" "${STRUCPP_MIRROR:-$STRUCPP_URL}" "$STRUCPP_COMMIT"
 test -f "$SRC/strucpp/src/runtime/include/iec_types.hpp"
+
+fetch_path "$SRC/rpi-hw-samples" "${RPI_SAMPLES_MIRROR:-$RPI_SAMPLES_URL}" "$RPI_SAMPLES_COMMIT" "$RPI_SAMPLES_PATH"
+test -f "$SRC/rpi-hw-samples/$RPI_SAMPLES_PATH/sys/rpi_gpio.h"
 
 echo "== upstream ready in $SRC"
 git -C "$SRC/openplc-runtime" diff --stat | tail -1

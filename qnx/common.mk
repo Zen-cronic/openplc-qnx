@@ -72,9 +72,21 @@ LINE_INC  = -I$(REPO_ROOT)/include
 QFLAGS    = -O2 -Wall -Wextra -std=gnu11 -D_QNX_SOURCE
 PLUGIN_INC = -I$(OPENPLC_SRC)/drivers -I$(OPENPLC_SRC)/plc_app -I$(OPENPLC_SRC)/lib
 PLUGINS   = $(patsubst $(QNX_DIR)/plugins/%_plugin.c,build/plugins/lib%_plugin.so,$(wildcard $(QNX_DIR)/plugins/*_plugin.c))
+# The Raspberry Pi 5 gpiotool first-boot checker. Built for aarch64le by default; PLANT_PI=1 or 0
+# overrides. They compile against QNX's rpi_gpio message header, which
+# scripts/fetch-upstream.sh fetches into build/src (it is not committed).
+ifeq ($(CPU),aarch64)
+PLANT_PI ?= 1
+else
+PLANT_PI ?= 0
+endif
+RPI_GPIO_INC ?= $(REPO_ROOT)/build/src/rpi-hw-samples/common/system/gpio
+PI_ON     = $(filter 1,$(PLANT_PI))
+PI_FLAGS  = $(if $(PI_ON),-DPLANT_PI -I$(RPI_GPIO_INC))
+
 # plcio_rm (the port trial's /dev/plc/in0, out0) is not built by default, so
 # /dev/plc has one owner: lineplant. WITH_PLCIO_RM=1 builds it.
-TOOLS     = build/bin/plcctl build/bin/cpuload $(if $(WITH_PLCIO_RM),build/bin/plcio_rm)
+TOOLS     = build/bin/plcctl build/bin/cpuload $(if $(WITH_PLCIO_RM),build/bin/plcio_rm) $(if $(PI_ON),build/bin/gpiotool)
 LINE_BINS = $(if $(wildcard $(REPO_ROOT)/plant/lineplant.c),build/bin/lineplant) \
 	$(if $(wildcard $(REPO_ROOT)/supervisor/linesup.c),build/bin/linesup build/bin/linekill) \
 	$(if $(wildcard $(REPO_ROOT)/hmi-server/hmi_server.c),build/bin/hmi-server)
@@ -124,6 +136,10 @@ build/bin/lineplant: $(REPO_ROOT)/plant/lineplant.c $(REPO_ROOT)/include/line.h
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) $(LINE_INC) -o $@ $< -lm
 
+build/bin/gpiotool: $(QNX_DIR)/tools/gpiotool.c | rpi_gpio_ready
+	@mkdir -p $(dir $@)
+	$(CC_Q) $(QFLAGS) $(PI_FLAGS) -o $@ $< -lm
+
 build/bin/linesup build/bin/linekill: build/bin/%: $(REPO_ROOT)/supervisor/%.c $(REPO_ROOT)/include/line.h
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) $(LINE_INC) -o $@ $< -lsocket
@@ -150,6 +166,10 @@ build/programs/libplc_$(1).so: $(patsubst $(REPO_ROOT)/programs/$(1)/%.cpp,build
 	$$(CXX_Q) -shared -fPIC -o $$@ $$^
 endef
 $(foreach p,$(PROGRAMS),$(eval $(call PROGRAM_RULES,$(p))))
+
+rpi_gpio_ready:
+	@test -f $(RPI_GPIO_INC)/sys/rpi_gpio.h || \
+		{ echo "QNX's rpi_gpio.h not found at $(RPI_GPIO_INC): run scripts/fetch-upstream.sh (or build with PLANT_PI=0)"; exit 1; }
 
 # Stop early with a clear message if the source tree is missing or unpatched.
 upstream_ready:
@@ -178,4 +198,4 @@ clean iclean spotless:
 uninstall:
 endif
 
-.PHONY: upstream_ready
+.PHONY: upstream_ready rpi_gpio_ready
