@@ -26,6 +26,8 @@ declare -A WANT=(
   [supervisor/linesup.c:210]='waitpid'
   [supervisor/linesup.c:212-219]='by_close'
   [include/line.h:212]='line_force_safe'
+  [plant/lineplant.c:361-368]='pi_io_safe()'
+  [plant/pi_io.c:315-325]='write_pin(cfg->pin_motor_dir, 0)'
   [qnx/plugins/conveyor_plugin.c:159-215]='DCMD_PLC_OUTPUTS'
   [qnx/plugins/conveyor_plugin.c:44-59]='O_CLOEXEC'
 )

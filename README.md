@@ -12,7 +12,7 @@ Demo video: _coming soon (YouTube link goes here)._
 
 | QNX feature | What it does in this port | Where | Our number (simulated line, QEMU) |
 |---|---|---|---|
-| `io_close_ocb` in a resource manager | lineplant owns the outputs. When the runtime's connection to `/dev/plc` closes, for any reason including `kill -9`, lineplant switches them off itself. No other process has to notice the death first | `plant/lineplant.c:373-401` | outputs safe 0.11 to 0.15 ms after `kill -9`, 15 kills, 10 of them with every CPU busy ([F3](FACTS.md#the-line), [F22](FACTS.md#qnx-features-used)) |
+| `io_close_ocb` in a resource manager | lineplant owns the outputs. When the runtime's connection to `/dev/plc` closes, for any reason including `kill -9`, lineplant switches them off itself. No other process has to notice the death first. With `plant = pi` the same handler writes motor off and gate home to the Pi's pins before it returns (not run on the Pi yet) | `plant/lineplant.c:373-401`, `plant/lineplant.c:361-368` | outputs safe 0.11 to 0.15 ms after `kill -9`, 15 kills, 10 of them with every CPU busy ([F3](FACTS.md#the-line), [F22](FACTS.md#qnx-features-used)) |
 | `devctl()` | The OpenPLC runtime's I/O plugin sends two messages per scan: inputs in, outputs out. It never maps the line's shared memory. Only the connection that claimed the outputs may set them | `qnx/plugins/conveyor_plugin.c:159-215`, `plant/lineplant.c:404-439` | 2 messages per 10 ms scan; demo-sim checks the runtime has no mapping of the block ([F21](FACTS.md#qnx-features-used)) |
 | Process isolation, `waitpid()` | The runtime, the plant, the supervisor and the operator screen are separate processes. The supervisor wakes from `waitpid()` as the second line: it latches the outputs off if lineplant hasn't, restarts the runtime and holds the belt until Start | `supervisor/linesup.c:210`, `include/line.h:212` | 0.59 ms with the close path switched off ([F3a](FACTS.md#the-line)) |
 | SCHED_FIFO priorities, `posix_spawnattr` | The supervisor starts the runtime at FIFO 20; OpenPLC puts its scan task at FIFO 48 and its dispatcher at 98; lineplant answers `/dev/plc` at 49 | `supervisor/linesup.c:181-193` | 10 min with every CPU busy: 0 late scans of 60,328; scan period 9.68 to 10.31 ms. Again after the I/O moved to `devctl()`: 0 late of 60,329, period 3.79 to 16.26 ms ([F10, F10b](FACTS.md#real-time)) |
@@ -73,13 +73,60 @@ You need a Linux x86_64 host with KVM, QEMU and libvirt (for the `virbr0` networ
 6. **Optional, to change a rung.** Install the OpenPLC Editor v4.4.0 AppImage (https://github.com/Autonomy-Logic/openplc-editor/releases), extract it, and put its `open-plc-editor` on `PATH` or set `OPENPLC_EDITOR`. Then `qnx/load-program.sh gate_position` compiles the Editor project and loads it into the running line. Without the Editor, the compiled programs in `programs/` are used (`NO_BUILD=1`).
 7. **Optional, the measurements.** `qnx/upstream-tests.sh run` builds and runs OpenPLC's own tests on the target. `qnx/scan-under-load.sh` measures the scan with every CPU busy and without (20 minutes). `scripts/check-facts.sh` checks that every file:line in FACTS.md and this README still points at the code it describes.
 
+## On the Raspberry Pi 5
+
+The same build drives the real belt when `config/line.conf` says `plant = pi` (or `PLANT=pi` in lineplant's environment). Then lineplant stops simulating and talks to the Pi's pins through QNX's GPIO resource manager, `rpi_gpio`, which the QNX Pi 5 quick start image runs at `/dev/gpio`. Nothing else changes: the runtime, its plugin, the supervisor and the screen see the same `/dev/plc`. Only the aarch64le build has this backend, and **none of it has run on a Pi yet**.
+
+| | How lineplant does it |
+|---|---|
+| Encoder | Channel A only. `rpi_gpio` sends a QNX pulse on each rising edge, and a thread at FIFO 62 counts them |
+| Break-beams | Inputs with the internal pull-up; a pulse on each edge latches the encoder count at that moment, and a 10 ms read of the levels backs it up. On the Pi a box is real: it is tracked from the moment it blocks the arrival beam, and `echo box > /dev/plc` is refused |
+| Belt motor | DRV8871: IN1 takes `rpi_gpio`'s PWM (duty = speed), IN2 stays low. `motor_drive = onoff` if PWM is refused on that pin |
+| Gate servo | 50 Hz PWM from `rpi_gpio` (the Pi 5's RP1 chip has hardware PWM on GPIO 18 and 19). If `rpi_gpio` refuses it, `servo_drive = pulse` and a lineplant thread times the pulses itself on a timer pulse |
+| Kill path | When the runtime's `/dev/plc` connection closes, the close handler latches safe, then writes IN1 and IN2 low and the servo's home pulse width itself, before it returns (`plant/lineplant.c:361-368`, `plant/pi_io.c:315-325`). SIGTERM does the same. `linekill` prints when the pins were written |
+
+The messages are the ones in QNX's own header, `sys/rpi_gpio.h` from [qnx/Raspberry-Pi-Hardware-Component-Samples](https://github.com/qnx/Raspberry-Pi-Hardware-Component-Samples) (`common/system/gpio/`), used the way QNX's client library and samples there use them. `scripts/fetch-upstream.sh` fetches that folder at a pinned commit; it is not in this repo. A few things the header does not say are marked `[unverified]` in `plant/pi_io.c`, and `qnx/pi-check.sh` checks each on the first boot.
+
+### Wiring
+
+BCM GPIO numbers, as in `config/line.conf`; the header pin is the physical pin on the 40-pin header. The Pi's GPIO is 3.3 V only: nothing at 5 V or 12 V may touch a GPIO pin. Every ground is shared: the Pi, the 12 V supply, the DRV8871 and the servo supply.
+
+| Part | Wire | Pi 5 header pin | GPIO | `line.conf` |
+|---|---|---|---|---|
+| Encoder (on the gearmotor) | power (blue on this motor family) | 1 (3.3 V, not 5 V) | | |
+| | ground (black) | 9 | | |
+| | channel A (yellow or green) | 11 | 17 | `pin_encoder_a` |
+| | channel B | 13 (optional) | 27 | not read yet: A only keeps the edge rate down |
+| Arrival break-beam | receiver signal | 15 | 22 | `pin_arrival` |
+| Gate break-beam (at the gate's divert point) | receiver signal | 16 | 23 | `pin_gate_beam` |
+| Both break-beams | emitter and receiver power, ground | 17 (3.3 V), 20 and 25 | | `beam_blocked_level` (pi-check shows it) |
+| DRV8871 | IN1 | 35 | 19 | `pin_motor_pwm` |
+| | IN2 | 37 | 26 | `pin_motor_dir` |
+| | logic ground | 39 | | |
+| | motor supply and motor | 12 V supply in, motor red and white out | | never on the Pi |
+| MG90S gate servo | signal (orange) | 12 | 18 | `pin_servo` |
+| | power (red), ground (brown) | a separate 5 V supply (the Pi's pin 2 or 4 will do for a light test), ground shared with the Pi | | |
+
+GPIO 18 and 19 are the two hardware-PWM pins away from the serial console (GPIO 14 and 15), UART4 (12 and 13), I2C (2 and 3) and SPI (7 to 11).
+
+### Bring-up
+
+1. **Flash the QNX quick start image for the Pi 5** (`com.qnx.qnx800.quickstart.rpi5` in QNX Software Center) onto the card and boot. It answers as `qnxpi.local`; its user is `qnxuser`.
+2. **SSH as root.** The line needs root: lineplant attaches `/dev/plc`. Log in as `qnxuser`, become root (`su`), and add your public key to root's `.ssh/authorized_keys` (folder mode 700, file 600). Then set `QNX_PI_USER=root` in `qnx/local.env`; the Pi's other settings and their defaults are in `qnx/local.env.example`. Not checked on the image yet: the root password, and whether its SSH server lets root in. The scripts keep the Pi's host key in `~/.ssh/known_hosts_qnxpi`.
+3. **Wire it** as in the table, and **check the wiring:** `qnx/pi-check.sh`. It asks before anything moves and says PASS or FAIL for: `rpi_gpio` present, an output toggling, both beams reading, encoder edges while you turn the roller by hand, the servo sweeping, and, with the line running, the kill path stopping the belt. It ends with any `line.conf` changes it suggests.
+4. **Deploy:** `QNX_BOARD=pi qnx/deploy.sh`. It builds for aarch64le and writes `plant = pi` into the Pi's copy of `line.conf`; the repo's copy stays `sim`. The line lives in `/data/plc` (`QNX_PI_DIR`; not checked on the image yet).
+5. **Measure the belt:** `qnx/calibrate.sh`. Counts per roller turn, mm per count and belt speed, the servo's end points, the gate's swing time, arrival beam to gate, the infeed. It writes each into `config/line.conf`, then offers to regenerate the two rung programs from it and redeploy.
+6. **Run it:** `QNX_BOARD=pi qnx/line-up.sh start gate_time`, put boxes on the belt by hand, and watch `http://qnxpi.local:8080/`. `qnx/line-up.sh stop` leaves the pins safe.
+
+`build/bin/gpiotool` (aarch64le only) sets, reads, counts and sweeps single pins through `rpi_gpio` without lineplant, for when something does not move and you need to know whether it is the wiring.
+
 ## What runs where
 
 | Process | What it does |
 |---|---|
 | `plc_main` | The OpenPLC runtime core, unmodified apart from `patches/`, built with `qcc`/`q++`. Loads the program module, scans it every 10 ms, takes STOP/START on its control socket. |
 | `libconveyor_plugin.so` | OpenPLC native plugin: claims the outputs on `/dev/plc`, then each scan fetches the beams, run switch and encoder with one `devctl()` and sends the motor and gate back with another. |
-| `lineplant` | The conveyor's I/O owner, and in simulation its physics. Serves `/dev/plc`. Switches the outputs off when the runtime's connection closes. Holds them at their last values during a program change. On the Pi it becomes the GPIO layer. |
+| `lineplant` | The conveyor's I/O owner, and in simulation its physics. Serves `/dev/plc`. Switches the outputs off when the runtime's connection closes. Holds them at their last values during a program change. With `plant = pi` it drives the Pi 5's pins through `rpi_gpio` instead of simulating. |
 | `linesup` | Supervisor: starts the runtime at a stated priority; if it dies or its scan stalls, makes sure motor and gate are off, restarts it and holds the outputs until Start. |
 | `hmi-server` | Serves the operator screen in `hmi/` and the line state as JSON and Server-Sent Events ([hmi/CONTRACT.md](hmi/CONTRACT.md)). |
 
@@ -90,7 +137,7 @@ You need a Linux x86_64 host with KVM, QEMU and libvirt (for the `virbr0` networ
 | `gate_time` | On the arrival edge, a 1.5 s `TON` timer (300 mm at 200 mm/s) opens the gate for 200 ms. | `%IX0.0` arrival beam, `%IX0.1` gate beam, `%IX0.2` run switch, `%ID0` encoder, `%QX0.0` motor, `%QX0.1` gate |
 | `gate_position` | On the arrival edge, store `encoder + 3000` (300 mm); open the gate when the encoder reaches it. | same |
 
-The Editor projects are in `editor-projects/`; `programs/` holds what the Editor's compiler generated from them.
+The Editor projects are in `editor-projects/`; `programs/` holds what the Editor's compiler generated from them. `editor-projects/ldgen.py` takes the 1.5 s, the 3000 counts and the 200 ms from `config/line.conf`, so after `qnx/calibrate.sh` has measured the belt the rungs are regenerated from the real numbers.
 
 This repo is a port, not a copy: it pins [OpenPLC Runtime v4](https://github.com/Autonomy-Logic/openplc-runtime) at `v4.4.0` (`4bae930`), fetches it at build time and applies five small patches. [UPSTREAM.md](UPSTREAM.md) has the pins, the patches and their upstream PR and issues.
 
@@ -100,9 +147,10 @@ This repo is a port, not a copy: it pins [OpenPLC Runtime v4](https://github.com
 scripts/       fetch-upstream.sh and the upstream pins, check-facts.sh
 patches/       the patch series applied to openplc-runtime
 qnx/           QNX build (Makefile, common.mk, nto-x86_64-o, nto-aarch64-le), the plugins, tools,
-               env.sh, deploy, demo, upstream-test and measurement scripts
+               env.sh, deploy, demo, line-up, pi-check, calibrate, upstream-test and measurement scripts,
+               tools/gpiotool.c
 include/       line.h, the shared block (plant, supervisor, HMI server); plcdev.h, the /dev/plc devctl messages
-plant/         lineplant (simulated conveyor, /dev/plc)
+plant/         lineplant (/dev/plc: the simulated conveyor, or the Pi 5's pins in pi_io.c)
 supervisor/    linesup, linekill
 hmi-server/    the HMI backend
 hmi/           the operator screen
@@ -113,7 +161,8 @@ docs/          the screen capture and the evidence logs behind FACTS.md
 
 ## What we'll tell you before you find it
 
-- **The conveyor is simulated today.** The Raspberry Pi 5 and the belt are being built. The aarch64le build has not run on a Pi yet, and the numbers in `config/line.conf` are placeholders until the belt is measured.
+- **The conveyor is simulated today.** The Raspberry Pi 5 and the belt are being built. The Pi backend is written and builds, but the aarch64le build has not run on a Pi yet, and the numbers in `config/line.conf` are placeholders until the belt is measured. Where `plant/pi_io.c` relies on how `rpi_gpio` behaves beyond its header, the line says `[unverified]`.
+- **On the Pi, "gate home" is a command, not a position.** The servo has no feedback: it gets the home pulse at its next 20 ms frame and then needs its swing time to get there. The encoder counts channel A only, so the line cannot tell the belt running backwards.
 - **"Safe" is a software latch.** lineplant (or the supervisor, as the second line) sets a flag and the plant drives the outputs off while it is set. It is not a safety function and nothing certifies it; on a real machine the emergency stop stays in hardware. [FACTS.md](FACTS.md#what-safe-means-here) says exactly what it does.
 - **The runtime still runs as root.** It no longer maps the line's shared memory and the block is mode 0600, but as root it could still open it. Running it as its own user is not done yet.
 - **Two switches turn the new paths off:** `QNX_IO_DEVCTL=0` (the runtime's plugin uses shared memory again) and `QNX_SAFE_ON_CLOSE=0` (only the supervisor makes the outputs safe). `qnx/demo-sim.sh` passes all beats either way.

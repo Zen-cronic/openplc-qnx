@@ -6,8 +6,9 @@ This repo holds the QNX port of OpenPLC Runtime v4, not a copy of it. Upstream i
 |---|---|---|---|---|
 | OpenPLC Runtime v4 | https://github.com/Autonomy-Logic/openplc-runtime | tag `v4.4.0`, commit `4bae93003c001e04c1116d1149bdfac87add184a` (2026-11-25) | `plc_main`, the runtime core, built for QNX 8.0 | GPL-3.0-only (dual-licensed with a commercial licence; see its `LICENSING.md`) |
 | STruC++ | https://github.com/Autonomy-Logic/strucpp | tag `v0.8.1`, commit `8221b679f78dc1f625203ecbbbeaa54a02c32a47` | `src/runtime/include`, the headers every Editor-generated program compiles against (the same files the Editor v4.4.0 ships in its program bundle) | GPL-3.0 with the STruC++ runtime exception (`COPYING.RUNTIME`) |
+| QNX Raspberry Pi hardware component samples | https://github.com/qnx/Raspberry-Pi-Hardware-Component-Samples | commit `fb1f9dfeeee15b5e1fbc0b986a141633ebe44775`, only `common/system/gpio/` | `sys/rpi_gpio.h`, the message interface of QNX's `rpi_gpio` resource manager, for lineplant's Pi 5 backend (`plant/pi_io.c`) and `gpiotool`. Not used by the x86_64 build | QNX's licence notice in the header; it is fetched, never committed |
 
-The pins live in `scripts/upstream.env`. `scripts/fetch-upstream.sh` clones exactly those commits into `build/src/` (ignored by git), checks them and applies the patch series.
+The pins live in `scripts/upstream.env`. `scripts/fetch-upstream.sh` clones exactly those commits into `build/src/` (ignored by git), checks them and applies the patch series. Of the QNX samples it takes only the one folder (a sparse checkout).
 
 ## Patch series (`patches/openplc-runtime/`)
 

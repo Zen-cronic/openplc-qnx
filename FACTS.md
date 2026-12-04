@@ -53,9 +53,29 @@ Every number and claim in the README, the operator screen (`hmi/`) and the demo 
 | F21 | The runtime moves its I/O with **two `devctl()` messages per scan** to `/dev/plc`, and **does not map the line's shared block** | inputs at the start of the scan, outputs at the end (`qnx/plugins/conveyor_plugin.c:159-215`; `include/plcdev.h`); lineplant's handler (`plant/lineplant.c:404-439`) accepts outputs only from the connection that claimed them. demo-sim checks `pidin -p plc_main mem` shows no `openplc_line` mapping and `cat /dev/plc` shows the owner, on every run. `QNX_IO_DEVCTL=0` brings back the old shared-block path (one run in the evidence file, all beats pass) |
 | F22 | When the runtime's connection to `/dev/plc` closes, for any reason, **lineplant makes the outputs safe itself**, before the supervisor hears about it | `io_close_ocb` handler, `plant/lineplant.c:373-401`. The kernel closes a dead process's files, so `kill -9` reaches it. The owner is tracked by its open (an extended OCB that saves the opener's pid, `plant/lineplant.c:47-52`, `348-357`); the plugin opens with `O_CLOEXEC` and never dups the descriptor (`qnx/plugins/conveyor_plugin.c:44-59`). Times in F3. `QNX_SAFE_ON_CLOSE=0` switches it off. During an announced program change (F5) the runtime reloads its plugins, so that close is expected and the hold covers it (`plant/lineplant.c:373-401`, the `hold_req` test); a runtime that dies in that window is caught by the supervisor's `waitpid()` |
 
+## On the Raspberry Pi 5
+
+Placeholders. Each row gets its value from the run named in "How to get it" on the Pi and the real belt; until then the value is `[HW pending]` and nothing here may be quoted. The Sim rows above are measured again on the Pi and marked HW when they are.
+
+| ID | Claim, as worded | Value | How to get it | Sim/HW |
+|---|---|---|---|---|
+| P1 | The aarch64le build runs on the Pi 5 under the QNX quick start image | [HW pending] | `qnx/pi-check.sh` step 1, `QNX_BOARD=pi qnx/deploy.sh` | HW |
+| P2 | lineplant drives the pins through QNX's `rpi_gpio` resource manager (`/dev/gpio/msg`): an output toggles, both beams read clear and blocked | [HW pending] | `qnx/pi-check.sh` steps 2 to 4 | HW |
+| P3 | Encoder channel A edges per roller turn | [HW pending] | `qnx/calibrate.sh turns` (10 turns by hand) | HW |
+| P4 | mm of belt per encoder count, and the belt speed at `motor_duty_pct` | [HW pending] | `qnx/calibrate.sh travel` (a 3 s run, the distance a mark moved) | HW |
+| P5 | Every encoder edge is counted at full belt speed | [HW pending] | the logic analyzer's count on header pin 11 against lineplant's `encoder` over the same run | HW |
+| P6 | The gate servo runs on `rpi_gpio`'s PWM (or on pulses lineplant times, if PWM is refused) | [HW pending] | `qnx/pi-check.sh` step 6; `cat /dev/plc` line `plant` | HW |
+| P7 | Gate swing time, from the divert command to the paddle across the belt | [HW pending] | `qnx/calibrate.sh swing` (the paddle crossing the gate beam) | HW |
+| P8 | Arrival beam to gate, measured by the encoder | [HW pending] | `qnx/calibrate.sh gate` | HW |
+| P9 | Kill the runtime and lineplant has **written motor off and gate home to the pins** within a stated time | [HW pending] | `qnx/pi-check.sh` step 7 (`bin/linekill`, line `pins written safe`) | HW |
+| P10 | After that kill the belt stops: encoder edges per second before and after | [HW pending] | `qnx/pi-check.sh` step 7 | HW |
+| P11 | What `rpi_gpio` does with the pins when lineplant itself is killed with SIGKILL | [HW pending] | `KILL_PLANT=1 qnx/pi-check.sh 8` | HW |
+| P12 | F1 and F2 on the real belt: where the timer rung and the encoder rung open the gate | [HW pending] | `QNX_BOARD=pi qnx/line-up.sh start gate_time`, then `gate_position`; boxes placed by hand | HW |
+| P13 | F10 on the Pi: late scans with every CPU busy | [HW pending] | `QNX_BOARD=pi qnx/scan-under-load.sh` | HW |
+
 ## What "safe" means here
 
-A software latch in the line's shared memory block (`include/line.h:212`, `line_force_safe`). lineplant sets it when the runtime's `/dev/plc` connection closes (F22); the supervisor sets it when `waitpid()` reports the runtime gone or its scan stalls (F3a). While the latch is set, lineplant drives the motor output to off and the gate to home on every 1 ms tick (`plant/lineplant.c:240-244`). That is all it is. It is not a safety function: it is not certified and nothing checks it independently. The block is now mode 0600 and the runtime no longer maps it (F21), but `plc_main` still runs as root, so the operating system does not yet stop it from opening the block; running it as its own user is the next step and is not done. On a real machine, an emergency stop and guarding stay in hardware.
+A software latch in the line's shared memory block (`include/line.h:212`, `line_force_safe`). lineplant sets it when the runtime's `/dev/plc` connection closes (F22); the supervisor sets it when `waitpid()` reports the runtime gone or its scan stalls (F3a). While the latch is set, lineplant drives the motor output to off and the gate to home on every 1 ms tick (`plant/lineplant.c:240-244`). With `plant = pi`, the close handler also writes the pins itself before it returns: DRV8871 IN1 and IN2 low (the motor coasts) and the servo's home pulse width (`plant/lineplant.c:361-368`, `plant/pi_io.c:315-325`); the servo then needs its swing time to get home, and nothing reads its position back (P9 to P11, HW pending). That is all it is. It is not a safety function: it is not certified and nothing checks it independently. The block is now mode 0600 and the runtime no longer maps it (F21), but `plc_main` still runs as root, so the operating system does not yet stop it from opening the block; running it as its own user is the next step and is not done. On a real machine, an emergency stop and guarding stay in hardware.
 
 ## Never claimed
 
