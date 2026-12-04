@@ -177,7 +177,7 @@ include/       line.h, the shared block (plant, supervisor, HMI server); plcdev.
 plant/         lineplant (/dev/plc: the simulated conveyor; on the Pi bench rig, the Pi 5's pins in pi_io.c)
 supervisor/    linesup, linekill
 hmi-server/    the HMI backend
-hmi/           the operator screen
+hmi/           the operator screen, and plant3d.html, a 3D view of the line driven by the same state
 config/        line.conf: every number of the line in one place
 editor-projects/, programs/   the ladder programs, as drawn and as compiled
 docs/          the screen capture and the evidence logs behind FACTS.md
@@ -206,4 +206,4 @@ I built this with Claude Code, an AI coding agent, doing most of the typing: the
 
 ## Licence
 
-GPL-3.0-only, the same as OpenPLC Runtime. The STruC++ runtime headers used by the program modules carry their runtime exception.
+GPL-3.0-only, the same as OpenPLC Runtime. The STruC++ runtime headers used by the program modules carry their runtime exception. The 3D view uses three.js 0.187.0, vendored unchanged in `hmi/vendor/three/` under its MIT licence.

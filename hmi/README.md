@@ -63,7 +63,10 @@ Example: `await page.waitForSelector('#screen[data-state="safe-state"]')`.
 
 - `index.html`, `styles.css`, `app.js`: the page.
 - `config.js`: line geometry, replaced by `GET /api/config` in live mode (gate, window, box, belt, infeed and box start), program display names, scan panel mode.
-- `mock.js`: the simulated run, same payload as `/api/state`.
+- `mock.js`: the simulated run, same payload as `/api/state`. `?example=running|terminated|waiting|all` holds the payloads recorded on the VM (`examples/`).
+- `plant3d.html`, `plant3d.js`: the 3D plant view, a second page beside this screen (contract: [CONTRACT.md](./CONTRACT.md), "3D plant view"). Every moving part follows the line state. Open `/plant3d.html` on the controller, or on localhost for the replay.
+- `vendor/three/`: three.js 0.187.0 for the 3D view (MIT; version and hashes in `vendor/three/SOURCE.md`).
+- `examples/`: `/api/state` and `/api/config` recorded on the QEMU VM (line running, runtime terminated, waiting for Start).
 - `fonts/`: Barlow Semi Condensed (headings and state words) and B612 (text and numbers), both under the SIL Open Font License (licence files alongside).
 
 ## Start and the controller
