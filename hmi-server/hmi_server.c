@@ -92,8 +92,10 @@ static size_t state_body(char *b, size_t cap)
         char fa[24] = "null", bp[sizeof x->program * 2];
         esc(x->program, bp, sizeof bp);
         if (x->has_fire && x->has_beam) snprintf(fa, sizeof fa, "%.1f", x->fired_at_mm);
-        P("%s{\"id\":%d,\"pos_mm\":%.1f,\"result\":\"%s\",\"fired_at_mm\":%s,\"program\":\"%s\"}", i > first ? "," : "", x->id, x->pos_mm,
-          box_result_name(x->result), fa, bp);
+        /* lane: on the belt, pushed into the chute by the gate, or gone off the belt end */
+        const char *lane = x->on_belt ? "belt" : x->result == BOX_DIVERTED ? "chute" : "off_end";
+        P("%s{\"id\":%d,\"pos_mm\":%.1f,\"result\":\"%s\",\"fired_at_mm\":%s,\"program\":\"%s\",\"lane\":\"%s\"}",
+          i > first ? "," : "", x->id, x->pos_mm, box_result_name(x->result), fa, bp, lane);
     }
     P("],\"supervisor\":{\"state\":\"%s\",\"restarts\":%u,\"last_event\":\"%s\"},",
       supervised ? sup_state_name(s->sup_state) : s->safe_latch ? "SAFE_STATE" : "OK", s->restarts, last);
@@ -213,9 +215,9 @@ static void handle(int fd, const char *method, const char *path, const char *bod
         int n = snprintf(doc, sizeof doc,
                          "{\"sensor_to_gate_mm\":%.1f,\"divert_window_mm\":%.1f,\"box_len_mm\":%.1f,\"belt_len_mm\":%.1f,"
                          "\"mm_per_count\":%g,\"nominal_speed_mm_s\":%.1f,\"box_start_mm\":%.1f,\"infeed_mm\":%.1f,"
-                         "\"plant\":\"%s\"}",
+                         "\"plant\":\"%s\",\"gate_swing_ms\":%.1f}",
                          c->sensor_to_gate_mm, c->divert_window_mm, c->box_len_mm, c->belt_len_mm, c->mm_per_count,
-                         c->belt_speed_mm_s, c->box_start_mm, c->infeed_mm, line_plant_name(c));
+                         c->belt_speed_mm_s, c->box_start_mm, c->infeed_mm, line_plant_name(c), c->gate_swing_ms);
         reply(fd, 200, "OK", "application/json", doc, (size_t)n, keep);
     } else if (!strcmp(method, "POST") && (!strcmp(path, "/api/command") || !strcmp(path, "/api/start"))) {
         int rc = command(strcmp(path, "/api/start") ? body : "start");
