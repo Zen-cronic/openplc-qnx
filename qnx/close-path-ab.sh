@@ -29,7 +29,7 @@ one() {  # one <0|1>: restart the line with QNX_SAFE_ON_CLOSE=<n>, kill the runt
     sleep 1
     r 'bin/linekill --brief'
 }
-num() { sed -n "s/^$1 \([0-9.]*\) ms after the kill.*/\1/p"; }
+num() { sed -n "s/^$1 \([0-9.]*\) ms after the runtime was terminated.*/\1/p"; }
 
 on=$(one 1) || exit 1
 off=$(one 0) || exit 1
@@ -44,6 +44,6 @@ fi
 echo "$off" | grep -q 'by the supervisor' || { echo "close path off, but not made safe by the supervisor: $off" >&2; exit 1; }
 echo "$on" | grep -q "lineplant's /dev/plc close handler" || { echo "close path on, but not made safe by the close handler: $on" >&2; exit 1; }
 [ -n "$a" ] && [ -n "$b" ] || { echo "no time in linekill's output" >&2; exit 1; }
-printf 'close path on:  %s %.2f ms after kill -9%s\n' "$what" "$a" "$how_on"
-printf 'close path off: %s %.2f ms after kill -9%s\n' "$what" "$b" "$how_off"
+printf 'close path on:  %s %.2f ms after the runtime was terminated%s\n' "$what" "$a" "$how_on"
+printf 'close path off: %s %.2f ms after the runtime was terminated%s\n' "$what" "$b" "$how_off"
 if [ -n "${STOP:-}" ]; then "$ROOT/qnx/line-up.sh" stop >&2; else QNX_SAFE_ON_CLOSE=1 "$ROOT/qnx/line-up.sh" start gate_time >&2; fi

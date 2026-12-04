@@ -7,8 +7,8 @@
  * the plant's next tick acted on them (in simulation, when the belt stops
  * moving). With plant = pi it also prints when lineplant had written motor off
  * and gate home to the pins. With -w it then waits up to <ms> for the restarted
- * runtime to scan and prints that time too. --brief prints the same times
- * without the pid and signal number, one short line each.
+ * runtime to scan and prints that time too. --brief prints the same times, one
+ * short line each, "after the runtime was terminated", without pid or signal.
  * Timings are our own QEMU or Pi numbers, for internal use. */
 #include "line.h"
 #include <signal.h>
@@ -36,7 +36,7 @@ int main(int argc, char **argv)
                                 [SAFE_SHUTDOWN] = "supervisor shutdown", [SAFE_CRASHLOOP] = "supervisor, crash loop",
                                 [SAFE_CLOSE] = "lineplant, /dev/plc close" };
     if (brief)
-        printf("outputs latched safe %.3f ms after the kill (motor %s, gate %s), by %s\n", (safe_ns - t0) / 1e6,
+        printf("outputs latched safe %.3f ms after the runtime was terminated (motor %s, gate %s), by %s\n", (safe_ns - t0) / 1e6,
                s->motor_out ? "ON" : "off", s->gate_out ? "DIVERT" : "home",
                reason == SAFE_CLOSE ? "lineplant's /dev/plc close handler" : reason > 0 && reason < SAFE_CLOSE ? "the supervisor" : "?");
     else
@@ -46,7 +46,7 @@ int main(int argc, char **argv)
     if (s->cfg.plant_pi && reason == SAFE_CLOSE) {
         while (s->pins_safe_ns < safe_ns && line_now_ns() - t0 < 100000000LL) usleep(100);
         if (s->pins_safe_ns >= safe_ns && brief)
-            printf("pins written safe %.3f ms after the kill%s\n", (s->pins_safe_ns - t0) / 1e6,
+            printf("pins written safe %.3f ms after the runtime was terminated%s\n", (s->pins_safe_ns - t0) / 1e6,
                    s->pins_safe_ok ? "" : " (rpi_gpio REFUSED a write)");
         else if (s->pins_safe_ns >= safe_ns)
             printf("pins written safe %.3f ms after the kill (rpi_gpio %s every write)\n", (s->pins_safe_ns - t0) / 1e6,
@@ -55,7 +55,7 @@ int main(int argc, char **argv)
     }
     while (s->safe_applied_ns < safe_ns && line_now_ns() - t0 < 100000000LL) usleep(100);
     if (s->safe_applied_ns >= safe_ns && brief)
-        printf("%s %.3f ms after the kill, at the next 1 ms tick\n",
+        printf("%s %.3f ms after the runtime was terminated, at the next 1 ms tick\n",
                s->cfg.plant_pi ? "plant tick ran with motor off" : "simulated belt stopped", (s->safe_applied_ns - t0) / 1e6);
     else if (s->safe_applied_ns >= safe_ns)
         printf("%s %.3f ms after the kill, by the plant's first 1 ms tick after the latch\n",
@@ -65,7 +65,7 @@ int main(int argc, char **argv)
     if (!wait_ms) return 0;
     while (line_now_ns() - t0 < (int64_t)wait_ms * 1000000LL) {
         if (s->child_pid > 0 && s->child_pid != pid && s->running_ns > t0) {
-            if (brief) printf("runtime restarted, scanning %.0f ms after the kill\n", (s->running_ns - t0) / 1e6);
+            if (brief) printf("runtime restarted, scanning %.0f ms after the runtime was terminated\n", (s->running_ns - t0) / 1e6);
             else printf("runtime restarted as pid %d, scanning %.1f ms after the kill\n", s->child_pid, (s->running_ns - t0) / 1e6);
             return 0;
         }
