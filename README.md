@@ -177,7 +177,7 @@ include/       line.h, the shared block (plant, supervisor, HMI server); plcdev.
 plant/         lineplant (/dev/plc: the simulated conveyor; on the Pi bench rig, the Pi 5's pins in pi_io.c)
 supervisor/    linesup, linekill
 hmi-server/    the HMI backend
-hmi/           the operator screen, and plant3d.html, a 3D view of the line driven by the same state
+hmi/           the operator screen, and plant3d.html, a 3D view of the line driven by the same state: it shows a controller stop, the next step and the gate rung (?replay=stop-and-start plays a recording from the QNX VM)
 config/        line.conf: every number of the line in one place
 editor-projects/, programs/   the ladder programs, as drawn and as compiled
 docs/          the screen capture and the evidence logs behind FACTS.md
