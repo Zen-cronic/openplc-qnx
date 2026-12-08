@@ -180,6 +180,7 @@ export function createScene(canvas, cfg, T, { samples, reduced, film }) {
       }
       if (aimCamera(dt)) moved = whole = true;
       if (moved) light.moving(camera, shift, whole ? null : machineArea()); else light.still(camera, shift);
+      shift(0, 0);   // each light sample moves the camera by part of a pixel. The labels must not move with it.
       return moved;
     },
     // Where a part's label points, in page pixels
