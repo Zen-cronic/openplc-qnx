@@ -66,10 +66,15 @@ function wordsFor(s) {
 // The rung that sets the gate output. gate.cmd is the output after the safe latch, so it equals the rung's coil only while
 // nothing overrides the outputs. Then an open gate means every contact on the rung is on, and the whole rung is lit.
 const RULE = { gate_position: () => `Opens the gate after ${cfg.sensor_to_gate_mm} mm of belt travel`, gate_time: () => 'Opens the gate 1.5 s after a box arrives' };
+let lastProgram = '';   // a stopped controller reports no program, so its rung stays in view, unlit
 function rungFor(s, moment) {
-  const program = s.plc.state === 'RUNNING' && RULE[s.plc.program] ? s.plc.program : '';
-  if (!program) return { program, power: false, name: moment === 'switching' || moment === 'stopped' ? 'Loading a program' : s.plc.state === 'RUNNING' ? PROGRAMS[s.plc.program] || s.plc.program : 'No program running', text: '' };
-  return { program, power: moment === 'running' && s.gate.cmd === 'divert', name: PROGRAMS[program], text: moment === 'waiting-start' ? 'Running again. Outputs wait for Start.' : RULE[program]() };
+  const running = s.plc.state === 'RUNNING', program = running ? s.plc.program : '';
+  if (program) lastProgram = RULE[program] ? program : '';
+  const shown = { program: lastProgram, power: moment === 'running' && s.gate.cmd === 'divert', name: PROGRAMS[program] || program, text: '' };
+  if (program) shown.text = moment === 'waiting-start' ? 'Program runs. Motor and gate wait for Start.' : RULE[program]?.() || '';
+  else if (moment === 'switching' || moment === 'stopped') shown.name = 'Loading a program';
+  else Object.assign(shown, { name: 'No program running', text: lastProgram ? `${PROGRAMS[lastProgram]} stopped with the controller` : '' });
+  return shown;
 }
 
 const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
@@ -152,7 +157,7 @@ async function main() {
     feed.advance(dt);
     const v = feed.view, link = feed.link;
     if (!v && had) { scene?.clear(); shown = ''; }
-    had = !!v; root.dataset.link = link; root.dataset.frames = feed.count;
+    had = !!v; if (root.dataset.link !== link) root.dataset.link = link; root.dataset.frames = feed.count;
     if (link === 'stale') { if (shown !== link) { shown = link; root.dataset.state = link; say({ level: 'stale', word: 'No data', line: 'The controller has not answered for 3 s. This picture is out of date.', steps: [] }); } }
     else if (v) { showState(v.doc, T); follow?.(v.doc, root.dataset.state, dt); root.dataset.boxesOnBelt = v.doc.boxes.filter(b => (b.lane || 'belt') === 'belt').length; }
     if (!scene) return;

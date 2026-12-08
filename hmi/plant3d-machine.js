@@ -215,7 +215,7 @@ export function buildMachine(scene, cfg, T, std) {
   return {
     // Boxes that hold everything above the floor: the conveyor with its drive, the chute and the tray
     bounds: [[[X0 - 46, 0, DZ - 32], [X1 + 26, LAMP_Y + 52, FACE + 40]], [[CHUTE.x0 - 10, 0, FACE], [CHUTE.x1 + 10, TOP + 40, CO + 8]], [[TRAY.x0, 0, -TRAY.z - 4], [TRAY.x1 + 4, TOP, TRAY.z + 4]]],
-    floorArea: { x0: X0 - 62, x1: TRAY.x1 + 40, z0: -158, z1: CO + 22 },
+    floorArea: { x0: X0 - 62, x1: TRAY.x1 + 40, z0: -158, z1: CO + 13 },
     middle: new THREE.Vector3(MID + 40, 40, 30), paddle, shaft, pivot: PIVOT,
     anchors: { arrival: new THREE.Vector3(0, BEAM_Y + 20, -(FACE - 2)), gate: new THREE.Vector3(PIVOT.x - 6, ARM + 41, PIVOT.z), motor: new THREE.Vector3(DX, LAMP_Y + 49, DZ), miss: new THREE.Vector3() },
     setBelt(mm) { beltMap.offset.x = -((mm / MARK) % 1); shaft.rotation.z = -(mm / ROLLER_R) % (2 * Math.PI); },
