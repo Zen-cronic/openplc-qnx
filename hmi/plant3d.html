@@ -1,32 +1,60 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Conveyor 1, 3D view</title>
 <link rel="icon" href="data:,">
-<style>
-  html, body { margin: 0; height: 100%; background: #d9d9d9; font: 16px/1.3 sans-serif; color: #111; }
-  #plant3d { position: fixed; inset: 0; }
-  #view { position: absolute; inset: 0; }
-  #view canvas { display: block; }
-  #overlay { position: absolute; left: 12px; top: 10px; pointer-events: none; }
-  #overlay p { margin: 0 0 4px; }
-  #plant-label { font-weight: bold; }
-  #plant-label:empty { display: none; }
-</style>
+<link rel="stylesheet" href="plant3d.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
 </script>
 </head>
 <body>
 <!-- Contract: CONTRACT.md, "3D plant view". Every moving part follows /api/state. -->
-<main id="plant3d" data-testid="plant3d" data-state="connecting" data-link="connecting" data-plant="" data-gate="closed" data-motor="off" data-arrival="clear" data-gate-beam="clear" data-boxes-on-belt="0" data-frames="0">
-  <div id="view"></div>
-  <div id="overlay">
-    <p id="plant-label" data-testid="plant-label"></p>
-    <p id="status" data-testid="status">Connecting</p>
+<main id="plant3d" data-testid="plant3d" data-state="connecting" data-link="connecting" data-level="none" data-plant="" data-gate="closed" data-motor="off" data-arrival="clear" data-gate-beam="clear" data-boxes-on-belt="0" data-frames="0" data-view="line">
+  <canvas id="view" role="img" aria-label="3D view of the conveyor"></canvas>
+
+  <section class="status" id="status" data-testid="status" aria-live="polite">
+    <h1 id="status-word">Connecting</h1>
+    <p id="status-line"></p>
+    <ol id="steps"></ol>
+  </section>
+
+  <div class="top">
+    <div class="views" id="views" role="group" aria-label="Camera">
+      <button type="button" data-view="line" aria-pressed="true">Whole line</button>
+      <button type="button" data-view="outputs" aria-pressed="false">Gate and motor</button>
+    </div>
+    <div class="source">
+      <p id="plant-label" data-testid="plant-label"></p>
+      <p id="recording" data-testid="recording"></p>
+    </div>
   </div>
+
+  <div id="tags">
+    <p class="tag" data-part="arrival"><span>Arrival beam</span><b id="v-arrival">Clear</b></p>
+    <p class="tag" data-part="gate"><span>Gate</span><b id="v-gate">Closed</b></p>
+    <p class="tag" data-part="motor"><span>Motor</span><b id="v-motor">Off</b></p>
+    <p class="tag tag-miss" data-part="miss" hidden><span>Box was here when the gate opened</span></p>
+  </div>
+
+  <!-- The rung that sets the gate output, as it is in editor-projects/. It lights as a whole, and only while the gate
+       output is on: the state document has the output, not the value of each contact. -->
+  <section class="rung" id="rung" data-testid="rung" data-program="" data-power="off">
+    <p><b id="rung-name"></b><span id="rung-text"></span></p>
+    <svg viewBox="0 0 684 74" aria-hidden="true">
+      <path d="M3 0V74M681 0V74"/>
+      <g data-program="gate_position"><path d="M3 52H138M162 52H318M342 52H526M566 52H681M138 37V67M162 37V67M318 37V67M342 37V67M536 36Q519 52 536 68M556 36Q573 52 556 68"/><text x="150" y="24">Tracking</text><text x="330" y="24">AtGate</text><text x="546" y="24">Gate</text></g>
+      <g data-program="gate_time"><path d="M3 52H138M162 52H278M382 52H526M566 52H681M138 37V67M162 37V67M278 34H382V72H278ZM536 36Q519 52 536 68M556 36Q573 52 556 68"/><text x="150" y="24">Tracking</text><text x="330" y="24">DelayT</text><text x="330" y="62">1.5 s</text><text x="546" y="24">Gate</text></g>
+    </svg>
+  </section>
+
+  <section class="no3d" id="no3d" data-testid="no3d" hidden>
+    <h2>This browser can't draw the 3D view</h2>
+    <p>It needs WebGL, which is turned off or missing here. The operator screen shows the same line without it.</p>
+    <a class="button" href="./">Open the operator screen</a>
+  </section>
 </main>
 <script src="config.js"></script>
 <script src="mock.js"></script>

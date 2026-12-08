@@ -93,13 +93,35 @@ Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the g
 
 ## 3D plant view
 
-`plant3d.html` (with `plant3d.js`) shows the same line as a 3D scene: belt, boxes, gate paddle, motor light and the two beams. It is a second page beside the operator screen, which stays the film's HMI and does not change. It reads the same endpoints as the operator screen and nothing else: `GET /api/config` once, then `GET /api/state` and the `GET /api/events` stream. three.js 0.187.0 is vendored in `vendor/three/` (`SOURCE.md` there) and loaded through an import map; there is no build step.
+`plant3d.html` shows the same line as a 3D scene: belt, boxes, gate paddle, motor light and the two beams, what happened and what comes next, and the rung that opens the gate. It is a second page beside the operator screen and has no Start button. It reads the same endpoints as the operator screen and nothing else: `GET /api/config` once, then `GET /api/state` and the `GET /api/events` stream. three.js 0.187.0 is vendored in `vendor/three/` (`SOURCE.md` there) and loaded through an import map; there is no build step.
 
-On the controller: `http://<target>:8080/plant3d.html` (on the VM `http://192.168.122.118:8080/plant3d.html`; the same server and port as the operator screen, nothing new is opened). Locally, `python3 -m http.server 5391 --bind 127.0.0.1` in `hmi/` and `http://127.0.0.1:5391/plant3d.html` plays the replay; the URL options are the operator screen's (`?live=1`, `?mock=1`, `?t=`, `?pause=1`, `?rate=`, `?plant=`) plus `?example=running`, `terminated`, `waiting` or `all`, which holds the recorded VM payloads below (`examples/plant3d-<name>.json`).
+On the controller: `http://<target>:8080/plant3d.html` (on the VM `http://192.168.122.118:8080/plant3d.html`; the same server and port as the operator screen, nothing new is opened). Locally, `python3 -m http.server 5391 --bind 127.0.0.1` in `hmi/` and `http://127.0.0.1:5391/plant3d.html` plays the scripted run in `mock.js`. The URL options are the operator screen's (`?live=1`, `?mock=1`, `?t=`, `?pause=1`, `?rate=`, `?plant=`) plus these:
+
+| Option | Effect |
+|---|---|
+| `?example=running`, `terminated`, `waiting`, `all` | Holds the recorded VM payloads below (`examples/plant3d-<name>.json`). |
+| `?replay=stop-and-start` | Plays a recording of the controller's event stream from `recordings/<name>.json`, again and again. The page then says "Recording from" and the date. `?t=`, `?pause=1` and `?rate=` work on it. |
+| `?view=outputs` | Opens in the close view of the gate and the motor. The two buttons change the view. |
+| `?camera=follow` | After a stop the camera moves in on the gate and the motor, and goes back once the next box has passed the gate. Off by default and with reduced motion. |
+| `?samples=N` | Light samples per moving frame (default 6). Without it the page goes down to 4 on a slower graphics chip. |
+| `?film=1` | For rendering a film frame by frame: no buttons and no recording line, and the page only moves when `plant3d.step(ms)` is called. Say in the film or its notes that it is a recording. |
 
 ### The rule: the plant moves the scene
 
-Every moving part is set from the newest state document. Between two updates (about 50 ms while the belt runs) a position may close the gap from where the scene is to the newest value, over about one update interval, and must never run past that value: no extrapolation from `speed_mm_s`, no free-running belt or roller animation, no timed ramp. So when the runtime is terminated, the belt, the boxes and the motor light stop where lineplant stopped them. An eased move toward a state value (the paddle swinging to the commanded side, a box entering the chute) is fine; a move with no state value behind it is not. A paddle swing takes `gate_swing_ms` (0 in the simulation: it snaps).
+Every moving part is set from the state documents. The page plays them on the controller's clock (`t_ms`), about 90 ms behind the newest one, so the next document has usually arrived and a position can move from one reported value to the next. It must never run past the newest document: no extrapolation from `speed_mm_s`, no free-running belt or roller animation, no timed ramp. With no newer document, everything stays where it is. So when the runtime is terminated, the belt, the boxes and the motor light stop where lineplant stopped them.
+
+Two moves are drawn after the state has changed, toward a value the state already has:
+
+- The paddle swings to the commanded side in 90 ms, or in `gate_swing_ms` if that is longer. The "Open" and "Closed" label changes at once.
+- A box whose `lane` became `chute` or `off_end` slides to a free place there, in up to 0.6 s. Its colour and the words change at once.
+
+With reduced motion both jump to the end. Nothing else may move without a state value behind it. The camera is the viewer's, not the line's.
+
+### The words and the rung
+
+The times in the panel ("0.0 s", "1.7 s") are differences between `events[].t_ms`, counted from the stop. They come from "Runtime's link to /dev/plc closed" (or "Runtime stopped"), "Runtime restarted. Outputs held safe until Start." and "Start pressed". "Motor off, gate closed" is read from `belt.running` and `gate.cmd`.
+
+The rung strip shows the rung that sets the gate output in the running program: `Tracking`, `AtGate`, `Gate` for `gate_position` and `Tracking`, `DelayT` (1.5 s), `Gate` for `gate_time`, with the names and the order in `editor-projects/`. `/api/state` has no contact values, so the strip is lit only when the outputs prove it: `plc.state` is `RUNNING`, nothing holds the outputs, and `gate.cmd` is `divert`. Then every contact on that rung is on. At any other time the whole rung is drawn unlit, which does not mean that every contact is off.
 
 ### Fields the 3D view reads
 
@@ -125,11 +147,17 @@ Every field below is already in `/api/state` or `/api/config`. `boxes[].lane` an
 
 The moment, as on the operator screen (`#plant3d[data-state]`): `waiting-start` when `supervisor.state` is `SAFE_STATE`, `plc.state` is `RUNNING`, `belt.running` is false and `supervisor.last_event` says "until Start"; `safe-state` when `supervisor.state` is `SAFE_STATE` or `plc.state` is `FAULT`; then `restarting`, `switching` (`TRANSITIONING`), `stopped`, `running`; `stale` after `staleAfterS` (3 s) with no update; `connecting` before the first.
 
-Update rate: the server sends a state event when the document changes, at most 20 a second (`hmi-server/hmi_server.c:142`), and at least once a second (`:135`). The plant itself moves every 1 ms (`plant/lineplant.c:377`), so a 3D frame shows the belt at most about 50 ms (10 mm at 200 mm/s) behind the plant. `t_ms` is the controller's clock; use differences only.
+Update rate: the server sends a state event when the document changes, at most 20 a second (`hmi-server/hmi_server.c:142`), and at least once a second (`:135`). The plant itself moves every 1 ms (`plant/lineplant.c:377`), and the page plays about 90 ms behind the newest document, so a 3D frame shows the belt up to about 150 ms (30 mm at 200 mm/s) behind the plant. `t_ms` is the controller's clock; use differences only.
 
 Do not drive motion from `belt.speed_mm_s`. It is an estimate over the last 100 plant ticks (`plant/lineplant.c:320`): it decays for 100 ms after a stop (133.3 in the terminated example below, with the belt already stopped), and on the QEMU VM it reads high when ticks run late (262.6 and 346.5 against a nominal 200 in this run). `pos_mm` is the plant's own position.
 
-Page hooks (no visible change), on `#plant3d`: `data-state`, `data-link` (`live`, `stale`, `connecting`), `data-plant`, `data-gate` (`open` or `closed`), `data-motor` (`on` or `off`), `data-arrival` and `data-gate-beam` (`blocked` or `clear`), `data-boxes-on-belt`, `data-frames` (state documents received). Test ids: `plant3d`, `plant-label`, `status`. The label is the operator screen's: "Simulated line" for `sim`, "Simulated belt, real outputs" for `bench`, none for `pi`. Keep it visible.
+Page hooks (no visible change), on `#plant3d`: `data-state`, `data-link` (`live`, `stale`, `connecting`), `data-plant`, `data-gate` (`open` or `closed`), `data-motor` (`on` or `off`), `data-arrival` and `data-gate-beam` (`blocked` or `clear`), `data-boxes-on-belt`, `data-frames` (state documents received), `data-level` (`none`, `alarm`, `info`, `warn`, `stale`: the panel's colour), `data-view` (`line` or `outputs`), `data-layout` (`full`, `half` up to about 1100x620, `tall`), `data-clean` (`1` once a still picture has finished sharpening) and `data-no3d` (no WebGL: the words, the part values and the rung still follow the line). On `#rung`: `data-program` and `data-power` (`on` or `off`). Test ids: `plant3d`, `plant-label`, `recording`, `status`. The label is the operator screen's: "Simulated line" for `sim`, "Simulated belt, real outputs" for `bench`, none for `pi`. Keep it visible.
+
+### Recordings
+
+`recordings/stop-and-start.json` is one unbroken recording of `/api/events` from the QEMU VM: box 1 is diverted, box 2 is placed, the runtime is terminated before box 2 reaches the arrival beam, the runtime comes back, Start is pressed and box 2 is diverted. `events` holds every state document as it was sent and `arrived_ms` when it arrived. The head of the file has the date, the commit, the target, the config, the `linekill` output and the belt speed measured from `pos_mm` and `t_ms`.
+
+To make it again: on the target, set `box_start_mm = -60` in `config/line.conf` (so box 2 is on the belt for 0.2 s before the stop, the default is -20), then `qnx/line-up.sh start gate_position` and `hmi/recordings/record.py stop-and-start`. The next `qnx/deploy.sh` puts the default config back.
 
 ### Example payloads (QEMU VM, 2026-12-04)
 

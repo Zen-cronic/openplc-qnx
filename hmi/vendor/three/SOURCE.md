@@ -17,7 +17,9 @@ Files copied unchanged from the package:
 |---|---|---|
 | `three.module.js` | `build/three.module.js` | `104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341` |
 | `three.core.js` | `build/three.core.js` (imported by `three.module.js`) | `613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578` |
-| `addons/controls/OrbitControls.js` | `examples/jsm/controls/OrbitControls.js` | `e7fca2fe9e7670a828af9b28084669a5909445b7f36f1f26cee9bf8f2961c32c` |
+| `addons/environments/RoomEnvironment.js` | `examples/jsm/environments/RoomEnvironment.js` | `55f466192cc84298755a424c5e040345006b2ee1455589b3b54126c2ea4123f4` |
+| `addons/geometries/RoundedBoxGeometry.js` | `examples/jsm/geometries/RoundedBoxGeometry.js` | `c5feab96123858ed8823c889b238dc8734adab7e760e3cfd21e7f3f2f3e348e3` |
+| `addons/utils/BufferGeometryUtils.js` | `examples/jsm/utils/BufferGeometryUtils.js` | `7bda2a8ba836b2bcf67cb938d4b9e1bb5d1b1bc616817103ed858c0b58296ce7` |
 | `LICENSE` | `LICENSE` | `8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc` |
 
 To add another addon, copy it from the same tarball into `addons/` (it imports `three`, which the import map resolves) and add its row here. To update, take a new tarball the same way and replace every file and hash.

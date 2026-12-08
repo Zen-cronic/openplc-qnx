@@ -1,256 +1,174 @@
 // 3D plant view: conveyor 1 as a 3D scene (contract: CONTRACT.md, "3D plant view").
-// Every moving part is set from the newest /api/state: belt travel, each box's position and lane,
-// the gate command, the motor output and the two beams. Nothing moves on a clock of its own. Between
-// two state updates a position only closes the gap to the newest value and never runs past it, so
-// when lineplant stops the belt the scene stops with it.
-// Data source, as on the flat screen: localhost replays mock.js unless ?live=1; ?mock=1 forces the
-// replay; ?example=running|terminated|waiting holds one recorded VM payload (mock.js).
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+//
+// This file turns a state document into words and starts the page. plant3d-feed.js decides which document the picture
+// shows, plant3d-scene.js moves the parts, plant3d-machine.js holds the models and plant3d-light.js draws the light.
+//
+// Data source, as on the operator screen: the controller's event stream, or on localhost the scripted run in mock.js
+// (?live=1 and ?mock=1 override). ?example=running|terminated|waiting holds one payload recorded on the VM.
+// ?replay=<name> plays a recording of the event stream from recordings/.
+import { openFeed } from './plant3d-feed.js';
+import { createScene } from './plant3d-scene.js';
 
-const q = new URLSearchParams(location.search.slice(1) + '&' + location.hash.slice(1));
-const local = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
-const useMock = q.get('mock') === '1' || q.has('example') || (local && q.get('live') !== '1');
-const root = document.getElementById('plant3d');
-const statusEl = document.getElementById('status');
-const labelEl = document.getElementById('plant-label');
-
-// Line geometry: GET /api/config live, config.js in the replay. Positions are mm past the arrival beam.
-const L0 = window.HMI_CONFIG.layout;
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(`${location.search.slice(1)}&${location.hash.slice(1)}`);
+const root = $('plant3d');
+const film = q.get('film') === '1';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const L0 = window.HMI_CONFIG.layout, PROGRAMS = window.HMI_CONFIG.programs;
 const cfg = {
   sensor_to_gate_mm: L0.gate_mm, divert_window_mm: L0.window_mm, box_len_mm: L0.box_mm, belt_len_mm: L0.belt_mm,
-  infeed_mm: L0.infeed_mm, box_start_mm: L0.box_start_mm, plant: q.get('plant') || 'sim', gate_swing_ms: 0,
+  infeed_mm: L0.infeed_mm, box_start_mm: L0.box_start_mm, plant: 'sim', gate_swing_ms: 0,
 };
+const PLANT_LABEL = { sim: 'Simulated line', bench: 'Simulated belt, real outputs', pi: '' };
 
-// Scene, in millimetres. x runs along the belt (0 = arrival beam), y is up, z across the belt.
-const W = 80;                 // belt width
-const BOX_W = 34, BOX_H = 30; // box size across the belt and up (its length is box_len_mm)
-const CLEAT_PITCH = 50;       // marks on the belt, so its travel is visible
-const ROLLER_R = 12;
-const PADDLE_LEN = 110, PADDLE_OUT = THREE.MathUtils.degToRad(55);
-
-const grey = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
-const MAT = {
-  belt: grey(0x555555), cleat: grey(0x333333), frame: grey(0x8a8a8a), box: grey(0xb0b0b0), roller: grey(0x777777),
-  paddle: grey(0x9a9a9a), chute: grey(0xa5a5a5), post: grey(0x666666),
-  lightOn: new THREE.MeshStandardMaterial({ color: 0x33dd55, emissive: 0x22cc44, emissiveIntensity: 1 }),
-  lightOff: grey(0x3a3a3a),
-  beamBlocked: new THREE.MeshStandardMaterial({ color: 0xdd3322, emissive: 0xcc2211, emissiveIntensity: 1 }),
-  beamClear: new THREE.MeshStandardMaterial({ color: 0xeeeeee, transparent: true, opacity: 0.5 }),
-};
-
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-document.getElementById('view').appendChild(renderer.domElement);
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xd9d9d9);
-const camera = new THREE.PerspectiveCamera(35, 1, 5, 20000);
-const controls = new OrbitControls(camera, renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-sun.position.set(300, 900, 600);
-scene.add(sun);
-
-const parts = {};   // meshes the state moves, filled by build()
-const boxMeshes = new Map();
-const boxGeo = () => new THREE.BoxGeometry(cfg.box_len_mm, BOX_H, BOX_W);
-
-function mesh(geo, mat, x, y, z, parent = scene) {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  parent.add(m);
-  return m;
+// What is happening, as on the operator screen
+function momentOf(s) {
+  if (s.supervisor.state === 'SAFE_STATE' && s.plc.state === 'RUNNING' && !s.belt.running && /until start/i.test(s.supervisor.last_event)) return 'waiting-start';
+  if (s.supervisor.state === 'SAFE_STATE' || s.plc.state === 'FAULT') return 'safe-state';
+  if (s.supervisor.state === 'RESTARTING') return 'restarting';
+  if (s.plc.state === 'TRANSITIONING') return 'switching';
+  return s.plc.state === 'STOPPED' ? 'stopped' : 'running';
 }
 
-// The static line, sized from the config
-function build() {
-  const G = cfg.sensor_to_gate_mm, end = cfg.belt_len_mm, start = -cfg.infeed_mm, len = end - start, mid = (start + end) / 2;
-  mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), grey(0xc8c8c8), mid, -160, 0);
-  mesh(new THREE.BoxGeometry(len, 6, W), MAT.belt, mid, -3, 0);
-  for (const z of [-(W / 2 + 4), W / 2 + 4]) mesh(new THREE.BoxGeometry(len + 30, 16, 6), MAT.frame, mid, -4, z);
-  for (const x of [start + 20, end - 20]) for (const z of [-(W / 2 + 4), W / 2 + 4]) mesh(new THREE.BoxGeometry(8, 150, 8), MAT.frame, x, -87, z);
+// The stop, the controller coming back, and Start, from the controller's own event log. Times count from the stop.
+function storyOf(s) {
+  const last = [...s.events].reverse().find(e => /link to \/dev\/plc closed|Runtime stopped/i.test(e.text));
+  if (!last) return {};
+  const stop = s.events.find(e => /link to \/dev\/plc closed/i.test(e.text) && e.t_ms <= last.t_ms && last.t_ms - e.t_ms < 1000) || last;
+  const back = s.events.find(e => e.t_ms > stop.t_ms && /^Runtime restarted\. Outputs held/i.test(e.text));
+  const start = back && s.events.find(e => e.t_ms > back.t_ms && /Start pressed|pressed Start|Outputs released/i.test(e.text));
+  const since = e => e && `${((e.t_ms - stop.t_ms) / 1000).toFixed(1)} s`;
+  return { stop, back, start, stopAt: since(stop), backAt: since(back), startAt: since(start) };
+}
 
-  // Rollers at both ends turn with the belt's travel
-  parts.rollers = [start, end].map(x => {
-    const r = mesh(new THREE.CylinderGeometry(ROLLER_R, ROLLER_R, W + 2, 20).rotateX(Math.PI / 2), MAT.roller, x, -ROLLER_R + 2, 0);
-    r.add(mesh(new THREE.BoxGeometry(ROLLER_R * 2 + 1, 3, W + 3), MAT.cleat, 0, 0, 0, r));   // a mark, so a turn shows
-    return r;
-  });
-
-  // Marks on the belt surface, moved by belt.pos_mm
-  parts.cleats = [];
-  const n = Math.ceil(len / CLEAT_PITCH) + 1;
-  for (let k = 0; k < n; k++) parts.cleats.push(mesh(new THREE.BoxGeometry(4, 1.5, W - 6), MAT.cleat, 0, 0.75, 0));
-  parts.cleatSpan = n * CLEAT_PITCH;
-
-  // Break-beams: emitter and receiver posts either side, the beam between them
-  parts.beams = {};
-  for (const [name, x] of [['arrival', 0], ['gate', G]]) {
-    for (const z of [-(W / 2 + 12), W / 2 + 12]) mesh(new THREE.BoxGeometry(8, 44, 8), MAT.post, x, 18, z);
-    parts.beams[name] = mesh(new THREE.CylinderGeometry(1.5, 1.5, W + 24, 8).rotateX(Math.PI / 2), MAT.beamClear, x, 14, 0);
+const AFTER_START_MS = 5000, RESULT_MS = 2500;
+function wordsFor(s) {
+  const moment = momentOf(s), story = storyOf(s), out = { moment, level: 'none', word: '', line: '', steps: [], miss: null };
+  const stopStep = [story.stopAt, 'Controller stopped. Outputs safe.'], backStep = [story.backAt, 'Controller back. Belt stays stopped.'];
+  if (moment === 'safe-state' || moment === 'restarting') {
+    Object.assign(out, { level: 'alarm', word: 'Controller stopped', line: `Outputs safe. ${s.belt.running ? 'Motor on' : 'Motor off'}, gate ${s.gate.cmd === 'divert' ? 'open' : 'closed'}.`, steps: [['Next', 'Belt stays stopped until Start.']] });
+  } else if (moment === 'waiting-start') {
+    Object.assign(out, { level: 'info', word: 'Waiting for Start', steps: [...(story.back ? [stopStep, backStep] : []), ['Next', 'Press Start on the operator screen.']] });
+  } else if (moment === 'running') {
+    const last = s.boxes.filter(b => b.fired_at_mm != null && b.result !== 'pending').at(-1);
+    out.word = 'Running'; out.line = s.belt.running ? 'The belt is moving.' : 'The belt is stopped.';
+    if (story.start && s.t_ms - story.start.t_ms < AFTER_START_MS) Object.assign(out, { line: '', steps: [stopStep, backStep, [story.startAt, 'Start pressed. Belt running.']] });
+    else if (last && last.result === 'missed') {
+      const off = Math.round(last.fired_at_mm - cfg.sensor_to_gate_mm);
+      Object.assign(out, { level: 'warn', word: `Box ${last.id} missed`, line: `The gate opened ${Math.abs(off)} mm too ${off < 0 ? 'early' : 'late'}.`, miss: last.fired_at_mm });
+    } else if (last && s.events.some(e => s.t_ms - e.t_ms < RESULT_MS && e.text.startsWith(`Box ${last.id} diverted`))) out.line = `Box ${last.id} diverted. Gate on target.`;
+  } else {
+    out.word = moment === 'switching' ? 'Loading a program' : 'Program paused'; out.line = s.belt.running ? 'The belt keeps moving.' : 'The belt is stopped.';
   }
-
-  // Gate paddle: pivots on the far rail at the gate; home lies along the rail, divert swings across the belt
-  // toward the chute on the near side
-  parts.gatePivot = new THREE.Group();
-  parts.gatePivot.position.set(G, 14, -(W / 2 + 2));
-  scene.add(parts.gatePivot);
-  mesh(new THREE.BoxGeometry(PADDLE_LEN, 26, 3).translate(PADDLE_LEN / 2, 0, 0), MAT.paddle, 0, 0, 0, parts.gatePivot);
-  mesh(new THREE.CylinderGeometry(5, 5, 40, 12), MAT.post, G, 14, -(W / 2 + 2));
-
-  // Chute beside the belt past the gate, and a bin under the belt end
-  mesh(new THREE.BoxGeometry(110, 3, 70).rotateX(0.25), MAT.chute, G + 55, -24, W / 2 + 38);
-  mesh(new THREE.BoxGeometry(90, 3, 110), MAT.chute, end + 50, -100, 0);
-
-  // Motor at the drive end, and its light (belt.running)
-  mesh(new THREE.BoxGeometry(50, 40, 40), MAT.frame, end - 10, -10, -(W / 2 + 30));
-  mesh(new THREE.CylinderGeometry(2, 2, 40, 8), MAT.post, end - 10, 30, -(W / 2 + 30));
-  parts.motorLight = mesh(new THREE.SphereGeometry(9, 20, 14), MAT.lightOff, end - 10, 55, -(W / 2 + 30));
-
-  controls.target.set(G * 0.55, 0, 0);
-  camera.position.set(G * 0.55 - 120, 420, 620);
-  controls.update();
+  return out;
 }
 
-// State-following values. A new value starts from where the scene is now and closes the gap over
-// about one update interval; it never moves past the newest value, so a stop is a stop.
-let frameGap = 50, lastAt = 0;
-const tracks = new Map();
-function at(t, now) { return t.from + (t.to - t.from) * Math.min(1, (now - t.t0) / frameGap); }
-function follow(key, value, now) {
-  const t = tracks.get(key);
-  const cur = t ? at(t, now) : value;
-  const snap = !t || value < cur - 0.05 || value - cur > 300;   // a reset, a new box or a long gap
-  tracks.set(key, { from: snap ? value : cur, to: value, t0: now, seen: now });
-}
-const value = (key, now) => { const t = tracks.get(key); return t ? at(t, now) : 0; };
-
-let latest = null, frames = 0, gateAngle = 0;
-
-const heldForStart = f => f.supervisor.state === 'SAFE_STATE' && f.plc.state === 'RUNNING' && /until start/i.test(f.supervisor.last_event || '');
-function moment(f, stale) {
-  if (stale) return 'stale';
-  if (!f) return 'connecting';
-  if (heldForStart(f) && !f.belt.running) return 'waiting-start';
-  if (f.supervisor.state === 'SAFE_STATE' || f.plc.state === 'FAULT') return 'safe-state';
-  if (f.supervisor.state === 'RESTARTING') return 'restarting';
-  if (f.plc.state === 'TRANSITIONING') return 'switching';
-  if (f.plc.state === 'STOPPED') return 'stopped';
-  return 'running';
-}
-const STATUS = {
-  connecting: 'Connecting', stale: 'No update from the controller. The scene shows the last values.',
-  'waiting-start': 'Runtime back. Belt waits for Start.', 'safe-state': 'Runtime stopped. Outputs safe: motor off, gate home.',
-  restarting: 'Restarting the runtime. Outputs stay safe.', switching: 'Loading a program', stopped: 'PLC paused', running: 'Running',
-};
-const LABEL = { sim: 'Simulated line', bench: 'Simulated belt, real outputs', pi: '' };
-
-function onState(f, replaying) {
-  const now = performance.now();
-  if (!f) { latest = null; tracks.clear(); for (const m of boxMeshes.values()) scene.remove(m); boxMeshes.clear(); return; }
-  if (lastAt) frameGap = Math.min(120, Math.max(30, now - lastAt));
-  lastAt = now;
-  latest = f;
-  frames += 1;
-  follow('belt', f.belt.pos_mm, now);
-  for (const b of f.boxes) follow(`box:${b.id}:${b.lane || laneOf(b)}`, b.pos_mm, now);
-  if (!replaying) hooks(f, false);
+// The rung that sets the gate output. gate.cmd is the output after the safe latch, so it equals the rung's coil only while
+// nothing overrides the outputs. Then an open gate means every contact on the rung is on, and the whole rung is lit.
+const RULE = { gate_position: () => `Opens the gate after ${cfg.sensor_to_gate_mm} mm of belt travel`, gate_time: () => 'Opens the gate 1.5 s after a box arrives' };
+function rungFor(s, moment) {
+  const program = s.plc.state === 'RUNNING' && RULE[s.plc.program] ? s.plc.program : '';
+  if (!program) return { program, power: false, name: moment === 'switching' || moment === 'stopped' ? 'Loading a program' : s.plc.state === 'RUNNING' ? PROGRAMS[s.plc.program] || s.plc.program : 'No program running', text: '' };
+  return { program, power: moment === 'running' && s.gate.cmd === 'divert', name: PROGRAMS[program], text: moment === 'waiting-start' ? 'Running again. Outputs wait for Start.' : RULE[program]() };
 }
 
-// For a payload without boxes[].lane (a build before it was added)
-const laneOf = b => (b.result === 'diverted' ? 'chute' : b.pos_mm > cfg.belt_len_mm ? 'off_end' : 'belt');
-
-function hooks(f, stale) {
-  const m = moment(f, stale);
-  root.dataset.state = m;
-  root.dataset.link = stale ? 'stale' : f ? 'live' : 'connecting';
-  root.dataset.plant = cfg.plant;
-  root.dataset.frames = String(frames);
-  statusEl.textContent = STATUS[m];
-  labelEl.textContent = LABEL[cfg.plant] ?? '';
-  if (!f) return;
-  root.dataset.gate = f.gate.cmd === 'divert' ? 'open' : 'closed';
-  root.dataset.motor = f.belt.running ? 'on' : 'off';
-  root.dataset.arrival = f.sensors.arrival ? 'blocked' : 'clear';
-  root.dataset.gateBeam = f.sensors.gate ? 'blocked' : 'clear';
-  root.dataset.boxesOnBelt = String(f.boxes.filter(b => (b.lane || laneOf(b)) === 'belt').length);
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+let shown = '', look = { outline: null, miss: null };
+function say(words) {
+  root.dataset.level = words.level; $('status-word').textContent = words.word; $('status-line').textContent = words.line;
+  $('steps').replaceChildren(...words.steps.map(([when, what]) => { const li = document.createElement('li'); li.append(el('span', when), el('span', what)); if (when === 'Next') li.className = 'next'; return li; }));
+}
+function showState(s, T) {
+  const words = wordsFor(s), rung = rungFor(s, words.moment);
+  const part = (id, on, yes, no) => { $(id).textContent = on ? yes : no; $(id).toggleAttribute('data-on', on); };
+  const key = JSON.stringify([words, rung, s.sensors, s.gate.cmd, s.belt.running]);
+  if (key === shown) return;
+  shown = key; say(words);
+  Object.assign(root.dataset, { state: words.moment, gate: s.gate.cmd === 'divert' ? 'open' : 'closed', motor: s.belt.running ? 'on' : 'off', arrival: s.sensors.arrival ? 'blocked' : 'clear', gateBeam: s.sensors.gate ? 'blocked' : 'clear' });
+  part('v-arrival', s.sensors.arrival, 'Blocked', 'Clear'); part('v-gate', s.gate.cmd === 'divert', 'Open', 'Closed'); part('v-motor', s.belt.running, 'On', 'Off');
+  $('rung').dataset.program = rung.program; $('rung').dataset.power = rung.power ? 'on' : 'off'; $('rung-name').textContent = rung.name; $('rung-text').textContent = rung.text;
+  document.querySelector('[data-part="miss"]').hidden = words.miss == null;
+  look = { outline: words.level === 'alarm' ? T.alarm : words.level === 'info' ? T.info : null, miss: words.miss };
 }
 
-function placeBoxes(f, now) {
-  const seen = new Set();
-  const G = cfg.sensor_to_gate_mm, half = cfg.box_len_mm / 2;
-  for (const b of f.boxes) {
-    const lane = b.lane || laneOf(b);
-    seen.add(b.id);
-    let m = boxMeshes.get(b.id);
-    if (!m) { m = mesh(boxGeo(), MAT.box, 0, 0, 0); boxMeshes.set(b.id, m); }
-    const x = value(`box:${b.id}:${lane}`, now) - half;
-    if (lane === 'chute') m.position.set(Math.max(x, G + half), -8, W / 2 + 36);
-    else if (lane === 'off_end') m.position.set(cfg.belt_len_mm + 50, -84, ((b.id % 3) - 1) * 30);
-    else m.position.set(x, BOX_H / 2, 0);
+// Labels point at their part
+const LEAD = { arrival: 34, gate: 42, motor: 28, miss: -300 };
+const tags = [...document.querySelectorAll('.tag')];
+function placeTags(scene, u) {
+  for (const t of tags) {
+    if (t.hidden) continue;
+    const part = t.dataset.part, lead = LEAD[part] * u, p = scene.place(part);
+    t.style.setProperty('--lead', `${Math.abs(lead)}px`);
+    t.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y - lead).toFixed(1)}px) translate(${part === 'miss' ? '-92%, 0' : '-50%, -100%'})`;
+    t.style.visibility = p.x < 40 * u || p.x > innerWidth - 40 * u || p.y < 40 * u || p.y > innerHeight - 40 * u ? 'hidden' : 'visible';
   }
-  for (const [id, m] of boxMeshes) if (!seen.has(id)) { scene.remove(m); boxMeshes.delete(id); }
 }
 
-let lastRender = performance.now();
-function render() {
-  const now = performance.now();
-  const dt = now - lastRender;
-  lastRender = now;
-  const f = latest;
-  if (f) {
-    const pos = value('belt', now);
-    const start = -cfg.infeed_mm;
-    parts.cleats.forEach((c, k) => {
-      const x = start + ((((k * CLEAT_PITCH + pos) % parts.cleatSpan) + parts.cleatSpan) % parts.cleatSpan);
-      c.position.x = x;
-      c.visible = x <= cfg.belt_len_mm;
-    });
-    for (const r of parts.rollers) r.rotation.z = -pos / ROLLER_R;
-    // The paddle goes to the commanded side; with gate_swing_ms > 0 it takes that long, as the plant models it
-    const want = f.gate.cmd === 'divert' ? PADDLE_OUT : 0;
-    if (cfg.gate_swing_ms > 0) {
-      const step = (PADDLE_OUT * dt) / cfg.gate_swing_ms;
-      gateAngle = want > gateAngle ? Math.min(want, gateAngle + step) : Math.max(want, gateAngle - step);
-    } else gateAngle = want;
-    parts.gatePivot.rotation.y = -gateAngle;
-    parts.motorLight.material = f.belt.running ? MAT.lightOn : MAT.lightOff;
-    parts.beams.arrival.material = f.sensors.arrival ? MAT.beamBlocked : MAT.beamClear;
-    parts.beams.gate.material = f.sensors.gate ? MAT.beamBlocked : MAT.beamClear;
-    placeBoxes(f, now);
+// ?camera=follow: the camera holds still while everything stops, moves in on the gate and the motor, and stays there
+// until Start is pressed and the next box has passed the gate. It changes nothing on the line, and a person's own choice
+// of view ends it. Off by default, so the only thing that moves in the picture is the line, and off with reduced motion.
+const HOLD_MS = 700, AFTER_BOX_MS = 1500, GIVE_UP_MS = 6000;
+function createFollow(go) {
+  let close = false, held = 0, since = 0, after = 0;
+  return (s, moment, dt) => {
+    if (moment === 'running' ? close : moment === 'switching' || moment === 'stopped') {
+      const { start } = storyOf(s), passed = start && s.events.some(e => e.t_ms > start.t_ms && /^Box \d+ (diverted|missed|passed)/.test(e.text));
+      since += dt; after = passed ? after + dt : 0; held = 0;
+      if (close && (after > AFTER_BOX_MS || since > GIVE_UP_MS)) { close = false; go('line'); }
+    } else if (moment !== 'running') { held += dt; since = after = 0; if (!close && held > HOLD_MS) { close = true; go('outputs'); } } else held = 0;
+  };
+}
+
+// One length unit for words and labels: 1/1920 of a 16:9 frame, so 960x540 is exactly half of 1920x1080
+let unit = 1;
+function layout() {
+  const tall = innerWidth < innerHeight;
+  unit = tall ? innerWidth / 1000 : Math.min(innerWidth / 1920, innerHeight / 1080);
+  root.dataset.layout = tall ? 'tall' : unit < 0.58 ? 'half' : 'full'; root.style.setProperty('--u', `${unit}px`);
+}
+
+async function main() {
+  layout(); addEventListener('resize', layout);
+  if (film) root.dataset.film = '';
+  const css = getComputedStyle(document.documentElement), token = n => css.getPropertyValue(n).trim();
+  const T = { page: token('--page'), panel: token('--panel'), band: token('--band'), onBand: token('--on-band'), ink: token('--ink'), alarm: token('--alarm'), warn: token('--warn'), info: token('--info'), box: token('--box'), lamp: token('--lamp') };
+  let feed;
+  try { feed = await openFeed(q, { film, onConfig: c => Object.assign(cfg, c) }); } catch (e) { say({ level: 'none', word: 'Nothing to show', line: `There is ${e.message}.`, steps: [] }); return; }
+  root.dataset.plant = cfg.plant; $('plant-label').textContent = PLANT_LABEL[cfg.plant] ?? '';
+  if (feed.recordedAt) $('recording').textContent = `Recording from ${new Date(feed.recordedAt).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+  await Promise.all(['600 32px "Barlow Semi Condensed"', '700 96px "Barlow Semi Condensed"', '400 30px "B612"', '700 30px "B612"'].map(f => document.fonts.load(f)));
+  let scene = null;
+  try { scene = createScene($('view'), cfg, T, { samples: Number(q.get('samples')) || 6, reduced, film }); } catch { root.dataset.no3d = ''; $('no3d').hidden = false; }
+  $('view').addEventListener('webglcontextrestored', () => location.reload());
+
+  const setView = v => { scene?.setView(v); root.dataset.view = v; for (const b of $('views').children) b.setAttribute('aria-pressed', String(b.dataset.view === v)); };
+  let follow = q.get('camera') === 'follow' && !reduced ? createFollow(setView) : null;
+  $('views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { follow = null; setView(b.dataset.view); } });
+  if (q.has('view')) setView(q.get('view'));
+
+  let had = false;
+  function frame(dt) {
+    feed.advance(dt);
+    const v = feed.view, link = feed.link;
+    if (!v && had) { scene?.clear(); shown = ''; }
+    had = !!v; root.dataset.link = link; root.dataset.frames = feed.count;
+    if (link === 'stale') { if (shown !== link) { shown = link; root.dataset.state = link; say({ level: 'stale', word: 'No data', line: 'The controller has not answered for 3 s. This picture is out of date.', steps: [] }); } }
+    else if (v) { showState(v.doc, T); follow?.(v.doc, root.dataset.state, dt); root.dataset.boxesOnBelt = v.doc.boxes.filter(b => (b.lane || 'belt') === 'belt').length; }
+    if (!scene) return;
+    const moved = scene.draw(v, look, dt); placeTags(scene, unit);
+    root.dataset.clean = !moved && scene.light.clean ? '1' : '0';
   }
-  controls.update();
-  renderer.render(scene, camera);
-  requestAnimationFrame(render);
+  window.plant3d = { step: frame, setView, feed, scene };
+  if (film) { frame(0); return; }
+  // A slower graphics chip gets fewer light samples per frame, so the picture keeps up with the line
+  let last = performance.now(), slow = 0;
+  const loop = now => {
+    const dt = now - last; last = now; frame(Math.min(100, dt));
+    slow = Math.max(0, slow + (dt > 22 ? 1 : -0.25));
+    if (slow > 12 && !q.has('samples') && scene && scene.light.samples > 4) { scene.light.samples -= 2; slow = 0; }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
 }
-
-function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-window.addEventListener('resize', resize);
-
-// Out of date after staleAfterS seconds with no state (the server sends one at least every second)
-setInterval(() => {
-  if (!useMock && latest && performance.now() - lastAt > window.HMI_CONFIG.staleAfterS * 1000) hooks(latest, true);
-}, 500);
-
-async function start() {
-  if (!useMock) {
-    try {
-      const c = await (await fetch('/api/config', { cache: 'no-store' })).json();
-      for (const k of Object.keys(cfg)) if (c[k] != null) cfg[k] = c[k];
-    } catch (e) { /* keep config.js geometry; the state stream still drives the scene */ }
-  }
-  build();
-  resize();
-  hooks(null, false);
-  requestAnimationFrame(render);
-  if (useMock) { window.HmiMock.start(onState); return; }
-  fetch('/api/state', { cache: 'no-store' }).then(r => r.json()).then(f => onState(f, false)).catch(() => {});
-  const es = new EventSource('/api/events');
-  es.addEventListener('state', e => onState(JSON.parse(e.data), false));
-}
-start();
+main();

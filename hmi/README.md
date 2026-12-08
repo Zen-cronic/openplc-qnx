@@ -16,7 +16,7 @@ python3 -m http.server 5391 --bind 127.0.0.1
 
 ## URL options
 
-Options work in the query string (`?scan=ontime`) or the hash (`#scan=ontime`). Use the hash against `hmi-server`, which answers 404 to a path with a query string.
+Options work in the query string (`?scan=ontime`) or the hash (`#scan=ontime`). Both work against `hmi-server` too.
 
 | Option | Effect |
 |---|---|
@@ -64,7 +64,8 @@ Example: `await page.waitForSelector('#screen[data-state="safe-state"]')`.
 - `index.html`, `styles.css`, `app.js`: the page.
 - `config.js`: line geometry, replaced by `GET /api/config` in live mode (gate, window, box, belt, infeed and box start), program display names, scan panel mode.
 - `mock.js`: the simulated run, same payload as `/api/state`. `?example=running|terminated|waiting|all` holds the payloads recorded on the VM (`examples/`).
-- `plant3d.html`, `plant3d.js`: the 3D plant view, a second page beside this screen (contract: [CONTRACT.md](./CONTRACT.md), "3D plant view"). Every moving part follows the line state. Open `/plant3d.html` on the controller, or on localhost for the replay.
+- `plant3d.html`, `plant3d.css`, `plant3d.js`: the 3D plant view, a second page beside this screen (contract and options: [CONTRACT.md](./CONTRACT.md), "3D plant view"). Every moving part follows the line state. Open `/plant3d.html` on the controller, or on localhost for the scripted run. `plant3d-feed.js` picks the state to show, `plant3d-scene.js` moves the parts, `plant3d-machine.js` holds the models (built in code, sized from `/api/config`) and `plant3d-light.js` draws light and shadow.
+- `recordings/`: the controller's event stream recorded on the QEMU VM, played with `plant3d.html?replay=stop-and-start`, and the script that records it.
 - `vendor/three/`: three.js 0.187.0 for the 3D view (MIT; version and hashes in `vendor/three/SOURCE.md`).
 - `examples/`: `/api/state` and `/api/config` recorded on the QEMU VM (line running, runtime terminated, waiting for Start).
 - `fonts/`: Barlow Semi Condensed (headings and state words) and B612 (text and numbers), both under the SIL Open Font License (licence files alongside).
