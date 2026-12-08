@@ -101,7 +101,8 @@ export function createScene(canvas, cfg, T, { samples, reduced, film }) {
     for (const d of doc.boxes) {
       seen.add(d.id);
       const isNew = !boxes.has(d.id), b = boxes.get(d.id) || makeBox(d.id), lane = d.lane || 'belt', x0 = d.pos_mm - L / 2;
-      moved = paint(b, d.result) || isNew || moved;
+      const onWay = lane === 'chute' && (b.lane !== lane ? !isNew && !reduced : b.age < SWING_MS + 130);   // the colour changes as the box leaves the belt
+      moved = paint(b, onWay ? 'pending' : d.result) || isNew || moved;
       if (lane === 'belt') {
         const next = to.boxes.find(n => n.id === d.id), x = mix(d.pos_mm, next ? Math.max(d.pos_mm, next.pos_mm) : d.pos_mm, f) - L / 2;
         if (b.group.position.x !== x) moved = true;
@@ -119,7 +120,7 @@ export function createScene(canvas, cfg, T, { samples, reduced, film }) {
 
   // Camera: two fixed views and one eased move between them
   const VIEWS = {
-    line: { t: [m.middle.x + 22, 34, 40], az: -18, el: 35, d: 1700, dy: -84 },
+    line: { t: [m.middle.x + 22, 34, 40], az: -18, el: 35, d: 1700, dy: -98 },
     outputs: { t: [cfg.sensor_to_gate_mm + 8, 92, 0], az: -18, el: 31, d: 1330, dy: -122 },
   };
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 100, 9000);

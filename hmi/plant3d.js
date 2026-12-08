@@ -81,7 +81,7 @@ const el = (tag, text) => Object.assign(document.createElement(tag), { textConte
 let shown = '', look = { outline: null, miss: null };
 function say(words) {
   root.dataset.level = words.level; $('status-word').textContent = words.word; $('status-line').textContent = words.line;
-  $('steps').replaceChildren(...words.steps.map(([when, what]) => { const li = document.createElement('li'); li.append(el('span', when), el('span', what)); if (when === 'Next') li.className = 'next'; return li; }));
+  $('steps').replaceChildren(...words.steps.map(([when, what], i, all) => { const li = document.createElement('li'); li.append(el('span', when), el('span', what)); li.className = i === all.length - 1 ? 'now' : words.level === 'none' ? 'past' : ''; return li; }));
 }
 function showState(s, T) {
   const words = wordsFor(s), rung = rungFor(s, words.moment);

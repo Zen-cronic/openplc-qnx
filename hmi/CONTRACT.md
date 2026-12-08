@@ -113,7 +113,7 @@ Every moving part is set from the state documents. The page plays them on the co
 Two moves are drawn after the state has changed, toward a value the state already has:
 
 - The paddle swings to the commanded side in 90 ms, or in `gate_swing_ms` if that is longer. The "Open" and "Closed" label changes at once.
-- A box whose `lane` became `chute` or `off_end` slides to a free place there, in up to 0.6 s. Its colour and the words change at once.
+- A box whose `lane` became `chute` or `off_end` slides to a free place there, in up to 0.6 s. The words change at once, and the box turns dark as it leaves the belt.
 
 With reduced motion both jump to the end. Nothing else may move without a state value behind it. The camera is the viewer's, not the line's.
 
