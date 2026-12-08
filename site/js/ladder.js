@@ -14,7 +14,7 @@ const RUNGS = {
   compare: { why: 'Has the belt moved that far?', always: true, parts: [['block', l => `Belt ${num(l.encoder())}`, l => true, l => l.v.Tracking ? 1 - Math.max(0, l.v.Target - l.encoder()) / 3000 : 0], ['coil', 'At the gate', l => l.v.AtGate]] },
   open: { why: 'A tracked box is at the gate. Open it.', parts: [['contact', 'Tracking', l => l.v.Tracking], ['contact', 'At the gate', l => l.v.AtGate], ['coil', 'Gate', l => l.v.Gate]] },
   timer: { why: 'Wait 1.5 s after the beam, then open the gate.', parts: [['contact', 'Tracking', l => l.v.Tracking], ['block', l => `Timer ${(Math.max(0, l.v.delay) / 1000).toFixed(2)} s`, l => l.v.delay >= 1500, l => l.v.delay / 1500], ['coil', 'Gate', l => l.v.Gate]] },
-  hold: { why: 'Keep the gate open for 0.2 s, then finish with this box.', parts: [['contact', 'Gate', l => l.v.Gate], ['block', l => `Timer ${(Math.max(0, l.v.hold) / 1000).toFixed(2)} s`, l => pulse(l, l.v.resetAt), l => l.v.hold / 200], ['coil', 'Tracking', l => pulse(l, l.v.resetAt), 'R']] },
+  hold: { why: 'Keep the gate open for 0.2 s, then finish with this box.', parts: [['contact', 'Gate', l => l.v.Gate || pulse(l, l.v.resetAt)], ['block', l => `Timer ${(Math.max(0, l.v.hold) / 1000).toFixed(2)} s`, l => pulse(l, l.v.resetAt), l => l.v.hold / 200], ['coil', 'Tracking', l => pulse(l, l.v.resetAt), 'R']] },
 };
 const PROGRAMS = { gate_position: ['motor', 'target', 'arrive', 'compare', 'open', 'hold'], gate_time: ['motor', 'arrive', 'timer', 'hold'] };
 

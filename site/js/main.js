@@ -74,7 +74,7 @@ function terminate() {
   last = i;
   const ms = TERMINATIONS_MS[i];
   times.mark(i);
-  $('#ruler-text').innerHTML = `<span>Outputs off after <b>${ms.toFixed(3)} ms</b>. This is one of 205 measured times, picked at random.</span>`;
+  $('#ruler-text').innerHTML = `<b>${ms.toFixed(3)} ms</b><span>Outputs off. Picked at random from 205 measured times.</span>`;
   mark.style.left = `${ms * 10}%`;
   for (const a of mark.getAnimations()) a.cancel();
   mark.style.opacity = 1;

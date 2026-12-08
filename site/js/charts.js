@@ -14,7 +14,7 @@ function fit(canvas) {
 
 // Every termination is a block. Blocks drop in one after another and stack where their time falls.
 export function createTimes(canvas) {
-  const C = { fg: css('--on-band'), dim: css('--on-band-muted'), line: css('--rule-strong'), you: css('--warn-fill'), red: css('--alarm-fill'), ink: css('--ink'), ground: css('--band'), spare: css('--rule-strong') };
+  const C = { fg: css('--on-band'), dim: css('--on-band-muted'), line: css('--rule-strong'), you: css('--info-fill'), red: css('--alarm-fill'), ink: css('--ink'), ground: css('--band'), spare: css('--rule-strong') };
   const N = TERMINATIONS_MS.length, order = TERMINATIONS_MS.map((_, i) => (i * 83) % N);   // drop order: spread over the range
   const rank = []; order.forEach((i, k) => { rank[i] = k; });
   let yours = -1;   // the time the visitor's last termination showed
@@ -66,7 +66,7 @@ export function createTimes(canvas) {
       note(g, narrow ? 'Time left' : 'Time left in the scan', late + W * 0.5909 / 2, PAD.t + (base - PAD.t) / 2, 'center', C.spare);
       const lx = PAD.l + W * 0.05 + (narrow ? 8 : 12);
       note(g, narrow ? '201 of 205' : '201 of 205 took', lx, PAD.t + 22); note(g, 'under 0.5 ms', lx, PAD.t + 45);
-      const sx = PAD.l + W * 0.4091; g.beginPath(); g.moveTo(sx, base - 10); g.lineTo(sx, base - 26); g.stroke(); if (narrow) { note(g, 'Slowest', sx - 9, base - 50, 'right'); note(g, '4.09 ms', sx - 9, base - 27, 'right'); } else note(g, 'Slowest, 4.09 ms', sx - 12, base - 24, 'right');
+      const sx = PAD.l + W * 0.4091; g.beginPath(); g.moveTo(sx, base - 5); g.lineTo(sx, base - 28); g.stroke(); if (narrow) { note(g, 'Slowest', sx - 9, base - 50, 'right'); note(g, '4.09 ms', sx - 9, base - 27, 'right'); } else note(g, 'Slowest, 4.09 ms', sx - 12, base - 24, 'right');
       if (!narrow) note(g, 'Next scan', box.w - PAD.r, PAD.t - 7, 'right');
     }
     g.globalAlpha = 1;
@@ -104,7 +104,7 @@ export function createTimes(canvas) {
         const p = lay[range][tip], text = hover >= 0 ? `${TERMINATIONS_MS[tip].toFixed(3)} ms` : `Yours, ${TERMINATIONS_MS[tip].toFixed(3)} ms`;
         g.font = '700 18px "Barlow Semi Condensed"'; g.textAlign = 'left'; const tw = g.measureText(text).width + 18, cx = p.x + p.w / 2, tx = clamp(cx - 1, 0, w - tw);
         // The tag stands in its own lane at the top, with a thin line down to the block
-        if (p.x <= w) { g.fillStyle = C.you; g.fillRect(cx - 1, 28, 2, Math.max(0, p.y - 28)); g.fillRect(tx, 0, tw, 30); g.fillStyle = C.ink; g.fillText(text, tx + 9, 21); if (range === 'detail') median(g); }
+        if (p.x <= w) { g.fillStyle = C.fg; g.fillRect(cx - 1, 28, 2, Math.max(0, p.y - 28)); g.fillRect(p.x - 2, p.y - 2, p.w + 4, p.h + 4); g.fillStyle = C.you; g.fillRect(p.x, p.y, p.w, p.h); g.fillRect(tx, 0, tw, 30); g.fillStyle = C.fg; g.fillText(text, tx + 9, 21); if (range === 'detail') median(g); }
       }
     },
   };
