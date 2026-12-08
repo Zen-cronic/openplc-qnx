@@ -4,20 +4,18 @@ const el = (p, name, a = {}, text) => { const n = document.createElementNS(NS, n
 let uid = 0;
 
 export function createPlan(root, line) {
-  const c = line.rec.config, G = c.sensor_to_gate_mm, X0 = -c.infeed_mm, X1 = c.belt_len_mm, id = `hatch${uid++}`;
+  const c = line.rec.config, G = c.sensor_to_gate_mm, X0 = -c.infeed_mm, X1 = c.belt_len_mm, id = `plan${uid++}`;
   const svg = el(root, 'svg', { viewBox: '-112 -62 704 292', role: 'img', 'aria-label': 'The conveyor from above: arrival beam, gate, bin and belt end.' });
   const defs = el(svg, 'defs');
   const cp = el(defs, 'clipPath', { id: `${id}c` }); el(cp, 'rect', { x: X0, y: 0, width: X1 - X0, height: 84 });
-  const pat = el(defs, 'pattern', { id, width: 14, height: 14, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }); el(pat, 'rect', { width: 4, height: 14, fill: 'var(--alarm-fill)' });
-  el(svg, 'rect', { x: X0 - 6, y: -5, width: X1 - X0 + 12, height: 94, fill: 'var(--rule-strong)' });
+  const rails = el(svg, 'rect', { x: X0 - 8, y: -8, width: X1 - X0 + 16, height: 100, rx: 3, stroke: 'var(--rule-strong)', 'stroke-width': 2 });   // turns red or blue while the outputs are off
   const belt = el(svg, 'g', { 'clip-path': `url(#${id}c)` });
-  el(belt, 'rect', { x: X0, y: 0, width: X1 - X0, height: 84, fill: 'var(--belt)' });
+  el(belt, 'rect', { x: X0, y: 0, width: X1 - X0, height: 84, fill: 'var(--belt-dark)' });
   const marks = el(belt, 'g');
-  for (let x = X0 - 50; x < X1 + 50; x += 50) el(marks, 'rect', { x, y: 0, width: 3, height: 84, fill: 'var(--belt-line)' });
-  el(belt, 'rect', { x: G, y: 0, width: c.divert_window_mm, height: 84, fill: 'var(--rule)', opacity: 0.7 });
-  const hatch = el(belt, 'rect', { x: X0, y: 0, width: X1 - X0, height: 84, fill: `url(#${id})`, opacity: 0.8 });
+  for (let x = X0 - 50; x < X1 + 50; x += 50) el(marks, 'rect', { x, y: 0, width: 3, height: 84, fill: 'var(--belt-dark-line)' });
+  el(belt, 'rect', { x: G, y: 0, width: c.divert_window_mm, height: 84, fill: 'var(--belt-dark-line)', opacity: 0.6 });
   // Bin
-  el(svg, 'path', { d: `M${G - 28} 89V168H${G + 100}V89`, fill: 'var(--panel-2)', stroke: 'var(--rule-strong)', 'stroke-width': 3 });
+  el(svg, 'path', { d: `M${G - 28} 93V168H${G + 100}V93`, fill: 'var(--panel-2)', stroke: 'var(--rule-strong)', 'stroke-width': 3 });
   el(svg, 'text', { x: G + 110, y: 134 }, 'Diverted');
   // Scale
   el(svg, 'path', { d: `M0 190H500${[0, 100, 200, 300, 400, 500].map(x => `M${x} 190v9`).join('')}`, stroke: 'var(--ink)', 'stroke-width': 2, fill: 'none' });
@@ -25,19 +23,18 @@ export function createPlan(root, line) {
   const beam = (x, label) => {
     el(svg, 'text', { x, y: -36, 'text-anchor': 'middle' }, label);
     el(svg, 'rect', { x: x - 7, y: -26, width: 14, height: 12, fill: 'var(--box)', stroke: 'var(--ink)', 'stroke-width': 2.5 });
-    return el(svg, 'line', { x1: x, x2: x, y1: -14, y2: 96, stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': '5 5' });
+    return el(svg, 'line', { x1: x, x2: x, y1: -7, y2: 84, stroke: 'var(--box)', 'stroke-width': 2, 'stroke-dasharray': '5 5' });
   };
   const rays = [[0, beam(0, 'Arrival beam')], [G, beam(G, 'Gate beam')]];
   const boxes = el(svg, 'g');
-  const gate = el(svg, 'g'); el(gate, 'rect', { x: 0, y: -4, width: 100, height: 9, rx: 2, fill: 'var(--ink)' }); el(gate, 'circle', { r: 9, fill: 'var(--ink)' });
-  const flag = el(svg, 'g'); el(flag, 'path', { d: 'M0 172v16', stroke: 'var(--alarm-fill)', 'stroke-width': 0 });
+  const gate = el(svg, 'g'); el(gate, 'rect', { x: 0, y: -4, width: 100, height: 11, rx: 2, fill: 'var(--box)', stroke: 'var(--ink)', 'stroke-width': 2.5 }); el(gate, 'circle', { r: 10, fill: 'var(--ink)' });
   const pool = new Map();
   let angle = 0;
   const LOOK = { pending: ['--box', '--ink'], passed: ['--box', '--ink'], diverted: ['--ink', '--box'], missed: ['--warn-fill', '--ink'] };
   return {
     draw(now, dt, still) {
       marks.setAttribute('transform', `translate(${(line.pos % 50).toFixed(2)} 0)`);
-      hatch.style.display = line.phase === 'safe' ? '' : 'none';
+      rails.style.fill = line.phase === 'safe' ? 'var(--alarm-fill)' : line.phase === 'waiting' ? 'var(--info-fill)' : 'var(--panel)';
       const want = line.gate ? 46 : 0, d = 46 * dt / 90;
       angle = still ? want : want > angle ? Math.min(want, angle + d) : Math.max(want, angle - d);
       gate.setAttribute('transform', `translate(${G - 45} 4) rotate(${angle.toFixed(1)})`);

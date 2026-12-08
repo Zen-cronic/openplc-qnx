@@ -32,19 +32,14 @@ const watch = (key, el, margin = '80px') => new IntersectionObserver(es => { vis
 watch('hero', $('#stage')); watch('times', $('#times'), '-12% 0px'); watch('bench', $('.bench')); watch('flow', $('#flow')); watch('scans', $('#scans'), '-10% 0px');
 const strips = $$('[data-strip]').map((el, i) => {
   const belt = document.createElement('div'); belt.className = 'strip-belt'; el.append(belt);
-  const boxes = [0, 1, 2, 3].map(k => { const b = document.createElement('i'); b.className = 'strip-box'; if ((k + i) % 3 === 1) b.dataset.look = 'dark'; el.append(b); return b; });
+  const boxes = [0, 1, 2, 3].map(k => { const b = document.createElement('i'); b.className = 'strip-box'; el.append(b); return b; });
   watch(`strip${i}`, el); return { belt, boxes, el };
 });
 
 // State: the words, colours and buttons that follow the line
-const WORD = { running: 'Running', safe: 'Outputs safe', waiting: 'Waiting for Start' };
-const SAY = {
-  running: 'The gate opens when a box reaches it.',
-  safe: 'The motor and gate are off. The runtime is restarting.',
-  waiting: 'The runtime is back. The belt stays stopped until you press Start.',
-};
+const word = p => SITE.STATES[p][0], say1 = p => SITE.STATES[p][1];
 const FLOW = {
-  running: { sup: ['', 'Watching the runtime'], run: ['', 'Running the ladder program'], dev: ['', 'Owns the motor and gate'] },
+  running: { sup: ['', 'Watching the runtime'], run: ['', 'Running the ladder program'], dev: ['', 'Controls the motor and gate'] },
   safe: { sup: ['act', 'Restarting the runtime'], run: ['gone', 'Terminated'], dev: ['safe', 'Turned the outputs off'] },
   waiting: { sup: ['', 'Watching the runtime'], run: ['', 'Running the program again'], dev: ['wait', 'Keeps the outputs off until Start'] },
 };
@@ -53,8 +48,8 @@ const enable = (b, v) => b.setAttribute('aria-disabled', String(!v));
 function showPhase() {
   const p = line.phase;
   root.dataset.phase = p;
-  for (const n of $$('[data-word]')) n.textContent = WORD[p];
-  $('#plate-line').textContent = SAY[p];
+  for (const n of $$('[data-word]')) n.textContent = word(p);
+  $('#plate-line').textContent = say1(p);
   enable($('[data-act="terminate"]'), p === 'running'); enable($('[data-act="start"]'), p === 'waiting');
   for (const b of $$('[data-act="line"]')) {
     const small = b.classList.contains('btn-small');
@@ -105,7 +100,7 @@ line.addEventListener('box', ({ detail: b }) => {
     if (line.phase === 'running') $('#plate-line').textContent = `Box ${b.id} goes past the gate. The restarted program never saw it arrive.`;
     return;
   }
-  if (line.phase === 'running') $('#plate-line').textContent = SAY.running;
+  if (line.phase === 'running') $('#plate-line').textContent = say1('running');
 });
 line.addEventListener('program', () => {
   if (!still && line.nextProgram) setVerdict('note', 'The program changes after this box.');
@@ -143,7 +138,7 @@ for (const a of links) spy.observe($(a.hash));
 
 // Upstream: each numbered box rides in at one speed and stops. Then the 25 tests fill in, one by one.
 const cells = $('#cells'); for (let i = 0; i < 25; i++) cells.append(document.createElement('i'));
-const once = (el, fn) => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); if (!still) fn(); } }, { rootMargin: '0px 0px -12%' }); o.observe(el); };
+const once = (el, fn) => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); if (!still && line.moving) fn(); } }, { rootMargin: '0px 0px -12%' }); o.observe(el); };
 for (const b of $$('.pr-box')) once(b.closest('li'), () => {
   const d = b.closest('li').clientWidth * 0.55;
   b.animate([{ transform: `translateX(${d}px)` }, { transform: 'none' }], { duration: d * 1.5, easing: 'linear' });
@@ -170,7 +165,7 @@ function drawStrip({ belt, boxes, el }) {
 
 // The loop
 const perf = { n: 0, ms: 0 };
-let prev = performance.now();
+let prev = performance.now(), gateWas = null;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = now - prev, dt = Math.min(raw, 50); prev = now;
@@ -183,6 +178,7 @@ function frame(now) {
     if (scene.assembled) root.classList.add('built');
     if (perf.n >= 90) { if (perf.ms / perf.n > 21) scene.easeOff(); perf.n = perf.ms = 0; }
   }
+  if (gateWas !== line.gate) $('#stage').dataset.gate = (gateWas = line.gate) ? 'open' : 'closed';
   if (vis.hero && heroPlan && active) heroPlan.draw(now, dt, still);
   if (vis.times) times.draw(now, still);
   if (vis.scans) scans.draw(now, still);

@@ -14,6 +14,7 @@ python3 -m http.server 5393 --bind 127.0.0.1 --directory site
 |---|---|
 | The project title | `<title>` in `index.html`, its only use on the page |
 | The main heading | `#headline` in `index.html` |
+| The state names, such as "Controller stopped" | `STATES` in `config.js` |
 | The demo video | `DEMO_VIDEO_YOUTUBE_ID` in `config.js`. While it's empty, the page has no video section |
 | The social preview image | `og:image` in `index.html`. Put the public address in front once there is one |
 
