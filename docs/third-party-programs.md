@@ -16,3 +16,5 @@ This rule was written on 2026-12-08, after listing repositories and file names a
 6. **One per author.** If several of an author's projects pass, the one with the largest program source.
 7. **Which ones.** Five graphical (ladder or FBD) and five textual, each group in alphabetical order of `owner/repository`. If a group has fewer than five, the other fills up.
 8. **No swaps.** Once chosen, a program stays in the table whatever happens to it.
+
+**One change to the rule**, made the same afternoon after counting each project's `%I`, `%Q` and `%M` addresses, and before reading the programs' logic or compiling any of them. In point 5, an input may also be a memory address (`%M`) that the program reads and never writes: programs run from a Modbus screen take their commands there, and without this only a few textual projects would pass. Everything else stayed as written.
