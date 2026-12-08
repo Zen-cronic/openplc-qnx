@@ -1,0 +1,12 @@
+{
+  "sensor_to_gate_mm": 300,
+  "divert_window_mm": 20,
+  "box_len_mm": 40,
+  "belt_len_mm": 530,
+  "mm_per_count": 0.1,
+  "nominal_speed_mm_s": 200,
+  "box_start_mm": -20,
+  "infeed_mm": 100,
+  "plant": "sim",
+  "gate_swing_ms": 0
+}
