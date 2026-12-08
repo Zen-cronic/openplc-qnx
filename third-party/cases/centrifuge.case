@@ -1,0 +1,17 @@
+# Centrifuge speed simulated from a setpoint; the status is on above 1500.
+# iCounter is c = (scan + 1) mod 629. With setpoint s the speed is
+#   c <= 314: s - 300 + c*200/314          c > 314: s + 100 - (c-314)*300/314      (whole-number division)
+# This assumes the products are not cut to 16 bits: c*200 passes 32767 at c = 164.
+# iSimSpeed is at %IW0, an input address. OpenPLC doesn't copy inputs back out, so it can't be read here;
+# the times the status changes depend on it.
+in  iSetpoint %IW1
+out bCentrifugeStatus %QX0.0
+at 0     | iSetpoint=1200 | bCentrifugeStatus=0   # at most 1300
+at 12560 | iSetpoint=1600 |                       # scan 628, c = 0: at most 1500 up to c = 314
+at 18860 |                | bCentrifugeStatus=1   # scan 943, c = 315: 1700
+at 23040 |                | bCentrifugeStatus=0   # scan 1152, c = 524: 1700 - 200
+at 25140 | iSetpoint=1900 | bCentrifugeStatus=1   # scan 1257, c = 0: 1600
+at 26000 | iSetpoint=1700 | bCentrifugeStatus=0   # scan 1300, c = 43: 1427
+at 28320 |                | bCentrifugeStatus=1   # scan 1416, c = 159: 1501
+at 37700 |                | bCentrifugeStatus=0   # scan 1885, c = 628: 1800 - 300
+end 40000

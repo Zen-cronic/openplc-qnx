@@ -1,0 +1,11 @@
+# Motor 1 starts and holds; motor 2 follows 10 s later. The program has no stop.
+in  Start_Sequence %IX0.0
+out Motor_1 %QX0.0
+out Motor_2 %QX0.1
+at 0     |                   | Motor_1=0 Motor_2=0
+at 1000  | Start_Sequence=1  | Motor_1=1            # rung 1: Start OR Motor_1
+at 1100  | Start_Sequence=0  |                      # seals in
+at 11000 |                   | Motor_2=1            # TON 10 s from 1000
+at 12000 | Start_Sequence=1  |
+at 12100 | Start_Sequence=0  |
+end 13000

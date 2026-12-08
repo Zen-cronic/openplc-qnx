@@ -1,0 +1,16 @@
+# Tank pump with hysteresis: on at 150, off at 100; the level is passed on to a screen.
+in  reported_level %IW0
+out level_hmi %QW0
+out pump_out %QX0.0
+at 0    |                       | level_hmi=0 pump_out=0
+at 200  | reported_level=120    | level_hmi=120
+at 400  | reported_level=149    | level_hmi=149
+at 600  | reported_level=150    | level_hmi=150 pump_out=1
+at 800  | reported_level=149    | level_hmi=149
+at 1000 | reported_level=101    | level_hmi=101
+at 1200 | reported_level=100    | level_hmi=100 pump_out=0
+at 1400 | reported_level=101    | level_hmi=101
+at 1600 | reported_level=149    | level_hmi=149
+at 1800 | reported_level=32767  | level_hmi=32767 pump_out=1
+at 2000 | reported_level=-5     | level_hmi=-5 pump_out=0
+end 2200

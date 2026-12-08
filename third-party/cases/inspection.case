@@ -1,0 +1,19 @@
+# Label inspection lamps: green for pass and red for fail, only while the beam is clear. All 8 input combinations.
+in  beam_clear %IX0.0
+in  pass_flag %QX0.3
+in  fail_flag %QX0.0
+out green_out %QX0.1
+out red_out %QX0.2
+at 0    |                | green_out=0 red_out=0
+at 100  | pass_flag=1    |
+at 200  | beam_clear=1   | green_out=1
+at 300  | fail_flag=1    | red_out=1
+at 400  | pass_flag=0    | green_out=0
+at 500  | beam_clear=0   | red_out=0
+at 600  | beam_clear=1   | red_out=1
+at 700  | fail_flag=0    | red_out=0
+at 800  | pass_flag=1    | green_out=1
+at 900  | beam_clear=0   | green_out=0
+at 1000 | fail_flag=1    |
+at 1100 | fail_flag=0 pass_flag=0 |
+end 1300
