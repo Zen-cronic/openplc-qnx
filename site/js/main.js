@@ -1,0 +1,208 @@
+// Runs the page: one line (js/line.js), one animation loop, and every section drawn from that line.
+import { SITE } from '../config.js';
+import { TERMINATIONS_MS } from '../data/terminations.js';
+import { Line, loadRecording, RECORDED_FALLBACK } from './line.js';
+import { createPlan } from './plan.js';
+import { createLadder } from './ladder.js';
+import { createTimes, createScans } from './charts.js';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement;
+
+// Video: no id in config.js, no section
+if (SITE.DEMO_VIDEO_YOUTUBE_ID) {
+  const v = $('#video'), f = document.createElement('iframe');
+  v.innerHTML = '<div class="wrap"><h2 id="video-h">Watch the demo</h2></div>';
+  Object.assign(f, { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(SITE.DEMO_VIDEO_YOUTUBE_ID)}`, title: 'Demo video', allowFullscreen: true, loading: 'lazy' });
+  v.firstChild.append(f); v.hidden = false;
+}
+
+const line = new Line(await loadRecording().catch(() => RECORDED_FALLBACK));
+const prefers = matchMedia('(prefers-reduced-motion: reduce)');
+let still = prefers.matches, wake = 0, scene = null, sceneFailed = false, started = false;
+const poke = (ms = 1500) => { wake = performance.now() + ms; };
+
+const plan = createPlan($('#plan'), line), ladder = createLadder($('#ladder'), line);
+const times = createTimes($('#times')), scans = createScans($('#scans'));
+let heroPlan = null;
+
+// Which sections are on screen. Anything off screen isn't drawn.
+const vis = {};
+const watch = (key, el, margin = '80px') => new IntersectionObserver(es => { vis[key] = es[es.length - 1].isIntersecting; if (vis[key]) poke(); }, { rootMargin: margin }).observe(el);
+watch('hero', $('#stage')); watch('times', $('#times'), '-12% 0px'); watch('bench', $('.bench')); watch('flow', $('#flow')); watch('scans', $('#scans'), '-10% 0px');
+const strips = $$('[data-strip]').map((el, i) => {
+  const belt = document.createElement('div'); belt.className = 'strip-belt'; el.append(belt);
+  const boxes = [0, 1, 2, 3].map(k => { const b = document.createElement('i'); b.className = 'strip-box'; if ((k + i) % 3 === 1) b.dataset.look = 'dark'; el.append(b); return b; });
+  watch(`strip${i}`, el); return { belt, boxes, el };
+});
+
+// State: the words, colours and buttons that follow the line
+const WORD = { running: 'Running', safe: 'Outputs safe', waiting: 'Waiting for Start' };
+const SAY = {
+  running: 'The gate opens when a box reaches it.',
+  safe: 'The motor and gate are off. The runtime is restarting.',
+  waiting: 'The runtime is back. The belt stays stopped until you press Start.',
+};
+const FLOW = {
+  running: { sup: ['', 'Watching the runtime'], run: ['', 'Running the ladder program'], dev: ['', 'Owns the motor and gate'] },
+  safe: { sup: ['act', 'Restarting the runtime'], run: ['gone', 'Terminated'], dev: ['safe', 'Turned the outputs off'] },
+  waiting: { sup: ['', 'Watching the runtime'], run: ['', 'Running the program again'], dev: ['wait', 'Keeps the outputs off until Start'] },
+};
+const say = (k, t) => { const n = $(`[data-say="${k}"]`); if (n.textContent !== t) n.textContent = t; };
+const enable = (b, v) => b.setAttribute('aria-disabled', String(!v));
+function showPhase() {
+  const p = line.phase;
+  root.dataset.phase = p;
+  for (const n of $$('[data-word]')) n.textContent = WORD[p];
+  $('#plate-line').textContent = SAY[p];
+  enable($('[data-act="terminate"]'), p === 'running'); enable($('[data-act="start"]'), p === 'waiting');
+  for (const b of $$('[data-act="line"]')) {
+    const small = b.classList.contains('btn-small');
+    b.textContent = p === 'running' ? (small ? 'Terminate' : 'Terminate the runtime') : p === 'safe' ? 'Restarting' : 'Start';
+    b.dataset.does = p === 'waiting' ? 'start' : 'stop'; enable(b, p !== 'safe');
+  }
+  for (const [k, [look, text]] of Object.entries(FLOW[p])) { $(`[data-node="${k}"]`).dataset.look = look; say(k, text); }
+  scene?.invalidate(); poke();
+}
+const step = n => { for (const li of $$('#steps li')) li.toggleAttribute('data-done', +li.dataset.step <= n); };
+
+// Terminate: the outputs go off at once. The time shown is one of the 205 measured ones, picked at random.
+const sweep = $('.ruler-sweep'), mark = $('.ruler-mark');
+let last = -1;
+function terminate() {
+  if (!line.terminate()) return;
+  let i; do i = Math.floor(Math.random() * TERMINATIONS_MS.length); while (i === last);
+  last = i;
+  const ms = TERMINATIONS_MS[i];
+  times.mark(i);
+  $('#ruler-text').innerHTML = `<span>Outputs off after <b>${ms.toFixed(3)} ms</b>. This is one of 205 measured times, picked at random.</span>`;
+  mark.style.left = `${ms * 10}%`;
+  for (const n of [sweep, mark]) for (const a of n.getAnimations()) a.cancel();
+  sweep.style.transform = 'scaleX(1)'; mark.style.opacity = 1;
+  if (!still) {
+    sweep.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 1500, easing: 'linear' });
+    mark.animate([{ opacity: 0, transform: 'translateY(-100%)' }, { opacity: 1, transform: 'none' }], { duration: 110, delay: 150 * ms, fill: 'backwards', easing: 'ease-in' });
+  }
+  step(1); setTimeout(() => line.phase === 'safe' && step(2), still ? 0 : 320);
+}
+const start = () => { if (line.start()) step(4); };
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.getAttribute('aria-disabled') === 'true') return;
+  const act = b.dataset.act;
+  if (act === 'start' || (act === 'line' && line.phase === 'waiting')) start(); else terminate();
+});
+line.addEventListener('phase', () => { showPhase(); if (line.phase === 'waiting') step(3); });
+
+// The last box, in words
+const verdict = $('#verdict');
+const setVerdict = (look, text) => { verdict.dataset.look = look; if (verdict.textContent !== text) verdict.textContent = text; };
+line.addEventListener('box', ({ detail: b }) => {
+  if (b.result === 'diverted') setVerdict('diverted', `Box ${b.id} diverted. The gate opened within ${Math.max(1, b.offset)} mm.`);
+  else if (b.result === 'missed') setVerdict('missed', `Box ${b.id} missed. The gate opened ${-b.offset} mm early.`);
+  else {
+    setVerdict('note', `Box ${b.id} passed. The restarted program never saw it arrive.`);
+    if (line.phase === 'running') $('#plate-line').textContent = `Box ${b.id} goes past the gate. The restarted program never saw it arrive.`;
+    return;
+  }
+  if (line.phase === 'running') $('#plate-line').textContent = SAY.running;
+});
+line.addEventListener('program', () => {
+  if (!still && line.nextProgram) setVerdict('note', 'The program changes after this box.');
+  else if (!still && line.pauseUntil > line.t) setVerdict('note', 'Changing the program. The belt keeps moving.');
+  else if (verdict.dataset.look === 'note') setVerdict('', '');
+  poke();
+});
+for (const r of $$('input[name="program"]')) r.addEventListener('change', () => { line.setProgram(r.value); if (still) pose(); });
+$('#slow').addEventListener('change', e => { line.setSlow(e.target.checked); if (still) pose(); });
+
+// Still version: for reduced motion, or when the visitor pauses the page. A slider moves the box instead.
+const scrub = $('#scrub-in');
+function pose() { if (line.phase !== 'running') return; setVerdict('', ''); line.poseAt(+scrub.value); scene?.invalidate(); poke(); }
+scrub.addEventListener('input', pose);
+function setStill(v) {
+  still = v; root.classList.toggle('still', v);
+  $('#scrub').hidden = !v;
+  const b = $('#motion'); b.textContent = v ? 'Play all motion' : 'Pause all motion'; b.setAttribute('aria-pressed', String(v));
+  scene?.setStill(v); if (!v) line.resume(); poke();
+}
+$('#motion').addEventListener('click', () => setStill(!still));
+prefers.addEventListener('change', () => setStill(prefers.matches));
+
+// Timing chart range
+for (const b of $$('[data-range]')) b.addEventListener('click', () => {
+  for (const o of $$('[data-range]')) o.setAttribute('aria-pressed', String(o === b));
+  times.setRange(b.dataset.range, performance.now(), still); poke();
+});
+
+// Band: its button appears once the controls on the first screen are out of view
+new IntersectionObserver(([e]) => { $('.band [data-act="line"]').hidden = e.isIntersecting; }).observe($('#console .keys'));
+const links = $$('.band nav a');
+const spy = new IntersectionObserver(es => { for (const e of es) { const a = links.find(l => l.hash === `#${e.target.id}`); if (e.isIntersecting) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); } }, { rootMargin: '-45% 0px -50%' });
+for (const a of links) spy.observe($(a.hash));
+
+// Upstream: each numbered box rides in at one speed and stops. Then the 25 tests fill in, one by one.
+const cells = $('#cells'); for (let i = 0; i < 25; i++) cells.append(document.createElement('i'));
+const once = (el, fn) => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); if (!still) fn(); } }, { rootMargin: '0px 0px -12%' }); o.observe(el); };
+for (const b of $$('.pr-box')) once(b.closest('li'), () => {
+  const d = b.closest('li').clientWidth * 0.55;
+  b.animate([{ transform: `translateX(${d}px)` }, { transform: 'none' }], { duration: d * 1.5, easing: 'linear' });
+  b.closest('a').querySelectorAll('.pr-what, .pr-where').forEach(n => n.animate([{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], { duration: d * 1.5 }));
+});
+once(cells, () => [...cells.children].forEach((c, i) => c.animate([{ background: 'var(--panel-2)' }, { background: 'var(--panel-2)' }], { duration: 60 + i * 55 })));
+
+// The messages between the runtime and /dev/plc: one second on screen for each 10 ms scan
+const wIn = $('.w-in'), wOut = $('.w-out');
+let msg = 0;
+function drawFlow(dt) {
+  const live = line.scanning && !still;
+  if (live) msg = (msg + dt / 1000) % 1;
+  const a = msg < 0.5, k = a ? msg * 2 : msg * 2 - 1;
+  wIn.toggleAttribute('data-go', live && a); wOut.toggleAttribute('data-go', live && !a);
+  wIn.style.setProperty('--p', (1 - k).toFixed(3)); wOut.style.setProperty('--p', k.toFixed(3));
+  say('motor', line.motor ? 'On' : 'Off'); say('gate', line.gate ? 'Open' : 'Closed');
+}
+function drawStrip({ belt, boxes, el }) {
+  const s = line.pos * 1.2, w = el.clientWidth, n = w < 720 ? 2 : 4, span = w + 120;
+  belt.style.transform = `translateX(${(s % 60).toFixed(1)}px)`;
+  boxes.forEach((b, i) => { b.hidden = i >= n; b.style.transform = `translateX(${((s + i * span / n + i * i * 23) % span - 60).toFixed(1)}px)`; });
+}
+
+// The loop
+const perf = { n: 0, ms: 0 };
+let prev = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = now - prev, dt = Math.min(raw, 50); prev = now;
+  started ||= sceneFailed || scene?.assembled || vis.hero === false;
+  if (started && (!still || line.phase === 'safe')) line.step(dt);
+  const active = line.moving && !still || now < wake || line.phase === 'safe';
+  if (started) scene?.skipBuild();
+  if (vis.hero && scene) {
+    if (scene.draw(now, dt) && raw < 250) { perf.n += 1; perf.ms += raw; }
+    if (scene.assembled) root.classList.add('built');
+    if (perf.n >= 90) { if (perf.ms / perf.n > 21) scene.easeOff(); perf.n = perf.ms = 0; }
+  }
+  if (vis.hero && heroPlan && active) heroPlan.draw(now, dt, still);
+  if (vis.times) times.draw(now, still);
+  if (vis.scans) scans.draw(now, still);
+  if (vis.bench && active) { plan.draw(now, dt, still); ladder.draw(); }
+  if (vis.flow && (active || line.scanning)) drawFlow(dt);
+  if (active) strips.forEach((s, i) => vis[`strip${i}`] && drawStrip(s));
+}
+addEventListener('resize', () => { scene?.resize(); times.layout(); scans.layout(); if (line.program === 'gate_position') ladder.relax(); poke(); });
+showPhase(); setStill(still); if (still) pose();
+requestAnimationFrame(frame);
+
+// The 3D line loads after the words are on screen. Without WebGL, the flat drawing takes its place.
+await document.fonts.load('700 20px "Barlow Semi Condensed"').catch(() => {});
+document.fonts.load('15px "B612"').then(() => { times.layout(); poke(); }).catch(() => {});
+try {
+  const { createScene } = await import('./scene.js');
+  scene = createScene($('#gl'), $$('.tag'), line, { still });
+  scene.resize(); root.classList.add('ready');
+  new ResizeObserver(() => scene.resize()).observe($('#stage'));
+} catch (e) {
+  scene = null; sceneFailed = true; $('#gl').hidden = $('#tags').hidden = true; $('#plan-hero').hidden = false;
+  heroPlan = createPlan($('#plan-hero'), line); poke();
+}
