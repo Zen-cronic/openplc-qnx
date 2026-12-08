@@ -3,9 +3,10 @@ const NS = 'http://www.w3.org/2000/svg';
 const el = (p, name, a = {}, text) => { const n = document.createElementNS(NS, name); for (const k in a) n.setAttribute(k, a[k]); if (text != null) n.textContent = text; p.appendChild(n); return n; };
 let uid = 0;
 
-export function createPlan(root, line) {
+// compact leaves out the names and the scale, for the small copies lower on the page.
+export function createPlan(root, line, compact = false) {
   const c = line.rec.config, G = c.sensor_to_gate_mm, X0 = -c.infeed_mm, X1 = c.belt_len_mm, id = `plan${uid++}`;
-  const svg = el(root, 'svg', { viewBox: '-112 -62 704 292', role: 'img', 'aria-label': 'The conveyor from above: arrival beam, gate, bin and belt end.' });
+  const svg = el(root, 'svg', { viewBox: compact ? '-100 -10 650 182' : '-112 -62 704 292', ...(compact ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': 'The conveyor from above: arrival beam, gate, bin and belt end.' }) });
   const defs = el(svg, 'defs');
   const cp = el(defs, 'clipPath', { id: `${id}c` }); el(cp, 'rect', { x: X0, y: 0, width: X1 - X0, height: 84 });
   const rails = el(svg, 'rect', { x: X0 - 8, y: -8, width: X1 - X0 + 16, height: 100, rx: 3, stroke: 'var(--rule-strong)', 'stroke-width': 2 });   // turns red or blue while the outputs are off
@@ -16,13 +17,13 @@ export function createPlan(root, line) {
   el(belt, 'rect', { x: G, y: 0, width: c.divert_window_mm, height: 84, fill: 'var(--belt-dark-line)', opacity: 0.6 });
   // Bin
   el(svg, 'path', { d: `M${G - 28} 93V168H${G + 100}V93`, fill: 'var(--panel-2)', stroke: 'var(--rule-strong)', 'stroke-width': 3 });
-  el(svg, 'text', { x: G + 110, y: 134 }, 'Diverted');
+  if (!compact) el(svg, 'text', { x: G + 110, y: 134 }, 'Diverted');
   // Scale
-  el(svg, 'path', { d: `M0 190H500${[0, 100, 200, 300, 400, 500].map(x => `M${x} 190v9`).join('')}`, stroke: 'var(--ink)', 'stroke-width': 2, fill: 'none' });
-  for (const x of [0, 100, 200, 300, 400, 500]) el(svg, 'text', { x, y: 217, 'text-anchor': 'middle' }, x === 500 ? '500 mm' : x);
+  if (!compact) el(svg, 'path', { d: `M0 190H500${[0, 100, 200, 300, 400, 500].map(x => `M${x} 190v9`).join('')}`, stroke: 'var(--ink)', 'stroke-width': 2, fill: 'none' });
+  if (!compact) for (const x of [0, 100, 200, 300, 400, 500]) el(svg, 'text', { x, y: 217, 'text-anchor': 'middle' }, x === 500 ? '500 mm' : x);
   const beam = (x, label) => {
-    el(svg, 'text', { x, y: -36, 'text-anchor': 'middle' }, label);
-    el(svg, 'rect', { x: x - 7, y: -26, width: 14, height: 12, fill: 'var(--box)', stroke: 'var(--ink)', 'stroke-width': 2.5 });
+    if (!compact) el(svg, 'text', { x, y: -36, 'text-anchor': 'middle' }, label);
+    if (!compact) el(svg, 'rect', { x: x - 7, y: -26, width: 14, height: 12, fill: 'var(--box)', stroke: 'var(--ink)', 'stroke-width': 2.5 });
     return el(svg, 'line', { x1: x, x2: x, y1: -7, y2: 84, stroke: 'var(--box)', 'stroke-width': 2, 'stroke-dasharray': '5 5' });
   };
   const rays = [[0, beam(0, 'Arrival beam')], [G, beam(G, 'Gate beam')]];

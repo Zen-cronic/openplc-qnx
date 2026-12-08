@@ -159,7 +159,7 @@ export function createScene(canvas, tags, line, { still }) {
   }
   // The outline painted on the floor: red while the controller is gone, blue while the line waits for Start
   const rr = (P, x0, z0, x1, z1, r) => { const s = new P(); s.moveTo(x0 + r, z0); s.lineTo(x1 - r, z0); s.absarc(x1 - r, z0 + r, r, -Math.PI / 2, 0); s.lineTo(x1, z1 - r); s.absarc(x1 - r, z1 - r, r, 0, Math.PI / 2); s.lineTo(x0 + r, z1); s.absarc(x0 + r, z1 - r, r, Math.PI / 2, Math.PI); s.lineTo(x0, z0 + r); s.absarc(x0 + r, z0 + r, r, Math.PI, Math.PI * 1.5); return s; };
-  const A = { x0: X0 - 40, x1: TR.x1 + 34, z0: -138, z1: CO + 24 }, LW = 8, ring = rr(THREE.Shape, A.x0, A.z0, A.x1, A.z1, 34); ring.holes.push(rr(THREE.Path, A.x0 + LW, A.z0 + LW, A.x1 - LW, A.z1 - LW, 34 - LW));
+  const A = { x0: X0 - 40, x1: TR.x1 + 34, z0: -124, z1: CO + 16 }, LW = 8, ring = rr(THREE.Shape, A.x0, A.z0, A.x1, A.z1, 34); ring.holes.push(rr(THREE.Path, A.x0 + LW, A.z0 + LW, A.x1 - LW, A.z1 - LW, 34 - LW));
   const outline = new THREE.Mesh(new THREE.ShapeGeometry(ring, 16), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); outline.rotation.x = Math.PI / 2; outline.position.y = 0.6; outline.visible = false; scene.add(outline);
 
   // Boxes: white on the belt, dark when diverted, yellow when missed, as on the operator screen
@@ -214,7 +214,7 @@ export function createScene(canvas, tags, line, { still }) {
   function aim() {
     const { w, h } = size;
     const narrow = w < 720;
-    const az = THREE.MathUtils.degToRad((narrow ? -24 : -14) + turn), el = THREE.MathUtils.degToRad(narrow ? 36 : 27);
+    const az = THREE.MathUtils.degToRad((narrow ? -22 : -10) + turn), el = THREE.MathUtils.degToRad(narrow ? 34 : 23);
     camera.aspect = w / h; camera.clearViewOffset();
     const target = new THREE.Vector3(MID + 40, 60, 40), dir = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
     const bounds = dist => {

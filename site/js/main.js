@@ -24,12 +24,13 @@ const poke = (ms = 1500) => { wake = performance.now() + ms; };
 
 const plan = createPlan($('#plan'), line), ladder = createLadder($('#ladder'), line);
 const times = createTimes($('#times')), scans = createScans($('#scans'));
+const small = [['flow', createPlan($('#plan-flow'), line, true)], ['try', createPlan($('#plan-try'), line, true)]];
 let heroPlan = null;
 
 // Which sections are on screen. Anything off screen isn't drawn.
 const vis = {};
 const watch = (key, el, margin = '80px') => new IntersectionObserver(es => { vis[key] = es[es.length - 1].isIntersecting; if (vis[key]) poke(); }, { rootMargin: margin }).observe(el);
-watch('hero', $('#stage')); watch('times', $('#times'), '-12% 0px'); watch('bench', $('.bench')); watch('flow', $('#flow')); watch('scans', $('#scans'), '-10% 0px');
+watch('hero', $('#stage')); watch('times', $('#times'), '-12% 0px'); watch('bench', $('.bench')); watch('flow', $('#flow')); watch('try', $('#plan-try')); watch('scans', $('#scans'), '-10% 0px');
 const strips = $$('[data-strip]').map((el, i) => {
   const belt = document.createElement('div'); belt.className = 'strip-belt'; el.append(belt);
   const boxes = [0, 1, 2, 3].map(k => { const b = document.createElement('i'); b.className = 'strip-box'; el.append(b); return b; });
@@ -48,8 +49,11 @@ const enable = (b, v) => b.setAttribute('aria-disabled', String(!v));
 function showPhase() {
   const p = line.phase;
   root.dataset.phase = p;
-  for (const n of $$('[data-word]')) n.textContent = word(p);
-  $('#plate-line').textContent = say1(p);
+  const shown = p === 'running' && !started ? 'starting' : p;   // while the machine is still being put together
+  root.classList.toggle('starting', shown === 'starting');
+  for (const n of $$('[data-word]')) n.textContent = word(shown);
+  $('#plate-line').textContent = say1(shown);
+  $('[data-act="terminate"]').textContent = p === 'safe' ? 'Restarting' : 'Terminate the runtime';
   enable($('[data-act="terminate"]'), p === 'running'); enable($('[data-act="start"]'), p === 'waiting');
   for (const b of $$('[data-act="line"]')) {
     const small = b.classList.contains('btn-small');
@@ -62,7 +66,7 @@ function showPhase() {
 const step = n => { for (const li of $$('#steps li')) li.toggleAttribute('data-done', +li.dataset.step <= n); };
 
 // Terminate: the outputs go off at once. The time shown is one of the 205 measured ones, picked at random.
-const sweep = $('.ruler-sweep'), mark = $('.ruler-mark');
+const mark = $('.ruler-mark');
 let last = -1;
 function terminate() {
   if (!line.terminate()) return;
@@ -72,12 +76,9 @@ function terminate() {
   times.mark(i);
   $('#ruler-text').innerHTML = `<span>Outputs off after <b>${ms.toFixed(3)} ms</b>. This is one of 205 measured times, picked at random.</span>`;
   mark.style.left = `${ms * 10}%`;
-  for (const n of [sweep, mark]) for (const a of n.getAnimations()) a.cancel();
-  sweep.style.transform = 'scaleX(1)'; mark.style.opacity = 1;
-  if (!still) {
-    sweep.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 1500, easing: 'linear' });
-    mark.animate([{ opacity: 0, transform: 'translateY(-100%)' }, { opacity: 1, transform: 'none' }], { duration: 110, delay: 150 * ms, fill: 'backwards', easing: 'ease-in' });
-  }
+  for (const a of mark.getAnimations()) a.cancel();
+  mark.style.opacity = 1;
+  if (!still) mark.animate([{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 110, easing: 'ease-in' });
   step(1); setTimeout(() => line.phase === 'safe' && step(2), still ? 0 : 320);
 }
 const start = () => { if (line.start()) step(4); };
@@ -136,13 +137,12 @@ const links = $$('.band nav a');
 const spy = new IntersectionObserver(es => { for (const e of es) { const a = links.find(l => l.hash === `#${e.target.id}`); if (e.isIntersecting) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); } }, { rootMargin: '-45% 0px -50%' });
 for (const a of links) spy.observe($(a.hash));
 
-// Upstream: each numbered box rides in at one speed and stops. Then the 25 tests fill in, one by one.
+// Contributions: each numbered box rides in from the left at one speed and stops. Then the 25 tests fill in, one by one.
 const cells = $('#cells'); for (let i = 0; i < 25; i++) cells.append(document.createElement('i'));
 const once = (el, fn) => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); if (!still && line.moving) fn(); } }, { rootMargin: '0px 0px -12%' }); o.observe(el); };
 for (const b of $$('.pr-box')) once(b.closest('li'), () => {
-  const d = b.closest('li').clientWidth * 0.55;
-  b.animate([{ transform: `translateX(${d}px)` }, { transform: 'none' }], { duration: d * 1.5, easing: 'linear' });
-  b.closest('a').querySelectorAll('.pr-what, .pr-where').forEach(n => n.animate([{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], { duration: d * 1.5 }));
+  const i = [...$('#prs').children].indexOf(b.closest('li')), d = b.offsetWidth + 4;
+  b.animate([{ transform: `translateX(${-d}px)` }, { transform: 'none' }], { duration: d * 5, delay: i * 160, fill: 'backwards', easing: 'linear' });
 });
 once(cells, () => [...cells.children].forEach((c, i) => c.animate([{ background: 'var(--panel-2)' }, { background: 'var(--panel-2)' }], { duration: 60 + i * 55 })));
 
@@ -169,7 +169,7 @@ let prev = performance.now(), gateWas = null;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = now - prev, dt = Math.min(raw, 50); prev = now;
-  started ||= sceneFailed || scene?.assembled || vis.hero === false;
+  if (!started && (sceneFailed || still || scene?.assembled || vis.hero === false)) { started = true; showPhase(); }
   if (started && (!still || line.phase === 'safe')) line.step(dt);
   const active = line.moving && !still || now < wake || line.phase === 'safe';
   if (started) scene?.skipBuild();
@@ -183,6 +183,7 @@ function frame(now) {
   if (vis.times) times.draw(now, still);
   if (vis.scans) scans.draw(now, still);
   if (vis.bench && active) { plan.draw(now, dt, still); ladder.draw(); }
+  if (active) for (const [k, p] of small) if (vis[k]) p.draw(now, dt, still);
   if (vis.flow && (active || line.scanning)) drawFlow(dt);
   if (active) strips.forEach((s, i) => vis[`strip${i}`] && drawStrip(s));
 }
