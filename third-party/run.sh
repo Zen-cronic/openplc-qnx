@@ -19,6 +19,8 @@ source "$ROOT/qnx/env.sh"
 qnx_target ""
 qnx_sdp
 HOST=${HOST:-1}
+COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)
+[ -z "$(git -C "$ROOT" status --porcelain -- third-party qnx patches scripts)" ] || COMMIT+=" + uncommitted changes"
 W="$ROOT/build/third-party"
 OUT=${OUT:-$W/result.txt}
 SRC=${THIRD_PARTY_DIR:-$HOME/.cache/openplc-qnx/third-party}
@@ -69,11 +71,11 @@ module() { # <c++ compiler> <c compiler> <generated folder> <objects> <output>: 
     $1 -shared -fPIC -o "$5" "${objs[@]}" "$4/entry.o" "$4/python_loader.o"
 }
 
-declare -A HOW CASE BUILT
+declare -A HOW CASES BUILT
 READY=()
 for id in "${ALL[@]}" "${CONTROLS[@]}"; do
     base=${id#control-}
-    CASE[$id]="$HERE/cases/$base.case"
+    CASES[$id]="$HERE/cases/$base.case"
     from="$SRC/$base/$(field "$base" 4)"
     p="$W/work/$id"
     mkdir -p "$p"
@@ -84,14 +86,14 @@ for id in "${ALL[@]}" "${CONTROLS[@]}"; do
     else HOW[$id]="the Editor refused it: $(grep -m1 '^error' "$W/log/$id-editor.log" || echo "see $W/log")"; BUILT[$id]=no; continue; fi
     # The program itself must still be the published one.
     [ "$id" != "$base" ] || diff -r "$from/pous" "$p/pous" > /dev/null || { echo "$id: pous/ changed during the build" >&2; exit 1; }
-    py check.py declared "${CASE[$id]}" "$p" > "$W/log/$id-declared.log" || { cat "$W/log/$id-declared.log"; exit 1; }
+    py check.py declared "${CASES[$id]}" "$p" > "$W/log/$id-declared.log" || { cat "$W/log/$id-declared.log"; exit 1; }
     g="$p/build/OpenPLC Runtime v4/src"
     rm -rf "$W/work/$id-gen"; mkdir -p "$W/work/$id-gen"
     cp "$g"/*.cpp "$g"/*.hpp "$g"/*.h "$W/work/$id-gen/"
     if ! module "q++ -Vgcc_ntox86_64_cxx" "qcc -Vgcc_ntox86_64" "$W/work/$id-gen" "$W/work/$id-qnx" "$W/qnx/programs/libplc_$id.so" > "$W/log/$id-qnx.log" 2>&1; then
         BUILT[$id]=no; HOW[$id]+="; q++ failed"; continue; fi
     [ "$HOST" = 0 ] || module g++ gcc "$W/work/$id-gen" "$W/work/$id-host" "$W/host/programs/libplc_$id.so" > "$W/log/$id-host.log" 2>&1
-    py check.py plan "${CASE[$id]}" "rec/$id.rec" | tee "$W/qnx/plans/$id.plan" > "$W/host/plans/$id.plan"
+    py check.py plan "${CASES[$id]}" "rec/$id.rec" | tee "$W/qnx/plans/$id.plan" > "$W/host/plans/$id.plan"
     BUILT[$id]=yes
     READY+=("$id")
     echo "built $id (${HOW[$id]})"
@@ -124,7 +126,7 @@ for id in "${ALL[@]}" "${CONTROLS[@]}"; do
     r="$W/qnx/rec/$id.rec"
     if [ ! -f "$r" ]; then echo "  QNX      $(grep "^$id " "$W/qnx/play.txt" || echo "did not play")"; continue; fi
     [ "$id" != "${id#control-}" ] || ran=$((ran + 1))
-    if v=$(py check.py compare "${CASE[$id]}" "$r"); then
+    if v=$(py check.py compare "${CASES[$id]}" "$r"); then
         [ "$id" != "${id#control-}" ] || right=$((right + 1))
     else [ "$id" = "${id#control-}" ] || caught=$((caught + 1)); fi
     echo "$v" | sed '1s/^/  QNX      /; 2,$s/^/     /'
@@ -133,7 +135,7 @@ for id in "${ALL[@]}" "${CONTROLS[@]}"; do
         h="$W/host/rec/$id.rec"
         if [ ! -f "$h" ]; then echo "  host     $(grep "^$id " "$W/host/play.txt" || echo "did not play")"; continue; fi
         s=$(py check.py same "$r" "$h") && { [ "$id" != "${id#control-}" ] || same=$((same + 1)); }
-        echo "  host     $(py check.py compare "${CASE[$id]}" "$h" | head -1 | cut -c1-4)  QNX and host recordings: $s"
+        echo "  host     $(py check.py compare "${CASES[$id]}" "$h" | head -1 | cut -c1-4)  QNX and host recordings: $s"
     fi
 done
 } > "$W/body.txt"
@@ -142,7 +144,7 @@ echo "third-party programs on QNX: $tried tried, $published compiled exactly as 
 [ "$HOST" = 0 ] || echo "same recording on this machine's build of the runtime: $same of $ran (behaviour only, no timing)"
 [ ${#CONTROLS[@]} = 0 ] || echo "controls caught: $caught of ${#CONTROLS[@]}"
 echo
-echo "run        $STARTED, third-party/run.sh at commit $(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD -- third-party qnx patches scripts || echo " + uncommitted changes")"
+echo "run        $STARTED, third-party/run.sh at commit $COMMIT"
 echo "target     $(ssh "${SSH_OPTS[@]}" "$T" uname -a) (QEMU)"
 echo "runtime    OpenPLC Runtime $(sed -n 's/^OPENPLC_TAG=//p' "$ROOT/scripts/upstream.env") + patches/openplc-runtime, one plc_main process for all programs: $(grep '^process' "$W/qnx/play.txt" || echo unknown)"
 echo "compiler   OpenPLC Editor v4.4.0 command line, then q++"
