@@ -1,6 +1,6 @@
 # Expected outputs
 
-One file per program, worked out by hand from the published source before the program was run.
+One file per program, worked out by reading the published source, before the program was run.
 
 - `in NAME ADDRESS` is something the test sets: an input (`%I`), a Modbus command (`%M`), or a `%Q` coil the program only reads.
 - `out NAME ADDRESS` is something the program sets. Every `%Q` the program writes must be listed; the checker refuses a file that leaves one out.

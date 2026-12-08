@@ -1,0 +1,86 @@
+third-party programs on QNX: 10 tried, 3 compiled exactly as published, 10 ran, 10 with every output right at every scan
+same recording on this machine's build of the runtime: 10 of 10 (behaviour only, no timing)
+controls caught: 2 of 2
+
+run        2026-12-08 17:27 EST, third-party/run.sh at commit 1e3ebed
+target     QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64 (QEMU)
+runtime    OpenPLC Runtime v4.4.0 + patches/openplc-runtime, one plc_main process for all programs: process same
+compiler   OpenPLC Editor v4.4.0 command line, then q++
+
+startup: https://github.com/Basil-Saad/openplc-ladder-logic-exercises/tree/e8527a2bdbf6eb8b9adfcf8ea5c76cf3000bdef5/openplc/exercise-09-sequential-motor-startup  (MIT, Basil Saad Alqahtani)
+  project  declared I/O for 3 addresses (%IX, %QX)
+  QNX      PASS  2 outputs x 650 scans = 1300 values, 0 wrong; outputs changed at 2 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+sorting: https://github.com/Dhruv-patel-17/Automatic-Sorting/tree/bbd119e74080bddbda14ca8d83f841cb3ae97e2a/  (MIT, Dhruv Patel)
+  project  removed 10 global variables that repeat the program's own
+  QNX      PASS  5 outputs x 1225 scans = 6125 values, 0 wrong; outputs changed at 7 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+garage: https://github.com/gigimcc4/PLC-yolo-garagedoor/tree/2c08ab176bb514fda83af6ca029d6fb3585cfdb3/  (MIT, Jeanne McClure)
+  project  declared I/O for 3 addresses (%IX)
+  QNX      PASS  5 outputs x 250 scans = 1250 values, 0 wrong; outputs changed at 12 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+semaforo: https://github.com/JW-Control/jwplc-sim/tree/aaa8b12689b316507c479fec3e180fa8338122be/JWPLC_Aprende/extras/Curso_IEC_61131/3.Secuencias/09.Etapas_un_semaforo/LD  (MIT, JW Control)
+  project  declared I/O for 6 addresses (%IX, %QX)
+  QNX      PASS  4 outputs x 5000 scans = 20000 values, 0 wrong; outputs changed at 11 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+elevator: https://github.com/lfoliveira08/CyberCity/tree/69d011643f99adeeb6b909a646e7bc5bd9de0388/PLC_Logic/BSH-Elevator/BSH-Elevator-ESP32  (MIT, lfoliveira08)
+  project  declared I/O for 18 addresses (%QX, %QW, %IX, %IW)
+  QNX      PASS  9 outputs x 260 scans = 2340 values, 0 wrong; outputs changed at 24 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+packaging: https://github.com/nishitojha/Box-Packaging-Plant-PLC-Automation/tree/3afbf8db7b9069c1a8ccd0bd6e0b9915a394ece0/  (MIT, nishitojha)
+  project  declared I/O for 11 addresses (%IX, %QX)
+  QNX      PASS  5 outputs x 31250 scans = 156250 values, 0 wrong; outputs changed at 19 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+inspection: https://github.com/Vic-Wele/label-inspection-station/tree/f1ca63df9298efa8e76d2db057e592b6f08ab94d/plc/station_plc  (MIT, Victor Emma-Wele)
+  project  declared I/O for 5 addresses (%QX, %IX)
+  QNX      PASS  2 outputs x 65 scans = 130 values, 0 wrong; outputs changed at 8 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+centrifuge: https://github.com/chutrunganh/Security-on-Siemens-S7-protocol/tree/f6a77e953aa8cf53b769dd2e649f46802372d7a7/src/attacks/stuxnet_mitm_sim/plc_server_code  (Apache-2.0, Chu Trung Anh)
+  project  as published
+  QNX      PASS  1 outputs x 2000 scans = 2000 values, 0 wrong; outputs changed at 6 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+conveyor: https://github.com/Gattex11/IndustrialFactorySimulator/tree/93bf4581c3a0ee13c663aaa059ab499d9ad122c1/plc/programs/02_start_warning/editor_project  (MIT, Gattex11)
+  project  as published
+  QNX      PASS  5 outputs x 500 scans = 2500 values, 0 wrong; outputs changed at 242 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+tank: https://github.com/mhlucyber/ot-ics-modbus-lab/tree/d6bdd5084fff1cd7d0c22c3d170a92dcf85b7d52/openPLC_DEMO1  (MIT, MH.Lu)
+  project  as published
+  QNX      PASS  2 outputs x 110 scans = 220 values, 0 wrong; outputs changed at 10 scans
+           scan overruns counted by OpenPLC: 0
+  host     PASS  QNX and host recordings: same
+
+control-conveyor: conveyor with one fault put in (third-party/control.py); the check must FAIL
+  project  as published
+  QNX      FAIL  5 outputs x 500 scans = 2500 values, 4 wrong; outputs changed at 243 scans
+           Motor at 6000 ms (scan 300): expected 1, got 0
+           Run_Lamp at 6000 ms (scan 300): expected 1, got 0
+           Warning_Horn at 6000 ms (scan 300): expected 0, got 1
+           scan overruns counted by OpenPLC: 0
+  host     FAIL  QNX and host recordings: same
+
+control-garage: garage with one fault put in (third-party/control.py); the check must FAIL
+  project  declared I/O for 3 addresses (%IX)
+  QNX      FAIL  5 outputs x 250 scans = 1250 values, 140 wrong; outputs changed at 9 scans
+           motor_up at 200 ms (scan 10): expected 1, got 0
+           motor_up at 220 ms (scan 11): expected 1, got 0
+           motor_up at 240 ms (scan 12): expected 1, got 0
+           scan overruns counted by OpenPLC: 0
+  host     FAIL  QNX and host recordings: same
