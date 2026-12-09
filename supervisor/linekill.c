@@ -6,15 +6,15 @@
  * motor and gate output values in the shared block were cleared. Then the time
  * the plant's next tick acted on them (in simulation, when the belt stops
  * moving). With plant = pi or bench it also prints when lineplant had written motor off
- * and gate home to the pins. With -w it then waits up to <ms> for the restarted
+ * and gate closed to the pins (the servo's closed pulse, commanded, not sensed). With -w it then waits up to <ms> for the restarted
  * runtime to scan and prints that time too. --brief prints the same times, one
  * short line each, "after the runtime was terminated", without pid or signal.
  * -g <ms> waits up to <ms> for the PLC to have the gate out (a box being
  * diverted), then until the gate has been out for -G <ms> (default 120), and
- * kills then, so the close path has to send the servo home. The wait lets the
- * servo leave home first: its pulse width changes once per 20 ms frame, and the
+ * kills then, so the close path has to close the gate. The wait lets the
+ * servo leave the closed position first: its pulse width changes once per 20 ms frame, and the
  * rungs hold the gate out for gate_hold_ms (200). -G 0 kills as soon as the gate
- * is seen out. With no gate out in the -g time, or a gate back home before -G,
+ * is seen out. With no gate out in the -g time, or a gate closed again before -G,
  * it kills nothing. -m (Pi build only) raises the marker pin, pin_marker in
  * line.conf, just before the kill and lowers it at the end: a logic analyzer
  * triggered on it shows the kill and the pin edges on one time base (README,
@@ -76,7 +76,7 @@ int main(int argc, char **argv)
         int64_t out = line_now_ns(), held = out + (int64_t)dwell_ms * 1000000LL;
         while (s->gate_out && line_now_ns() < held) usleep(100);
         if (!s->gate_out) {
-            printf("the gate went home %.0f ms after linekill saw it out, before -G %d ms: nothing killed\n",
+            printf("the gate closed again %.0f ms after linekill saw it open, before -G %d ms: nothing killed\n",
                    (line_now_ns() - out) / 1e6, dwell_ms);
             return 1;
         }
@@ -99,11 +99,11 @@ int main(int argc, char **argv)
                                 [SAFE_CLOSE] = "lineplant, /dev/plc close" };
     if (brief)
         printf("outputs latched safe %.3f ms after the runtime was terminated (motor %s, gate %s), by %s\n", (safe_ns - t0) / 1e6,
-               s->motor_out ? "ON" : "off", s->gate_out ? "DIVERT" : "home",
+               s->motor_out ? "ON" : "off", s->gate_out ? "OPEN" : "closed",
                reason == SAFE_CLOSE ? "lineplant's /dev/plc close handler" : reason > 0 && reason < SAFE_CLOSE ? "the supervisor" : "?");
     else
         printf("runtime pid %d killed (signal %d): outputs safe %.3f ms later (motor %s, gate %s) by %s\n", pid, sig,
-               (safe_ns - t0) / 1e6, s->motor_out ? "ON" : "off", s->gate_out ? "DIVERT" : "home",
+               (safe_ns - t0) / 1e6, s->motor_out ? "ON" : "off", s->gate_out ? "OPEN" : "closed",
                reason > 0 && reason <= SAFE_CLOSE ? by[reason] : "?");
     if (s->cfg.plant_pi && reason == SAFE_CLOSE) {
         while (s->pins_safe_ns < safe_ns && line_now_ns() - t0 < 100000000LL) usleep(100);
@@ -122,7 +122,7 @@ int main(int argc, char **argv)
                s->cfg.plant_bench ? " (the simulated belt stopped there)" : "");
     else if (s->safe_applied_ns >= safe_ns)
         printf("%s %.3f ms after the kill, by the plant's first 1 ms tick after the latch%s\n",
-               s->cfg.plant_pi ? "plant tick ran with motor off and gate home" : "simulated belt stopped (motor off applied)",
+               s->cfg.plant_pi ? "plant tick ran with motor off and gate closed" : "simulated belt stopped (motor off applied)",
                (s->safe_applied_ns - t0) / 1e6, s->cfg.plant_bench ? " (the simulated belt stopped there)" : "");
     else printf("plant tick did NOT apply the safe state within 100 ms\n");
     if (out_ms >= 0 && !brief) printf("gate out %.0f ms (since linekill saw it) when the runtime was killed\n", out_ms);

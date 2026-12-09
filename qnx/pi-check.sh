@@ -13,7 +13,7 @@
 #   7  kill       the line runs with the LED lit; you break the gate beam once (logged
 #                 only) and the arrival beam once (it starts a simulated box); the
 #                 runtime is terminated while the gate is out (linekill -g -m); the
-#                 close path writes the LED off and the servo home
+#                 close path writes the LED off and the servo closed
 #   8  (KILL_PLANT=1) lineplant itself SIGKILLed while the LED is lit: is it still lit?
 #
 # Without PLANT (or PLANT=pi), the physical belt:
@@ -24,7 +24,7 @@
 #   5  encoder    channel A edges while you turn the roller by hand for 10 s
 #   6  servo      the gate servo sweeps home, divert, home
 #   7  kill       the line runs; the runtime is killed; lineplant's close path writes
-#                 motor off and gate home, and the encoder stops counting
+#                 motor off and gate closed, and the encoder stops counting
 #
 #   qnx/pi-check.sh              steps 1 to 7 (PLANT=bench qnx/pi-check.sh for the bench rig)
 #   qnx/pi-check.sh 4 5          only those steps (1 and 2 always run)
@@ -233,11 +233,11 @@ step7() {
     dev | grep -E '^(belt motor|gate |pins made safe|supervisor)' | sed 's/^/        /'
     echo "$kl" | grep -q 'by lineplant, /dev/plc close' && pass "kill: outputs latched safe by lineplant's close path" \
         || fail "kill: not made safe by the close path"
-    echo "$kl" | grep -q 'pins written safe .* accepted' && pass "kill: motor off and gate home written to the pins ($(echo "$kl" | sed -n 's/^pins written safe \([0-9.]*\) ms.*/\1/p') ms after the kill)" \
+    echo "$kl" | grep -q 'pins written safe .* accepted' && pass "kill: motor off and gate closed written to the pins ($(echo "$kl" | sed -n 's/^pins written safe \([0-9.]*\) ms.*/\1/p') ms after the kill)" \
         || fail "kill: the pins were not written, or rpi_gpio refused a write"
     if [ "$stop" -le $(( run / 50 + 2 )) ]; then pass "kill: the belt stopped (encoder $run -> $stop edges/s)"
     else fail "kill: the encoder still counts $stop edges/s 2.5 s after the kill"; fi
-    confirm "Is the belt stopped and the paddle home?" && pass "kill: seen stopped and home" || fail "kill: not seen stopped and home"
+    confirm "Is the belt stopped and the paddle closed?" && pass "kill: seen stopped and closed" || fail "kill: not seen stopped and closed"
     "$ROOT/qnx/line-up.sh" stop </dev/null | sed 's/^/        /'
     LINE_UP=0
 }
@@ -246,12 +246,12 @@ step7() {
 kill_ok() {
     echo "$1" | grep -q 'by lineplant, /dev/plc close' && pass "kill: outputs latched safe by lineplant's close path ($(echo "$1" | sed -n 's/.*outputs safe \([0-9.]*\) ms later.*/\1/p') ms after the kill)" \
         || fail "kill: not made safe by the close path"
-    echo "$1" | grep -q 'pins written safe .* accepted' && pass "kill: motor off and gate home written to the pins ($(echo "$1" | sed -n 's/^pins written safe \([0-9.]*\) ms.*/\1/p') ms after the kill)" \
+    echo "$1" | grep -q 'pins written safe .* accepted' && pass "kill: motor off and gate closed written to the pins ($(echo "$1" | sed -n 's/^pins written safe \([0-9.]*\) ms.*/\1/p') ms after the kill)" \
         || fail "kill: the pins were not written, or rpi_gpio refused a write"
 }
 
 step7_bench() {
-    echo "== 7  kill (bench): the runtime dies while the gate is out; the close path writes the LED off and the servo home"
+    echo "== 7  kill (bench): the runtime dies while the gate is out; the close path writes the LED off and the servo closed"
     if [ "${UID_T:-}" != 0 ]; then fail "kill: needs root on the Pi (QNX_PI_USER=root; README, \"On the Raspberry Pi 5\")"; return; fi
     if ! r "test -x $D/bin/lineplant && grep -q '^plant = bench' $D/config/line.conf"; then
         note "the line is not deployed for the bench rig yet"
@@ -286,13 +286,13 @@ step7_bench() {
     if [ "${a1:-0}" -gt "${a0:-0}" ]; then pass "kill: real arrival beam break started a simulated box ($a0 -> $a1)"
     else fail "kill: the arrival beam break did not start a box ($a0 -> $a1; echo box was used)"; fi
     kill_ok "$kl"
-    echo "$kl" | grep -q '(motor off, gate home)' || note "linekill saw the outputs as: $(echo "$kl" | sed -n 's/.*(\(motor [^)]*\)).*/\1/p')"
+    echo "$kl" | grep -qE '\(motor off, gate (home|closed)\)' || note "linekill saw the outputs as: $(echo "$kl" | sed -n 's/.*(\(motor [^)]*\)).*/\1/p')"
     sleep 0.5
     dev | grep -E '^(belt motor|gate |pins made safe|supervisor)' | sed 's/^/        /'
     dev | grep -q '^belt motor *off' && dev | grep -q '^gate *home' && pass "kill: /dev/plc shows motor off, gate home" \
         || fail "kill: /dev/plc does not show motor off and gate home"
-    confirm "Did the motor light go off and the servo arm swing back home?" && pass "kill: seen LED off and servo home" \
-        || fail "kill: not seen LED off and servo home"
+    confirm "Did the motor light go off and the servo arm swing back to closed?" && pass "kill: seen LED off and servo closed" \
+        || fail "kill: not seen LED off and servo closed"
     "$ROOT/qnx/line-up.sh" stop </dev/null | sed 's/^/        /'
     LINE_UP=0
 }
