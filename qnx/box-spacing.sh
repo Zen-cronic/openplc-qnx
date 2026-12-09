@@ -40,6 +40,7 @@ echo "program $PROGRAM, slowdown $SLOWDOWN, $N boxes per round, $(jq -r '"gate a
 BAD=0
 for S in $SPACINGS; do
     wait_for '[.boxes[] | select(.lane == "belt")] | length == 0' 30 || { echo "boxes still on the belt"; exit 1; }
+    sleep 1   # let the last gate hold of the round before end, so the first box of this round finds the rung idle
     first=$(( $(state | jq '[.boxes[].id] | max // 0') + 1 )); last=$(( first + N - 1 ))
     gaps=""
     for i in $(seq 1 "$N"); do
