@@ -60,6 +60,7 @@
     const base = (h ? `${h}:${two(m)}` : `${m}`) + `:${two(sec)}`;
     return withTenths ? `${base}.${Math.floor((tms % 1000) / 100)}` : base;
   }
+  const tzName = tms => (new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date(tms)).find(p => p.type === 'timeZoneName') || {}).value || 'local';
   const mm = v => `${Math.round(v)} mm`;
   // The divert window runs from the gate to window_mm past it. A box is on target when the gate opened inside it.
   const onTarget = err => err >= -0.5 && err <= layout.window_mm + 0.5;
@@ -84,6 +85,8 @@
     // No process ids or device paths on screen
     out = out.replace(/\s*\(pid \d+\)/g, '').replace(/Runtime's link to \/dev\/plc closed/g, 'Controller software stopped').replace(/link to \/dev\/plc closed/g, 'Controller software stopped');
     out = out.replace(/Runtime stopped \(signal 9\)/g, 'Runtime terminated').replace(/\s*\(signal \d+\)/g, '');
+    // Recordings made before the rename say "gate home". The screen calls that position "closed" everywhere.
+    out = out.replace(/\bgate home\b/g, 'gate closed');
     // A restart brings the runtime back, not the belt: the belt stays stopped until an operator presses Start.
     // Never "restarted" on its own, which reads as the machine starting by itself.
     out = out.replace(/^Runtime restarted \(restart \d+\)\.?$/i, 'Runtime starting again. Belt stays stopped.');
@@ -153,7 +156,7 @@
     el('line', { x1: -12, y1: Y.railTop, x2: xEnd + 12, y2: Y.railTop, class: 'rail' }, svg);
     el('line', { x1: -12, y1: Y.railBot, x2: chuteX, y2: Y.railBot, class: 'rail' }, svg);
     el('line', { x1: chuteX + 150, y1: Y.railBot, x2: xEnd + 12, y2: Y.railBot, class: 'rail' }, svg);
-    text(xBeam + 30, Y.railBot + 28, 'Belt runs left to right', 't-label', svg, 'start');
+    parts.runLabel = text(xBeam + 30, Y.railBot + 28, 'Belt runs left to right', 't-label', svg, 'start');
     parts.safe = el('rect', { x: 0, y: Y.beltTop, width: xEnd, height: Y.beltBot - Y.beltTop, class: 'safe-cover', visibility: 'hidden' }, svg);
 
     // Divert window on the belt: the box's leading edge must be here while the gate is open
@@ -179,10 +182,12 @@
     el('line', { x1: px, y1: py, x2: px + 108, y2: py, class: 'paddle' }, parts.paddle);
     el('circle', { cx: px, cy: py, r: 7, class: 'pivot' }, svg);
 
-    // Safe-state plate
+    // Safe-state plate, under the belt between the arrival beam and the chute, so a box stopped anywhere on the belt
+    // stays in view. It takes the place of the direction label, and uses the banner's words.
     parts.safePlate = el('g', { visibility: 'hidden' }, svg);
-    el('rect', { x: xEnd / 2 - 200, y: Y.mid - 24, width: 330, height: 48, class: 'safe-plate', rx: 2 }, parts.safePlate);
-    text(xEnd / 2 - 35, Y.mid + 10, 'BELT OFF, GATE CLOSED', 'safe-word', parts.safePlate);
+    const plateW = Math.min(400, chuteX - 12), plateX = chuteX - 12 - plateW, plateY = Y.railBot + 28;
+    el('rect', { x: plateX, y: plateY, width: plateW, height: 48, class: 'safe-plate', rx: 2 }, parts.safePlate);
+    text(plateX + plateW / 2, plateY + 34, 'MOTOR OFF, GATE CLOSED', 'safe-word', parts.safePlate);
 
     // Ruler: mm past the arrival beam
     const r = el('g', {}, svg);
@@ -290,6 +295,16 @@
 
   const recentEvent = (f, re, ms) => eventList.some(e => f.t_ms - e.t_ms < ms && re.test(e.text));
 
+  // A program change pauses the scan for well under a second, too short to read. After it ends the banner keeps a
+  // short note for SWITCH_HOLD_MS, in the past tense because the change is over. A newer box result or any
+  // other state ends it sooner.
+  const SWITCH_HOLD_MS = 3000;
+  function justSwitched(f) {
+    if (!lastSwitch || f.t_ms < lastSwitch.t_ms || f.t_ms - lastSwitch.t_ms >= SWITCH_HOLD_MS) return false;
+    if (lastResult && lastResult.t_ms > lastSwitch.t_ms) return false;
+    return f.plc.state === 'RUNNING' && f.supervisor.state === 'OK';
+  }
+
   function alarmFor(f, stale, b) {
     if (stale) return { level: 'stale', tag: 'No data', text: `No update from the controller since ${clock(f ? f.t_ms : null)}. Values shown are out of date.`, short: 'No update from the controller' };
     if (!f) return { level: 'none', tag: 'Status', text: 'Connecting to the controller', short: 'Connecting' };
@@ -298,8 +313,8 @@
       // The plant makes the outputs safe the moment the runtime's I/O link closes, before the supervisor reacts
       const closed = /link/i.test(f.supervisor.last_event || '') || recentEvent(f, /link to \/dev\/plc closed|link closed/i, 15000);
       return closed
-        ? { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The plant turned the motor off and sent the gate home at once.', short: 'Controller software stopped. Motor off, gate home.' }
-        : { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The supervisor turned the motor off and sent the gate home.', short: 'Runtime stopped. Motor off, gate home.' };
+        ? { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The plant turned the motor off and closed the gate at once.', short: 'Controller software stopped. Motor off, gate closed.' }
+        : { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The supervisor turned the motor off and closed the gate.', short: 'Runtime stopped. Motor off, gate closed.' };
     }
     if (f.plc.state === 'FAULT') return { level: 'alarm', tag: 'PLC fault', text: 'The PLC runtime stopped responding.', short: 'Runtime not responding' };
     if (f.supervisor.state === 'RESTARTING') return { level: 'warn', tag: 'Restarting', text: 'The supervisor is starting the runtime again. Outputs stay safe until it runs.', short: 'Restarting the runtime' };
@@ -309,7 +324,14 @@
     if (f.plc.state === 'STOPPED') return f.belt.running
       ? { level: 'info', tag: 'PLC paused', text: 'The PLC paused its program. The outputs keep their last values, so the belt keeps moving.', short: 'PLC paused. Belt keeps moving.' }
       : { level: 'info', tag: 'PLC stopped', text: 'The PLC stopped its program. The belt is stopped.', short: 'PLC stopped. Belt stopped.' };
-    if (b === 'missed') {
+    if (justSwitched(f)) {
+      const name = progName(lastSwitch.to).toLowerCase();
+      return lastSwitch.beltKept && f.belt.running
+        ? { level: 'info', tag: 'Program changed', text: `Now running ${name}. The outputs kept their last values during the change, so the belt kept moving.`, short: 'Program changed. Belt kept moving.' }
+        : { level: 'info', tag: 'Program changed', text: `Now running ${name}. The belt stopped during the change.`, short: 'Program changed. Belt stopped.' };
+    }
+    // A miss under the old program is not news once the program has changed
+    if (b === 'missed' && !(lastSwitch && lastSwitch.t_ms > lastResult.t_ms)) {
       const h = history.get(lastResult.id);
       return { level: 'warn', tag: 'Box missed', text: `Box ${h.id} missed the gate. The gate opened ${offBy(h.fired - layout.gate_mm)}.`, short: `Box ${h.id} missed. Gate opened ${offBy(h.fired - layout.gate_mm)}.` };
     }
@@ -351,6 +373,9 @@
     }
 
     setText('clock', clock(f.t_ms));
+    // The controller counts from its own boot (CLOCK_MONOTONIC), so its times are uptime, not a time of day.
+    // A wall-clock time would show as the time here, with this computer's time zone.
+    setText('clock-label', f.t_ms > 1e12 ? `Time (${tzName(f.t_ms)})` : 'Controller uptime');
     setText('link-text', stale ? 'No update' : (useMock ? 'Simulated' : 'Live'));
 
     // Conveyor I/O
@@ -372,6 +397,7 @@
     const safe = f.supervisor.state === 'SAFE_STATE' && !waiting;
     parts.safe.setAttribute('visibility', safe ? 'visible' : 'hidden');
     parts.safePlate.setAttribute('visibility', safe ? 'visible' : 'hidden');
+    parts.runLabel.setAttribute('visibility', safe ? 'hidden' : 'visible');
     drawBoxes(f);
 
     // Latest box with a gate opening drives the marker and the verdict
@@ -500,7 +526,8 @@
     const counts = { diverted: 0, missed: 0, passed: 0 };
     for (const h of history.values()) if (counts[h.result] != null) counts[h.result]++;
     setText('tally', `${counts.diverted} diverted, ${counts.missed} missed, ${counts.passed} passed`);
-    setText('source-text', useMock ? '' : `Controller at ${location.host}`);
+    // Which controller is a setup detail: no address on screen, only whether it answers
+    setText('source-text', useMock ? '' : stale ? 'Controller not answering' : 'Controller connected');
   }
 
   // Where the gate opened for each recent box, against the gate window

@@ -2,7 +2,7 @@
  *
  * Main thread (SCHED_FIFO 50): spawn plc_main at SCHED_FIFO runtime_priority
  * (config/line.conf, default 20) and block in waitpid(). When it
- * exits for any reason, force the outputs safe (motor off, gate home) through
+ * exits for any reason, force the outputs safe (motor off, gate closed) through
  * line_force_safe(), then restart it after restart_delay_ms.
  * Watchdog thread (SCHED_FIFO 50, 5 ms timer pulse): if the runtime is RUNNING
  * but its scan has not reported for watchdog_ms, ask the runtime itself (STATUS
@@ -92,7 +92,7 @@ static void *watchdog(void *arg)
             s->fault_ns = s->safe_ns;
             s->plc_state = PLC_FAULT;
             state(SUP_SAFE_STATE, "scan stalled: runtime stopped, outputs safe");
-            line_event(s, "supervisor", "Scan stalled %.0f ms. Runtime stopped. Motor off, gate home.", age / 1e6);
+            line_event(s, "supervisor", "Scan stalled %.0f ms. Runtime stopped. Motor off, gate closed.", age / 1e6);
             continue;
         }
 
@@ -220,9 +220,9 @@ int main(int argc, char **argv)
             s->plc_state = PLC_FAULT;
             state(SUP_SAFE_STATE, "runtime stopped: outputs safe");
             if (WIFSIGNALED(st))
-                line_event(s, "supervisor", "Runtime stopped (signal %d). Motor off, gate home.", WTERMSIG(st));
+                line_event(s, "supervisor", "Runtime stopped (signal %d). Motor off, gate closed.", WTERMSIG(st));
             else
-                line_event(s, "supervisor", "Runtime exited (status %d). Motor off, gate home.", WEXITSTATUS(st));
+                line_event(s, "supervisor", "Runtime exited (status %d). Motor off, gate closed.", WEXITSTATUS(st));
         }
         child = 0;
         s->child_pid = 0;

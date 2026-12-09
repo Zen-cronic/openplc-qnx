@@ -38,7 +38,7 @@ The server binds to the controller's address (the QEMU VM on the libvirt NAT for
 | `real_beams.arrival`, `real_beams.gate` | boolean | Additive. `plant = bench` only: the Pi's real break-beams are blocked (a hand). `false` on the other plants. The PLC and `sensors` see the simulated beams. |
 | `real_beams.arrival_breaks` | integer | Additive. `plant = bench`: real arrival-beam breaks that started a simulated box, one per hand pass (breaks within `beam_holdoff_ms`, 300 ms, of the last count once). `0` on the other plants. |
 | `real_beams.gate_breaks` | integer | Additive. `plant = bench`: real gate-beam breaks, logged only (they move no box). `0` on the other plants. |
-| `gate.cmd` | enum | `home` or `divert`: the gate servo command as the gate sees it. |
+| `gate.cmd` | enum | `home` or `divert`: the gate servo command as the gate sees it. The screens show `home` as "Closed" and `divert` as "Open". |
 | `gate.fired_at_mm` | number or null | Where the box being handled was (mm past the arrival beam) when the gate last went to `divert`, measured with the encoder: the gate position minus the belt travel between the gate command and that box breaking the gate beam. It updates when both edges are known, so for an early fire it appears when the box reaches the gate beam. `null` until the first measurement. |
 | `boxes[]` | array | Boxes on the belt plus the most recent finished ones, oldest first, at most 8. |
 | `boxes[].id` | integer | Box number, counting from 1 since the plant started. |
@@ -47,7 +47,7 @@ The server binds to the controller's address (the QEMU VM on the libvirt NAT for
 | `boxes[].program` | string | Additive. The PLC program that fired the gate for this box; before a fire (and for a box that `passed`), the program running when the box was placed. |
 | `boxes[].lane` | enum | Additive. Where the box is: `belt` (on the belt, moving with it), `chute` (the gate pushed it off; `pos_mm` stays where it left the belt) or `off_end` (it ran off the belt end, `pos_mm` just past `belt_len_mm`). From lineplant's `on_belt` and `result`. |
 | `boxes[].result` | enum | `pending` (still before or in the gate window), `diverted` (the gate was in `divert` while the box was in the window), `missed` (the gate fired for this box but not while it was in the window), `passed` (it went through with no gate fire). |
-| `supervisor.state` | enum | `OK` (runtime up and scanning), `SAFE_STATE` (runtime dead or stalled; motor off and gate home are being forced), `RESTARTING` (spawning the runtime, waiting for its first scan). |
+| `supervisor.state` | enum | `OK` (runtime up and scanning), `SAFE_STATE` (runtime dead or stalled; motor off and gate closed are being forced), `RESTARTING` (spawning the runtime, waiting for its first scan). |
 | `supervisor.restarts` | integer | Runtime restarts since the supervisor started. |
 | `supervisor.last_event` | string | Last supervisor action, plain text. |
 | `events[]` | array | Recent line events, oldest first, at most 12. Each is `{t_ms, text}`, `t_ms` on the same clock as the top-level `t_ms`. |
@@ -89,7 +89,7 @@ Positions in `/api/state` use the same frame: the arrival beam is at 0 mm, the g
 6. **Event wording.** Box results use this wording, with the run's own measured number: "Box 1 missed. Gate opened 75 mm early." and "Box 2 diverted. Gate on target (+2 mm)." Program events keep the program id that OpenPLC loaded ("PLC running program gate_time"), because that is what the runtime reports; the page maps ids to "Gate on timer" / "Gate on encoder".
 7. **Per-box fields.** `boxes[].fired_at_mm` and `boxes[].program`, both additive.
 8. **MIME types.** `.html` `text/html; charset=utf-8`, `.css` `text/css; charset=utf-8`, `.js` `text/javascript; charset=utf-8`, `.ttf` `font/ttf` (also `.woff2` `font/woff2`, `.woff` `font/woff`, `.otf` `font/otf`, `.svg` `image/svg+xml`). Static files are sent with `Cache-Control: no-cache`.
-9. **Kill events.** On a runtime kill, lineplant makes the outputs safe first, then the supervisor reacts. Events in order: "Runtime's link to /dev/plc closed (pid N). Motor off, gate home.", "Outputs held safe until Start.", "Runtime stopped (signal 9). Motor off, gate home.", then "Runtime restarted (restart N)." `supervisor.state` goes `SAFE_STATE`; `supervisor.last_event` can also read `runtime closed its I/O link: outputs safe`.
+9. **Kill events.** On a runtime kill, lineplant makes the outputs safe first, then the supervisor reacts. Events in order: "Runtime's link to /dev/plc closed (pid N). Motor off, gate closed.", "Outputs held safe until Start.", "Runtime stopped (signal 9). Motor off, gate closed." (recordings made before 2026-12-09 say "gate home", which the screens show as "gate closed"), then "Runtime restarted (restart N)." `supervisor.state` goes `SAFE_STATE`; `supervisor.last_event` can also read `runtime closed its I/O link: outputs safe`.
 
 ## 3D plant view
 
@@ -167,7 +167,7 @@ Recorded from the simulated line on the QEMU VM at 17:28 EST with this page open
 {"sensor_to_gate_mm":300,"divert_window_mm":20,"box_len_mm":40,"belt_len_mm":530,"mm_per_count":0.1,"nominal_speed_mm_s":200,"box_start_mm":-20,"infeed_mm":100,"plant":"sim","gate_swing_ms":0}
 ```
 
-**Line running.** Belt moving, box 1 in the chute, box 2 on the belt at 121 mm, gate home again after its 200 ms hold, motor light on.
+**Line running.** Belt moving, box 1 in the chute, box 2 on the belt at 121 mm, gate closed again after its 200 ms hold, motor light on.
 
 ```json
 {"t_ms":22816441,"plc":{"state":"RUNNING","program":"gate_position","scan_period_us":9993,"last_scan_us":25,"overruns":0},"belt":{"running":true,"pos_mm":1532.8,"speed_mm_s":262.6,"encoder_counts":15328},"sensors":{"arrival":false,"gate":false},"real_beams":{"arrival":false,"gate":false,"arrival_breaks":0,"gate_breaks":0},"gate":{"cmd":"home","fired_at_mm":301},"boxes":[{"id":1,"pos_mm":301,"result":"diverted","fired_at_mm":301,"program":"gate_position","lane":"chute"},{"id":2,"pos_mm":121.1,"result":"pending","fired_at_mm":null,"program":"gate_position","lane":"belt"}],"supervisor":{"state":"OK","restarts":0,"last_event":"outputs released"},"events":[{"t_ms":22808249,"text":"Line up: gate at 300 mm, belt 200 mm/s, 0.100 mm/count"},{"t_ms":22808756,"text":"Watching the runtime (watchdog 50 ms, after a restart: wait for Start)"},{"t_ms":22808770,"text":"PLC TRANSITIONING"},{"t_ms":22808772,"text":"Runtime's link to /dev/plc closed (pid 186511384). Motor off, gate home."},{"t_ms":22808772,"text":"PLC TRANSITIONING"},{"t_ms":22808773,"text":"PLC running program gate_position"},{"t_ms":22808776,"text":"Outputs released. Line running."},{"t_ms":22813831,"text":"Box 1 placed on the belt"},{"t_ms":22815435,"text":"Gate opened for box 1"},{"t_ms":22815435,"text":"Box 1 diverted. Gate on target (+1 mm)."},{"t_ms":22815736,"text":"Box 2 placed on the belt"}]}

@@ -274,8 +274,8 @@ if echo "$KL" | grep -q 'by lineplant, /dev/plc close'; then
     pass "outputs made safe by the close path in $ms ms after kill -9, before the supervisor saw the exit"
 else fail "outputs not made safe by the close path  ($KL)"; fi
 if jq -R -e 'fromjson? | select((.belt.running | not) and .gate.cmd == "home" and .supervisor.state == "SAFE_STATE" and .plc.state == "FAULT")' "$SSE" >/dev/null 2>&1; then
-    pass "/api/events showed motor off, gate home, supervisor SAFE_STATE, PLC FAULT"
-else fail "/api/events never showed motor off, gate home, SAFE_STATE and FAULT together ($(wc -l < "$SSE") frames)"; fi
+    pass "/api/events showed motor off, gate closed, supervisor SAFE_STATE, PLC FAULT"
+else fail "/api/events never showed motor off, gate closed, SAFE_STATE and FAULT together ($(wc -l < "$SSE") frames)"; fi
 if [ "$PLANT_IS" = pi ] || [ "$PLANT_IS" = bench ]; then
     pins=$(echo "$KL" | sed -n 's/^pins written safe \([0-9.]*\) ms after the kill (rpi_gpio accepted every write)$/\1/p')
     if [ -n "$pins" ]; then pass "pins written safe by lineplant $pins ms after the kill, every rpi_gpio write accepted"

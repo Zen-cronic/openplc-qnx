@@ -447,7 +447,7 @@ static int io_close(resmgr_context_t *ctp, void *reserved, struct plc_ocb *ocb)
         }
         pthread_mutex_unlock(&mx);
         if (forced)
-            line_event(s, "plant", "Runtime's link to /dev/plc closed (pid %d). Motor off, gate home.", ocb->pid);
+            line_event(s, "plant", "Runtime's link to /dev/plc closed (pid %d). Motor off, gate closed.", ocb->pid);
         else if (!s->io_safe_on_close && !s->hold_req)
             line_event(s, "plant", "Runtime's link to /dev/plc closed (pid %d). Outputs left as they were.", ocb->pid);
     }

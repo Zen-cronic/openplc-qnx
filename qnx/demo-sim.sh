@@ -16,7 +16,7 @@
 #      from outside by sampling the HMI backend through the swap); the next box
 #      is diverted.
 #   3. Kill the runtime: lineplant's /dev/plc close handler forces motor off and
-#      gate home (the supervisor is the second line, after waitpid).
+#      gate closed (the supervisor is the second line, after waitpid).
 #   4. The supervisor restarts the runtime; outputs stay safe until Start (still
 #      stopped 1 s later); Start; the next box is diverted.
 # Every check reads the HMI backend (/api/state); exit status 0 only if all beats pass.
@@ -139,7 +139,7 @@ if [ "$SUP" = 1 ]; then
     t=$(field .t_ms)
     KL=$(r "bin/linekill")
     echo "$KL" | while read -r l; do say "  $l"; done
-    expect "outputs safe: motor off, gate home" '(.belt.running | not) and .gate.cmd == "home"' 2
+    expect "outputs safe: motor off, gate closed" '(.belt.running | not) and .gate.cmd == "home"' 2
     if [ "$DEVCTL" != 0 ] && [ "$SAFE_ON_CLOSE" != 0 ]; then
         if echo "$KL" | grep -q 'by lineplant, /dev/plc close'; then
             say "  PASS  outputs made safe by the close path in $(echo "$KL" | sed -n 's/.*outputs safe \([0-9.]*\) ms later.*/\1/p') ms, before the supervisor saw the exit"

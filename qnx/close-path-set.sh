@@ -67,9 +67,9 @@ sed '/^== QNX_SAFE_ON_CLOSE=0/,$d' "$OUT.tmp" > "$OUT.close"
 sed -n '/^== QNX_SAFE_ON_CLOSE=0/,$p' "$OUT.tmp" > "$OUT.sup"
 cp "$OUT.tmp" "$OUT"
 {
-stats "close path on, kill -9 to the safe latch (lineplant's close handler)" "$OUT.close" 'outputs safe [0-9.]+ ms later \(motor off, gate home\) by lineplant'
+stats "close path on, kill -9 to the safe latch (lineplant's close handler)" "$OUT.close" 'outputs safe [0-9.]+ ms later \(motor off, gate (home|closed)\) by lineplant'
 stats "close path on, kill -9 to the simulated belt stopping (the first plant tick after the latch)" "$OUT.close" 'simulated belt stopped \(motor off applied\) [0-9.]+ ms'
-stats "close path off or no owner, kill -9 to the safe latch (the supervisor, after waitpid)" "$OUT.sup" 'outputs safe [0-9.]+ ms later \(motor off, gate home\) by supervisor'
+stats "close path off or no owner, kill -9 to the safe latch (the supervisor, after waitpid)" "$OUT.sup" 'outputs safe [0-9.]+ ms later \(motor off, gate (home|closed)\) by supervisor'
 stats "close path off or no owner, kill -9 to the simulated belt stopping" "$OUT.sup" 'simulated belt stopped \(motor off applied\) [0-9.]+ ms'
 echo "demo runs: $(grep -c 'ALL BEATS PASS' "$OUT.tmp") ALL BEATS PASS, $(grep -c 'SOME BEATS FAILED' "$OUT.tmp") SOME BEATS FAILED"
 } >> "$OUT"

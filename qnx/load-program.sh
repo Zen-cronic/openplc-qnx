@@ -5,7 +5,7 @@
 # While the runtime is stopped for the swap, lineplant holds the outputs at
 # their last values (echo hold=<ms> > /dev/plc), so the belt keeps moving. The
 # new program's first scan takes the outputs over. If the swap fails or takes
-# longer than HOLD_MS, the outputs go safe (motor off, gate home).
+# longer than HOLD_MS, the outputs go safe (motor off, gate closed).
 #
 #   qnx/load-program.sh <name> [target-ip]
 #   NO_BUILD=1   use the already built module
