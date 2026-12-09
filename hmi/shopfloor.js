@@ -152,7 +152,8 @@ async function main() {
     el('p', `Recorded one after another on the QNX virtual machine on ${dateOf(Object.values(recs)[0].doc.recorded)}, and played back in loops. Speeds are drawn. The cabinet runs only Conveyor 1.`));
 
   // Camera: a person's choice ends the tour
-  let tour = q.get('tour') !== '0' && !reduced, t = tour ? 0 : 1e6, step = 0, restUntil = scene.buildEnd + 900;
+  // ?tour=off plays the opening and stays on the whole floor
+  let tour = !['0', 'off'].includes(q.get('tour')) && !reduced, t = tour || q.get('tour') === 'off' ? 0 : 1e6, step = 0, restUntil = scene.buildEnd + 900;
   const setView = (v, ms) => { scene.setView(v, ms); root.dataset.view = v; root.dataset.focus = v === 'floor' ? '' : v; for (const b of $('views').querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === v)); };
   const tourButton = $('views').querySelector('[data-tour]');
   $('views').addEventListener('click', e => {
@@ -202,7 +203,12 @@ async function main() {
     if (root.dataset.view === 'line') for (const node of partTags) placeTag(node, scene.place(node.dataset.part), LEAD[node.dataset.part] * unit);
     root.dataset.clean = !moved && scene.light.clean ? '1' : '0';
   }
-  window.floor = { step: frame, setView, feed, scene, get t() { return t; } };
+  // Film captions: one line at a time, and a note when the picture plays slower than recorded
+  const caption = (text, speed = '') => {
+    $('caption').hidden = !text && !speed; $('caption-text').textContent = text; $('caption-text').hidden = !text;
+    $('speed').textContent = speed; $('speed').hidden = !speed;
+  };
+  window.floor = { step: frame, setView, feed, scene, caption, get t() { return t; } };
   if (film) { frame(0); return; }
   // Frame pacing: when a second of frames runs slower than the screen, draw fewer pixels, down to 60 percent
   // ?pixels=1 holds the full count, for captures
