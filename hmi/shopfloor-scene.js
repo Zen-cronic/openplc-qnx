@@ -223,7 +223,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const BUILD_MS = 700;
   for (const p of pieces) {
     p.plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
-    p.g.traverse(o => { if (o.isMesh) { const was = o.material; o.material = was.clone(); Object.assign(o.material, { onBeforeCompile: was.onBeforeCompile, customProgramCacheKey: was.customProgramCacheKey, clippingPlanes: [p.plane], clipShadows: true }); } });
+    p.g.traverse(o => { if (o.isMesh) { const was = o.material; o.material = was.clone(); Object.assign(o.material, { onBeforeCompile: was.onBeforeCompile, customProgramCacheKey: was.customProgramCacheKey, clippingPlanes: [p.plane], clipShadows: true }); o.userData.built = [was, o.material]; } });
   }
   const buildEnd = Math.max(...pieces.map(p => p.start)) + BUILD_MS;
   let built = false;
@@ -233,7 +233,9 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
     plain.material.opacity = 1 - clamp01((t - buildEnd + 500) / 600);
     if (t >= buildEnd + 100) {
       built = true; plain.visible = false;
-      for (const p of pieces) p.g.traverse(o => { if (o.isMesh) { o.material.clippingPlanes = null; o.material.needsUpdate = true; } });
+      // Each part goes back to its shared material, so parts that look alike draw with one set of settings. A lamp that
+      // has already lit keeps the lens it switched to.
+      for (const p of pieces) p.g.traverse(o => { const b = o.userData.built; if (!b) return; delete o.userData.built; if (o.material === b[1]) o.material = b[0]; b[1].dispose(); });
     }
     return true;
   }
