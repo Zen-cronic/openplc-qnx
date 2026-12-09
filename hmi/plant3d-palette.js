@@ -2,7 +2,7 @@
 //
 // Each finish is what that part of a real machine ships in, and its line says why. The status colours (red stop, blue
 // waiting, green motor light, yellow miss) are not here: they come from the operator screen's tokens, so they keep one
-// meaning each. Shading comes from the light and from wear only: an anodized sheen on aluminium, darker grime where a
+// meaning each, and no machine part is painted in a colour close to one of them. Shading comes from the light and from wear only: an anodized sheen on aluminium, darker grime where a
 // part meets the floor. No decoration.
 //
 // Use: const M = makeMaterials(std), where std(color, roughness, metalness, reflect, extra) makes a material.
@@ -22,7 +22,7 @@ export const FINISH = {
   slider: { color: '#B4B9BB', roughness: 0.32, metalness: 0.7, reflect: 1.0, why: 'Stainless sheet bed the belt slides on, the same sheet as the chute' },
   bearing: { color: '#3C4347', roughness: 0.55, metalness: 0, reflect: 0.3, why: 'Cast-iron flange bearing housing, painted dark grey' },
   guide: { color: '#CBD0CC', roughness: 0.55, metalness: 0, reflect: 0.3, why: 'UHMW-PE wear strip on the side guides, in the light grey it is sold in' },
-  guard: { color: '#F2B900', roughness: 0.5, metalness: 0, reflect: 0.3, why: 'RAL 1003 signal yellow on the covers over the roller nip points, as ISO 3864 marks a hazard' },
+  guard: { color: '#202427', roughness: 0.45, metalness: 0, reflect: 0.3, why: 'Black powder-coated steel covers over the roller nip points. Not signal yellow: next to the red stop frame it read as the yellow status colour' },
 
   // Drive
   motor: { color: '#64778A', roughness: 0.5, metalness: 0, reflect: 0.35, why: 'RAL 7031 blue grey, a common factory paint for small geared motors' },
@@ -34,6 +34,7 @@ export const FINISH = {
   sensor: { color: '#24292C', roughness: 0.8, metalness: 0, reflect: 0.15, why: 'Black PBT plastic housing of a photoelectric sensor and the encoder' },
   lensOff: { color: '#A3ABAE', roughness: 0.55, metalness: 0, reflect: 0.2, why: 'Unlit lens, clear plastic over grey' },
   paddle: { color: '#B2B8BC', roughness: 0.3, metalness: 0.72, reflect: 1.0, grime: 0.4, why: 'Anodized aluminium bars of the gate paddle' },
+  hub: { color: '#202427', roughness: 0.45, metalness: 0, reflect: 0.3, why: 'Black hub that clamps the paddle to its shaft, the same coat as the roller covers' },
   rubber: { color: '#24292C', roughness: 0.8, metalness: 0, reflect: 0.15, why: 'Black rubber: paddle faces, bumpers, the key on the shaft' },
   cable: { color: '#A3ABAE', roughness: 0.55, metalness: 0, reflect: 0.2, why: 'Grey PUR jacket of sensor and encoder cables' },
   powerCable: { color: '#24292C', roughness: 0.8, metalness: 0, reflect: 0.15, why: 'Black jacket of the motor power cable' },

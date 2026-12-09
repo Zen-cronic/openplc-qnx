@@ -164,7 +164,7 @@ export function buildMachine(scene, cfg, T, std) {
   const paddle = moving(PIVOT.x, TOP, PIVOT.z, () => {
     const L = 120;
     for (const y of [9, 27]) { put(block(L - 4, 9, 6, 1.6), M.paddle, L / 2 + 2, y, 0); put(block(L - 10, 6, 3, 1), M.rubber, L / 2 + 4, y, 3.4); put(hex(2.6, 2.4), M.fastener, 13, y, 5.2, QUARTER); }
-    put(block(6, 27, 7, 1.6), M.paddle, L, 18, 0); put(rod(4.5, 38, 24), M.roller, 0, 20, 0); put(turned(9, 30, 2), M.guard, 0, 18, 0);
+    put(block(6, 27, 7, 1.6), M.paddle, L, 18, 0); put(rod(4.5, 38, 24), M.roller, 0, 20, 0); put(turned(9, 30, 2), M.hub, 0, 18, 0);
   });
 
   // Beams: an emitter on a far-side bracket. The beam is drawn so it can be seen, up to z = end when something is in it.
