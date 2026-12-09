@@ -199,6 +199,9 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   floor.position.set(FLOOR.x, 0, FLOOR.z); scene.add(floor);
   const marks = floorMarks(T);
   const baked = light.bakeFloor(floor, '#FFFFFF', { ...FLOOR, map: marks, size: 4096, samples: 160, maps: [8192, 4096] });
+  // The building and racks stand still and far from the machines: their shadows are in the floor now, so the live
+  // frames skip them
+  for (const g of [walls, rackBack, rackRight, stack]) g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   floor.material = new THREE.MeshBasicMaterial({ map: baked.map }); scene.background = new THREE.Color(finishes().concrete.color);
   // Before the opening has built the machines, the floor shows no shadows: a plain copy fades out over the baked one
   const plain = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ map: marks, color: '#FFFFFF', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
@@ -240,7 +243,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const lineAt = toWorld(new THREE.Vector3(m.middle.x + 22, 34, 40));
   const VIEWS = {
     floor: view([-1700, 0, -1700], -22, 42, 50000, 60),
-    line: view(lineAt.toArray(), -18, 35, 1700 * LINE_SCALE, -98),
+    line: view(lineAt.toArray(), -18, 35, 1700 * LINE_SCALE, -130),
     controller: view([CAB.x + 200, 1150, CAB.z + 200], -20, 16, 6200, -30),
   };
   for (const mach of machines) {
