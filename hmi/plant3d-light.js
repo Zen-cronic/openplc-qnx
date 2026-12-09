@@ -92,8 +92,12 @@ export function createLight(renderer, scene, { target, samples, half = [560, 480
 
     // The machine's frame never moves, so its shadow on the floor is worked out once with many samples and kept as a
     // texture. Returns the texture and a way to find the colour that lands on a given token.
-    // map: an optional picture painted on the floor (markings), multiplied by the colour.
-    bakeFloor(floor, color, { width, depth, x, z, map = null, size = 2048, samples = FLOOR_SAMPLES }) {
+    // map: an optional picture painted on the floor (markings), multiplied by the colour. maps: larger shadow maps for
+    // the bake alone, so a wide floor still gets sharp contact shadows; the live maps come back afterwards.
+    bakeFloor(floor, color, { width, depth, x, z, map = null, size = 2048, samples = FLOOR_SAMPLES, maps = null }) {
+      const sizes = maps && [lamp, sky].map(l => l.shadow.mapSize.x);
+      const remap = list => [lamp, sky].forEach((l, i) => { l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.mapSize.set(list[i], list[i]); });
+      if (maps) remap(maps);
       const w = size, h = Math.round(w * depth / width), from = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }), total = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false }), out = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
       const c = new THREE.Color(color), k = Math.PI / (MAIN_LIGHT + CEILING_LIGHT);
       floor.material = new THREE.MeshLambertMaterial({ map, color: new THREE.Color().setRGB((c.r + SHEEN) * k, (c.g + SHEEN) * k, (c.b + SHEEN) * k, THREE.LinearSRGBColorSpace) });
@@ -105,6 +109,7 @@ export function createLight(renderer, scene, { target, samples, half = [560, 480
       sampleSet(samples).forEach((s, i) => { aim(s); renderer.setRenderTarget(from); renderer.render(scene, above); accumulate(from, total, i === 0); });
       show.uniforms.scale.value = 1 / samples; copy(show, total, out); renderer.setRenderTarget(null);
       for (const m of others) m.colorWrite = m.depthWrite = true;
+      if (maps) remap(sizes);
       from.dispose(); total.dispose(); floor.material.dispose();
       const base = [c.r + SHEEN, c.g + SHEEN, c.b + SHEEN];
       return {
