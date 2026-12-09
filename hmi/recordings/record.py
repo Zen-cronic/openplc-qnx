@@ -3,15 +3,17 @@
 
     qnx/line-up.sh start gate_position
     hmi/recordings/record.py stop-and-start      writes hmi/recordings/stop-and-start.json
+    LEAD_BOXES=4 hmi/recordings/record.py <name>   four boxes diverted before the stop (default 1)
 
-Box 1 is placed and diverted. Box 2 is placed and the runtime is terminated before the box reaches the arrival beam, so
-the restarted program sees it arrive. Then Start, and box 2 is diverted. Every state document is kept as it was sent, in
+Box 1 is placed and diverted (or the first LEAD_BOXES boxes, one after another). The next box is placed and the runtime is terminated before the box reaches the arrival beam, so
+the restarted program sees it arrive. Then Start, and that box is diverted. Every state document is kept as it was sent, in
 one connection without gaps, with its arrival time. The script stops with an error if the line did anything else.
 """
-import datetime, json, pathlib, subprocess, sys, threading, time, urllib.request
+import datetime, json, os, pathlib, subprocess, sys, threading, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WAIT_BEFORE_START_S, TAIL_S = 4.0, 3.5
+LEAD_BOXES = int(os.environ.get('LEAD_BOXES', '1'))
 
 
 def target(command):
@@ -55,10 +57,13 @@ def main():
     started = datetime.datetime.now().astimezone()
     listener = threading.Thread(target=listen, daemon=True); listener.start()
     wait('the line running with no box on it', lambda d: d['belt']['running'] and d['supervisor']['state'] == 'OK' and not any(b['lane'] == 'belt' for b in d['boxes']))
-    first = max([b['id'] for b in docs[-1]['boxes']], default=0) + 1
-    time.sleep(1.0); send('box')
-    wait(f'box {first} diverted', lambda d: result(d, first) == 'diverted')
-    time.sleep(1.6)
+    lead = max([b['id'] for b in docs[-1]['boxes']], default=0) + 1
+    time.sleep(1.0)
+    for box in range(lead, lead + LEAD_BOXES):
+        send('box')
+        wait(f'box {box} diverted', lambda d: result(d, box) == 'diverted')
+        time.sleep(1.6)
+    first = lead + LEAD_BOXES - 1
     before_beam_mm = -config['box_start_mm']
     delay = max(0.03, (before_beam_mm - 14) / config['nominal_speed_mm_s'] - 0.02)   # stop about 14 mm before the beam
     terminated = target(f'echo box > /dev/plc; sleep {delay:.3f}; bin/linekill --brief')
