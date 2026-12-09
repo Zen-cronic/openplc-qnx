@@ -85,6 +85,8 @@
     // No process ids or device paths on screen
     out = out.replace(/\s*\(pid \d+\)/g, '').replace(/Runtime's link to \/dev\/plc closed/g, 'Controller software stopped').replace(/link to \/dev\/plc closed/g, 'Controller software stopped');
     out = out.replace(/Runtime stopped \(signal 9\)/g, 'Runtime terminated').replace(/\s*\(signal \d+\)/g, '');
+    // Recordings made before the rename say "gate home". The screen calls that position "closed" everywhere.
+    out = out.replace(/\bgate home\b/g, 'gate closed');
     // A restart brings the runtime back, not the belt: the belt stays stopped until an operator presses Start.
     // Never "restarted" on its own, which reads as the machine starting by itself.
     out = out.replace(/^Runtime restarted \(restart \d+\)\.?$/i, 'Runtime starting again. Belt stays stopped.');
@@ -311,8 +313,8 @@
       // The plant makes the outputs safe the moment the runtime's I/O link closes, before the supervisor reacts
       const closed = /link/i.test(f.supervisor.last_event || '') || recentEvent(f, /link to \/dev\/plc closed|link closed/i, 15000);
       return closed
-        ? { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The plant turned the motor off and sent the gate home at once.', short: 'Controller software stopped. Motor off, gate home.' }
-        : { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The supervisor turned the motor off and sent the gate home.', short: 'Runtime stopped. Motor off, gate home.' };
+        ? { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The plant turned the motor off and closed the gate at once.', short: 'Controller software stopped. Motor off, gate closed.' }
+        : { level: 'alarm', tag: 'Outputs safe', text: 'The PLC runtime stopped. The supervisor turned the motor off and closed the gate.', short: 'Runtime stopped. Motor off, gate closed.' };
     }
     if (f.plc.state === 'FAULT') return { level: 'alarm', tag: 'PLC fault', text: 'The PLC runtime stopped responding.', short: 'Runtime not responding' };
     if (f.supervisor.state === 'RESTARTING') return { level: 'warn', tag: 'Restarting', text: 'The supervisor is starting the runtime again. Outputs stay safe until it runs.', short: 'Restarting the runtime' };

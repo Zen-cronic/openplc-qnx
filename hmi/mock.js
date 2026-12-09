@@ -58,9 +58,9 @@
       }
       if (at(t, S.killAt)) {
         // The plant makes the outputs safe when the runtime's I/O link closes, then the supervisor reacts
-        ev(t, "Runtime's link to /dev/plc closed (pid 4211). Motor off, gate home.");
+        ev(t, "Runtime's link to /dev/plc closed (pid 4211). Motor off, gate closed.");
         ev(t + 0.001, 'Outputs held safe until Start.');
-        ev(t + 0.05, 'Runtime stopped (signal 9). Motor off, gate home.');
+        ev(t + 0.05, 'Runtime stopped (signal 9). Motor off, gate closed.');
         lastEvent = 'runtime closed its I/O link: outputs safe';
         gateCmd = 'home'; gateUntil = -1;
       }
