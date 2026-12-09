@@ -90,7 +90,7 @@ function trendChart(replay, rows) {
 // How a replay plays: its loop, and its speed when slower than real
 function playLine(r) {
   const loop = r.loop_ms / 1000, l = `${loop < 10 ? loop.toFixed(1) : Math.round(loop)} s`;
-  return r.rate === 1 ? `Plays in a ${l} loop.` : `Plays at ${RATE_WORDS[r.rate] ?? `${r.rate} times`} real speed, in a ${l} loop.`;
+  return r.rate === 1 ? `Plays in a loop of ${l}.` : `Plays at ${RATE_WORDS[r.rate] ?? `${r.rate} times`} real speed, in a loop of ${l}.`;
 }
 
 // One label per machine: its name over the whole floor, and the program, its author and what it is doing when the
