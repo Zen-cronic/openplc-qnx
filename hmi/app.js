@@ -290,6 +290,16 @@
 
   const recentEvent = (f, re, ms) => eventList.some(e => f.t_ms - e.t_ms < ms && re.test(e.text));
 
+  // A program change pauses the scan for well under a second, too short to read. After it ends the banner keeps a
+  // short note for SWITCH_HOLD_MS, in the past tense because the change is over. A newer box result or any
+  // other state ends it sooner.
+  const SWITCH_HOLD_MS = 3000;
+  function justSwitched(f) {
+    if (!lastSwitch || f.t_ms < lastSwitch.t_ms || f.t_ms - lastSwitch.t_ms >= SWITCH_HOLD_MS) return false;
+    if (lastResult && lastResult.t_ms > lastSwitch.t_ms) return false;
+    return f.plc.state === 'RUNNING' && f.supervisor.state === 'OK';
+  }
+
   function alarmFor(f, stale, b) {
     if (stale) return { level: 'stale', tag: 'No data', text: `No update from the controller since ${clock(f ? f.t_ms : null)}. Values shown are out of date.`, short: 'No update from the controller' };
     if (!f) return { level: 'none', tag: 'Status', text: 'Connecting to the controller', short: 'Connecting' };
@@ -309,7 +319,14 @@
     if (f.plc.state === 'STOPPED') return f.belt.running
       ? { level: 'info', tag: 'PLC paused', text: 'The PLC paused its program. The outputs keep their last values, so the belt keeps moving.', short: 'PLC paused. Belt keeps moving.' }
       : { level: 'info', tag: 'PLC stopped', text: 'The PLC stopped its program. The belt is stopped.', short: 'PLC stopped. Belt stopped.' };
-    if (b === 'missed') {
+    if (justSwitched(f)) {
+      const name = progName(lastSwitch.to).toLowerCase();
+      return lastSwitch.beltKept && f.belt.running
+        ? { level: 'info', tag: 'Program changed', text: `Now running ${name}. The outputs kept their last values during the change, so the belt kept moving.`, short: 'Program changed. Belt kept moving.' }
+        : { level: 'info', tag: 'Program changed', text: `Now running ${name}. The belt stopped during the change.`, short: 'Program changed. Belt stopped.' };
+    }
+    // A miss under the old program is not news once the program has changed
+    if (b === 'missed' && !(lastSwitch && lastSwitch.t_ms > lastResult.t_ms)) {
       const h = history.get(lastResult.id);
       return { level: 'warn', tag: 'Box missed', text: `Box ${h.id} missed the gate. The gate opened ${offBy(h.fired - layout.gate_mm)}.`, short: `Box ${h.id} missed. Gate opened ${offBy(h.fired - layout.gate_mm)}.` };
     }

@@ -41,7 +41,7 @@ function storyOf(s) {
   return { stop, back, start, stopAt: since(stop), backAt: since(back), startAt: since(start) };
 }
 
-const AFTER_START_MS = 5000, RESULT_MS = 2500;
+const AFTER_START_MS = 5000, RESULT_MS = 2500, CHANGED_MS = 3000;
 function wordsFor(s) {
   const moment = momentOf(s), story = storyOf(s), out = { moment, level: 'none', word: '', line: '', steps: [], miss: null };
   const stopStep = [story.stopAt, 'Controller stopped. Outputs safe.'], backStep = [story.backAt, 'Controller back. Belt stays stopped.'];
@@ -52,7 +52,13 @@ function wordsFor(s) {
   } else if (moment === 'running') {
     const last = s.boxes.filter(b => b.fired_at_mm != null && b.result !== 'pending').at(-1);
     out.word = 'Running'; out.line = s.belt.running ? 'The belt is moving.' : 'The belt is stopped.';
+    // The pause for a program change is too short to read, so its note stays for CHANGED_MS after it ends, in the past
+    // tense. The plant's own event says whether the belt kept moving. A newer box result ends it sooner.
+    const changed = [...s.events].reverse().find(e => /^Program changed\./.test(e.text));
+    const recentChange = changed && s.t_ms >= changed.t_ms && s.t_ms - changed.t_ms < CHANGED_MS
+      && !s.events.some(e => e.t_ms > changed.t_ms && /^Box \d+ (diverted|missed|passed)/.test(e.text));
     if (story.start && s.t_ms - story.start.t_ms < AFTER_START_MS) Object.assign(out, { line: '', steps: [stopStep, backStep, [story.startAt, 'Start pressed. Belt running.']] });
+    else if (recentChange) out.line = /belt kept moving/i.test(changed.text) && s.belt.running ? 'Program changed. Belt kept moving.' : 'Program changed.';
     else if (last && last.result === 'missed') {
       const off = Math.round(last.fired_at_mm - cfg.sensor_to_gate_mm);
       Object.assign(out, { level: 'warn', word: `Box ${last.id} missed`, line: `The gate opened ${Math.abs(off)} mm too ${off < 0 ? 'early' : 'late'}.`, miss: last.fired_at_mm });

@@ -33,6 +33,8 @@ Options work in the query string (`?scan=ontime`) or the hash (`#scan=ontime`). 
 
 Simulated run, in seconds: box 1 misses at 3.05, program switch 5.0 to 5.6 (scan paused, outputs held, belt keeps moving), box 2 diverted at 9.35 (+5 mm), runtime killed at 12.0, restart at 15.0, outputs held for Start 16.2 to 19.2, box 3 diverted at 20.75 (+10 mm).
 
+A program change pauses the scan for well under a second, too short to read. After it ends, the banner on both screens keeps "Program changed. Belt kept moving." for 3 s, in the past tense because the change is over (or "Program changed. Belt stopped." if the belt was seen to stop). A newer box result or any other state ends the note sooner. A box missed under the old program does not come back to the banner after the change.
+
 ## Stable selectors
 
 These hooks stay fixed for tests and screenshots.
