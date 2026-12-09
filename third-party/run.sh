@@ -7,6 +7,8 @@
 #   HOST=0            skip the same run on this machine's build of the runtime
 #   OUT=<file>        where the result goes    default: build/third-party/result.txt
 #   TP_TARGET_DIR     working folder on the target    default: /data/third-party
+#   KEEP_REC=<folder> also copy the QNX recordings there (<program>.rec, every output at every scan),
+#                     with run.txt, the result's first lines. The next run deletes build/third-party.
 #
 # Takes about 15 minutes: one program has a 10-minute timer. Stop the line
 # first: both use the runtime's control socket.
@@ -151,4 +153,10 @@ echo "compiler   OpenPLC Editor v4.4.0 command line, then q++"
 cat "$W/body.txt"
 } > "$OUT"
 cat "$OUT"
+if [ -n "${KEEP_REC:-}" ]; then
+    mkdir -p "$KEEP_REC"
+    cp "$W"/qnx/rec/*.rec "$KEEP_REC/"
+    sed -n '1,/^compiler/p' "$OUT" > "$KEEP_REC/run.txt"
+    echo "recordings kept in $KEEP_REC"
+fi
 [ "$right" = "$tried" ] && [ "$caught" = "${#CONTROLS[@]}" ]
