@@ -178,7 +178,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.width, FLOOR.depth), null); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
   floor.position.set(FLOOR.x, 0, FLOOR.z); scene.add(floor);
   const marks = floorMarks(T);
-  const baked = light.bakeFloor(floor, T.page, { ...FLOOR, map: marks, size: 4096, samples: 160 });
+  const baked = light.bakeFloor(floor, T.page, { ...FLOOR, map: marks, size: 4096, samples: 160, maps: [8192, 4096] });
   floor.material = new THREE.MeshBasicMaterial({ map: baked.map }); scene.background = baked.background;
   // Before the opening has built the machines, the floor shows no shadows: a plain copy fades out over the baked one
   const plain = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ map: marks, color: baked.background, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
@@ -227,14 +227,19 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
     const w = mach.group.localToWorld(new THREE.Vector3(mach.look.x, mach.look.y ?? 900, mach.look.z));
     VIEWS[mach.program] = view(w.toArray(), mach.look.az ?? -22, mach.look.el ?? 30, mach.look.d, -40);
   }
+  // On a tall screen the frame fits the width, so the whole floor turns its long side up the screen and the closer views
+  // come nearer
+  const TALL = { floor: view([-1800, 0, -1400], 78, 56, 37000, 0) };
+  let tall = false;
+  const viewFor = v => tall ? TALL[v] ?? { ...VIEWS[v], d: VIEWS[v].d * 0.8, dy: VIEWS[v].dy - 260 } : VIEWS[v];
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 400, 120000);
   let current = 'floor', cam = structuredClone(VIEWS.floor), camFrom = cam, camK = 1, camMs = CAMERA_MS;
-  let w = 0, h = 0, cssW = 0, cssH = 0, full = [FRAME_W, FRAME_H], dirty = true;
+  let w = 0, h = 0, cssW = 0, cssH = 0, full = [FRAME_W, FRAME_H], dirty = true, pixels = 1;
   const shift = (dx, dy) => camera.setViewOffset(full[0], full[1], dx * full[0] / w, cam.dy + dy * full[1] / h, full[0], full[1]);
   function aimCamera(dt) {
     const moving = camK < 1;
     if (moving) {
-      camK = Math.min(1, camK + dt / camMs); const k = easeInOut(camK), b = VIEWS[current];
+      camK = Math.min(1, camK + dt / camMs); const k = easeInOut(camK), b = viewFor(current);
       cam = { t: camFrom.t.map((v, i) => mix(v, b.t[i], k)) };
       // Distance changes by ratio, so a long pull back doesn't rush the close end
       cam.d = camFrom.d * (b.d / camFrom.d) ** k;
@@ -247,10 +252,11 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
     return moving;
   }
   function resize() {
-    if (innerWidth === cssW && innerHeight === cssH) return;
-    cssW = innerWidth; cssH = innerHeight;
+    if (innerWidth === cssW && innerHeight === cssH && !resize.again) return;
+    cssW = innerWidth; cssH = innerHeight; resize.again = false;
+    if (tall !== cssH > cssW) { tall = cssH > cssW; cam = structuredClone(viewFor(current)); camK = 1; }
     full = cssW / cssH > FRAME_W / FRAME_H ? [FRAME_H * cssW / cssH, FRAME_H] : [FRAME_W, FRAME_W * cssH / cssW];
-    const k = Math.min(devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (cssW * cssH))); w = Math.max(1, Math.round(cssW * k)); h = Math.max(1, Math.round(cssH * k));
+    const k = Math.min(devicePixelRatio || 1, Math.sqrt(MAX_PIXELS * pixels / (cssW * cssH))); w = Math.max(1, Math.round(cssW * k)); h = Math.max(1, Math.round(cssH * k));
     renderer.setSize(w, h, false); light.resize(w, h); dirty = true;
   }
 
@@ -262,7 +268,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
     renderer, light, machines, views: Object.keys(VIEWS), buildEnd,
     get view() { return current; },
     get settled() { return camK >= 1; },
-    setView(v, ms = CAMERA_MS) { if (v === current || !VIEWS[v]) return; current = v; camFrom = cam; camK = 0; camMs = ms; if (reduced || ms <= 0) { cam = structuredClone(VIEWS[v]); camK = 1; } dirty = true; },
+    setView(v, ms = CAMERA_MS) { if (v === current || !VIEWS[v]) return; current = v; camFrom = cam; camK = 0; camMs = ms; if (reduced || ms <= 0) { cam = structuredClone(viewFor(v)); camK = 1; } dirty = true; },
     clear() { line.clear(); dirty = true; },
     // hero: conveyor 1's feed view or null. look: outline colour and miss from its words. t: ms since the start.
     draw(hero, look, t, dt) {
@@ -294,5 +300,8 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
       return { x: (p.x + 1) / 2 * cssW, y: (1 - p.y) / 2 * cssH, behind: p.z > 1 };
     },
     invalidate() { dirty = true; },
+    // A slower graphics chip draws fewer pixels rather than fewer frames: share of the full count, 0.6 to 1
+    get pixels() { return pixels; },
+    set pixels(k) { k = Math.min(1, Math.max(0.6, k)); if (k === pixels) return; pixels = k; resize.again = true; dirty = true; },
   };
 }

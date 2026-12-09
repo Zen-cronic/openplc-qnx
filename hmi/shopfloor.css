@@ -52,8 +52,14 @@
 /* Conveyor 1's plate carries its state, in the state's colour */
 .mtag[data-part="line"][data-level="alarm"] h2 { background: var(--alarm); color: var(--on-alarm); border-radius: calc(4 * var(--u)); }
 .mtag[data-part="line"][data-level="info"] h2 { background: var(--info); color: var(--on-info); border-radius: calc(4 * var(--u)); }
-/* On a phone only conveyor 1 and its controller keep a label */
-#plant3d.floor[data-layout="tall"] .mtag:not([data-part="line"]):not([data-part="controller"]) { display: none; }
+/* On a phone only conveyor 1 and its controller keep a name plate. A machine's card still opens, full width under the
+   top plate, in larger words. */
+#plant3d.floor[data-layout="tall"] .mtag:not([data-part="line"]):not([data-part="controller"]):not([data-open]) { display: none; }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] { left: calc(40 * var(--u)); right: calc(40 * var(--u)); top: calc(240 * var(--u)); max-width: none; }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] h2 { font-size: calc(56 * var(--u)); }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] .mtag-body { font-size: calc(34 * var(--u)); }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] .mtag-values { font-size: calc(36 * var(--u)); }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] .trend { width: 100%; }
 
 /* What is drawn rather than recorded, and the outputs chart for machines that stand still */
 .mtag .drawn { color: var(--muted); }

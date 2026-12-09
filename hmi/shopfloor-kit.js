@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { textTexture } from './plant3d-machine.js';
 
 export const QUARTER = Math.PI / 2;
-export const block = (x, y, z, r = 4, seg = 2) => new RoundedBoxGeometry(x, y, z, seg, Math.min(r, x / 2.01, y / 2.01, z / 2.01));
+export const block = (x, y, z, r = 4, seg = 1) => new RoundedBoxGeometry(x, y, z, seg, Math.min(r, x / 2.01, y / 2.01, z / 2.01));
 export const rod = (r, h, n = 24) => new THREE.CylinderGeometry(r, r, h, n);
 export const hex = (r, h) => new THREE.CylinderGeometry(r * 0.94, r, h, 6).toNonIndexed();
 export const lathe = (pts, n = 32) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), n);
@@ -119,8 +119,8 @@ export function makeKit(std, T) {
     // Gear motor at the discharge end, with its run lamp
     const DZ = motorSide * (RAIL + 120), DX = len - 20;
     put(block(150, 160, 130, 12, 3), M.drive, DX, AXLE, DZ);
-    put(turned(70, 240, 10), M.drive, DX - 200, AXLE, DZ, 0, 0, QUARTER);
-    for (let i = 0; i < 9; i++) put(turned(78, 6, 2), M.drive, DX - 110 - i * 16, AXLE, DZ, 0, 0, QUARTER);
+    put(turned(70, 240, 10, 24), M.drive, DX - 200, AXLE, DZ, 0, 0, QUARTER);
+    for (let i = 0; i < 9; i++) put(turned(78, 6, 2, 20), M.drive, DX - 110 - i * 16, AXLE, DZ, 0, 0, QUARTER);
     put(turned(80, 70, 12), M.dark, DX - 350, AXLE, DZ, 0, 0, QUARTER);
     put(block(100, 50, 90, 8), M.drive, DX - 200, AXLE + 95, DZ);
     put(cable([[DX - 200, AXLE + 120, DZ], [DX - 260, AXLE + 150, DZ + motorSide * 30], [DX - 400, AXLE + 60, DZ + motorSide * 40], [DX - 420, 10, DZ + motorSide * 50]], 9), M.rubber);

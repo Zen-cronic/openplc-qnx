@@ -3,7 +3,8 @@
 // Conveyor 1 comes from its state documents, as in the 3D view (plant3d-feed.js): a recording of the event stream by
 // default (?replay=<name>), the controller's own stream with ?live=1. Every other machine plays its program's recording
 // (shopfloor-replay.js). Page options: ?film=1 (frame by frame, window.floor.step), ?samples=N, ?view=floor|line|...,
-// ?tour=0 to start on the whole floor without the opening and the tour, ?t=<s> where the conveyor 1 recording starts.
+// ?tour=0 to start on the whole floor without the opening and the tour, ?t=<s> where the conveyor 1 recording starts,
+// ?pixels=<0.6 to 1> to hold the share of pixels drawn instead of lowering it on a slow graphics chip.
 import { openFeed } from './plant3d-feed.js';
 import { createWords } from './plant3d-words.js';
 import { createFloorScene } from './shopfloor-scene.js';
@@ -203,8 +204,15 @@ async function main() {
   }
   window.floor = { step: frame, setView, feed, scene, get t() { return t; } };
   if (film) { frame(0); return; }
-  let last = performance.now();
-  const loop = now => { const dt = now - last; last = now; frame(Math.min(100, dt)); requestAnimationFrame(loop); };
+  // Frame pacing: when a second of frames runs slower than the screen, draw fewer pixels, down to 60 percent
+  // ?pixels=1 holds the full count, for captures
+  if (q.has('pixels')) scene.pixels = Number(q.get('pixels'));
+  let last = performance.now(), slow = 0, frames = 0;
+  const loop = now => {
+    const dt = now - last; last = now; frame(Math.min(100, dt));
+    if (!q.has('pixels') && t > scene.buildEnd + 1000) { frames += 1; if (dt > 20) slow += 1; if (frames === 60) { if (slow > 2) scene.pixels -= 0.1; frames = slow = 0; } }
+    requestAnimationFrame(loop);
+  };
   requestAnimationFrame(loop);
 }
 main();
