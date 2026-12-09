@@ -153,7 +153,7 @@
     el('line', { x1: -12, y1: Y.railTop, x2: xEnd + 12, y2: Y.railTop, class: 'rail' }, svg);
     el('line', { x1: -12, y1: Y.railBot, x2: chuteX, y2: Y.railBot, class: 'rail' }, svg);
     el('line', { x1: chuteX + 150, y1: Y.railBot, x2: xEnd + 12, y2: Y.railBot, class: 'rail' }, svg);
-    text(xBeam + 30, Y.railBot + 28, 'Belt runs left to right', 't-label', svg, 'start');
+    parts.runLabel = text(xBeam + 30, Y.railBot + 28, 'Belt runs left to right', 't-label', svg, 'start');
     parts.safe = el('rect', { x: 0, y: Y.beltTop, width: xEnd, height: Y.beltBot - Y.beltTop, class: 'safe-cover', visibility: 'hidden' }, svg);
 
     // Divert window on the belt: the box's leading edge must be here while the gate is open
@@ -179,10 +179,12 @@
     el('line', { x1: px, y1: py, x2: px + 108, y2: py, class: 'paddle' }, parts.paddle);
     el('circle', { cx: px, cy: py, r: 7, class: 'pivot' }, svg);
 
-    // Safe-state plate
+    // Safe-state plate, under the belt between the arrival beam and the chute, so a box stopped anywhere on the belt
+    // stays in view. It takes the place of the direction label, and uses the banner's words.
     parts.safePlate = el('g', { visibility: 'hidden' }, svg);
-    el('rect', { x: xEnd / 2 - 200, y: Y.mid - 24, width: 330, height: 48, class: 'safe-plate', rx: 2 }, parts.safePlate);
-    text(xEnd / 2 - 35, Y.mid + 10, 'BELT OFF, GATE CLOSED', 'safe-word', parts.safePlate);
+    const plateW = Math.min(400, chuteX - 12), plateX = chuteX - 12 - plateW, plateY = Y.railBot + 28;
+    el('rect', { x: plateX, y: plateY, width: plateW, height: 48, class: 'safe-plate', rx: 2 }, parts.safePlate);
+    text(plateX + plateW / 2, plateY + 34, 'MOTOR OFF, GATE CLOSED', 'safe-word', parts.safePlate);
 
     // Ruler: mm past the arrival beam
     const r = el('g', {}, svg);
@@ -389,6 +391,7 @@
     const safe = f.supervisor.state === 'SAFE_STATE' && !waiting;
     parts.safe.setAttribute('visibility', safe ? 'visible' : 'hidden');
     parts.safePlate.setAttribute('visibility', safe ? 'visible' : 'hidden');
+    parts.runLabel.setAttribute('visibility', safe ? 'hidden' : 'visible');
     drawBoxes(f);
 
     // Latest box with a gate opening drives the marker and the verdict
