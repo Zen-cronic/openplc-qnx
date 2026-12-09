@@ -1,0 +1,37 @@
+# Garage door: up and down interlocked, limits stop it, and a new close needs every button released first ("ready").
+in  open_pb %IX0.0
+in  close_pb %IX0.1
+in  stob_pb %IX0.2
+in  top_limit %MX0.0
+in  bottom_limit %MX0.1
+in  remote_open %MX0.2
+out motor_up %QX0.0
+out motor_down %QX0.1
+out open_lamp %QX0.2
+out shut_lamp %QX0.3
+out ajar_lamp %QX0.4
+at 0    | bottom_limit=1         | motor_up=0 motor_down=0 open_lamp=0 shut_lamp=1 ajar_lamp=0
+at 200  | open_pb=1              | motor_up=1
+at 300  | open_pb=0              |                          # holds
+at 600  | bottom_limit=0         | shut_lamp=0 ajar_lamp=1
+at 1000 | close_pb=1             |                          # going up: not ready, so no down
+at 1100 | close_pb=0             |
+at 1600 | top_limit=1            | motor_up=0 open_lamp=1 ajar_lamp=0   # ready is set again in this scan
+at 2000 | close_pb=1             | motor_down=1
+at 2100 | close_pb=0             |                          # holds
+at 2300 | top_limit=0            | open_lamp=0 ajar_lamp=1
+at 2600 | open_pb=1              |                          # going down: up is blocked
+at 2700 | open_pb=0              |
+at 3000 | stob_pb=1              | motor_down=0
+at 3100 | stob_pb=0 close_pb=1   |                          # not ready: close was pressed before all buttons were up
+at 3300 | close_pb=0             |                          # ready is set
+at 3400 | close_pb=1             | motor_down=1
+at 3500 | close_pb=0             |
+at 3900 | bottom_limit=1         | motor_down=0 shut_lamp=1 ajar_lamp=0
+at 4200 | remote_open=1          | motor_up=1
+at 4300 | remote_open=0          |
+at 4500 | stob_pb=1              | motor_up=0
+at 4600 | stob_pb=0              |
+at 4700 | remote_open=1 top_limit=1 | open_lamp=1           # top limit blocks up
+at 4800 | remote_open=0 top_limit=0 | open_lamp=0
+end 5000

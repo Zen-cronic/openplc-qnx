@@ -1,0 +1,28 @@
+# Conveyor with a 3 s start warning: horn first, then the motor; stop cancels either.
+# Warning_ET_ms is the timer's elapsed time, written by the program at a memory address for a screen.
+in  CMD_Start %MW100
+in  CMD_Stop %MW101
+out Motor %QX10.0
+out Run_Lamp %QX10.1
+out Run_Permit %QX10.2
+out Warning_Horn %QX10.3
+out Warning_ET_ms %MW110
+at 0    |                         | Motor=0 Run_Lamp=0 Run_Permit=1 Warning_Horn=0 Warning_ET_ms=0
+at 1000 | CMD_Start=1             | Warning_Horn=1 Warning_ET_ms=20k
+at 1100 | CMD_Start=0             |                                    # the request is latched
+at 2000 | CMD_Stop=1              | Run_Permit=0 Warning_Horn=0 Warning_ET_ms=0
+at 2200 | CMD_Stop=0              | Run_Permit=1
+at 3000 | CMD_Start=1             | Warning_Horn=1 Warning_ET_ms=20k
+at 6000 |                         | Motor=1 Run_Lamp=1 Warning_Horn=0 Warning_ET_ms=3000
+at 6020 |                         | Warning_ET_ms=0                    # the running motor drops the request
+at 6500 | CMD_Start=0             |
+at 7000 | CMD_Start=1             |
+at 7100 | CMD_Start=0             |
+at 8000 | CMD_Stop=1              | Motor=0 Run_Lamp=0 Run_Permit=0
+at 8100 | CMD_Start=1             |
+at 8300 | CMD_Stop=0              | Run_Permit=1 Warning_Horn=1 Warning_ET_ms=20k   # start is still asked for
+at 9000 | CMD_Stop=5              | Run_Permit=0 Warning_Horn=0 Warning_ET_ms=0     # any value but 0 stops
+at 9100 | CMD_Start=2             |
+at 9200 | CMD_Stop=0              | Run_Permit=1                       # only 1 starts
+at 9500 | CMD_Start=0             |
+end 10000

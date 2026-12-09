@@ -1,0 +1,42 @@
+# Sorting conveyor: three belts on one start/stop, and a reject pusher timed from the vision result.
+in  START_PB %IX0.0
+in  STOP_PB %IX0.1
+in  E_STOP %IX0.2
+in  ENTRY_SEN %IX0.3
+in  EXIT_SEN %IX0.6
+in  VISION_REJECT_FLAG %QX0.3
+in  VISION_HEARTBEAT %QX0.4
+out CONV_MOTOR_1 %QX0.0
+out CONV_MOTOR_2 %QX0.5
+out CONV_MOTOR_3 %QX0.6
+out REJECT_SOL %QX0.1
+out FAULT_LAMP %QX0.2
+at 0     |                        | CONV_MOTOR_1=0 CONV_MOTOR_2=0 CONV_MOTOR_3=0 REJECT_SOL=0 FAULT_LAMP=0
+at 200   | START_PB=1             | CONV_MOTOR_1=1 CONV_MOTOR_2=1 CONV_MOTOR_3=1
+at 300   | START_PB=0             |
+at 1000  | ENTRY_SEN=1            |                   # object present
+at 1200  | ENTRY_SEN=0            |                   # TOF 6 s: present until 7200
+at 2000  | VISION_REJECT_FLAG=1   |                   # TON 4 s starts
+at 6000  |                        | REJECT_SOL=1
+at 7200  |                        |                   # object gone, TON drops, TOF 5 s starts
+at 8000  | VISION_REJECT_FLAG=0   |
+at 12200 |                        | REJECT_SOL=0      # 7200 + 5000
+at 13000 | ENTRY_SEN=1            |
+at 13200 | ENTRY_SEN=0            |                   # present until 19200
+at 14000 | VISION_REJECT_FLAG=1   |
+at 17000 | VISION_REJECT_FLAG=0   |                   # only 3 s: no reject
+at 17500 | VISION_HEARTBEAT=1     |                   # feeds an internal flag only
+at 17600 | VISION_HEARTBEAT=0     |
+at 17700 | EXIT_SEN=1             |                   # no rung reads it
+at 17800 | EXIT_SEN=0             |
+at 18000 | STOP_PB=1              | CONV_MOTOR_1=0 CONV_MOTOR_2=0 CONV_MOTOR_3=0
+at 18100 | STOP_PB=0              |
+at 18300 | START_PB=1             | CONV_MOTOR_1=1 CONV_MOTOR_2=1 CONV_MOTOR_3=1
+at 18400 | START_PB=0             |
+at 18600 | E_STOP=1               | CONV_MOTOR_1=0 CONV_MOTOR_2=0 CONV_MOTOR_3=0 FAULT_LAMP=1
+at 18700 | START_PB=1             |                   # no start during the emergency stop
+at 18800 | START_PB=0             |
+at 18900 | E_STOP=0               | FAULT_LAMP=0      # no restart by itself
+at 19500 | VISION_REJECT_FLAG=1   |                   # reject with no object: nothing
+at 24000 | VISION_REJECT_FLAG=0   |
+end 24500

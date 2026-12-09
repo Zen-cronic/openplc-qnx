@@ -1,0 +1,49 @@
+# Box packaging: start held 3 s, then belt 1 runs except while filling (10 s) or pushing (5 s); belt 2 runs 10 minutes after a push.
+# The belt 1 rung comes before the filling and actuator rungs, so it follows them one scan (20 ms) later.
+in  Start_Button %IX0.0
+in  Stop_Button %IX0.1
+in  Emergency_Stop_Button %IX0.2
+in  P_Sensor %IX0.3
+in  C_Sensor %IX0.4
+in  Semi_Filled %IX0.5
+out LED %QX0.0
+out Motor_1 %QX0.1
+out Motor_2 %QX0.2
+out Linear_actuator %QX0.3
+out Filling_Process %QX0.4
+at 0      |                          | LED=0 Motor_1=0 Motor_2=0 Linear_actuator=0 Filling_Process=0
+at 200    | Start_Button=1           |
+at 2000   | Start_Button=0           |                      # let go before 3 s: nothing
+at 2500   | Start_Button=1           |
+at 5500   |                          | LED=1 Motor_1=1
+at 5600   | Start_Button=0           |                      # LED holds the timer's input
+at 7000   | P_Sensor=1               | Filling_Process=1
+at 7020   |                          | Motor_1=0
+at 7200   | P_Sensor=0               |
+at 17000  |                          | Filling_Process=0    # 10 s
+at 17020  |                          | Motor_1=1
+at 18000  | C_Sensor=1               |                      # camera alone: nothing
+at 18200  | Semi_Filled=1            | Linear_actuator=1 Motor_2=1
+at 18220  |                          | Motor_1=0
+at 18400  | C_Sensor=0 Semi_Filled=0 |
+at 23200  |                          | Linear_actuator=0    # 5 s
+at 23220  |                          | Motor_1=1
+at 25000  | P_Sensor=1 Stop_Button=1 | LED=0 Motor_1=0      # stop also blocks the filling pulse
+at 25200  | Stop_Button=0            | Filling_Process=1    # the sensor is still on
+at 25300  | P_Sensor=0               |
+at 35200  |                          | Filling_Process=0
+at 36000  | Start_Button=1           |
+at 39000  |                          | LED=1 Motor_1=1
+at 39100  | Start_Button=0           |
+at 40000  | Emergency_Stop_Button=1  | LED=0 Motor_1=0
+at 40200  | Start_Button=1           |                      # no start during the emergency stop
+at 43500  | Start_Button=0           |
+at 43600  | Emergency_Stop_Button=0  |
+at 44000  | C_Sensor=1 Semi_Filled=1 | Linear_actuator=1    # belt 2's pulse is running and is not extended
+at 44200  | C_Sensor=0 Semi_Filled=0 |
+at 49000  |                          | Linear_actuator=0
+at 618200 |                          | Motor_2=0            # 18200 + 10 minutes
+at 619000 | C_Sensor=1 Semi_Filled=1 | Linear_actuator=1 Motor_2=1
+at 619200 | C_Sensor=0 Semi_Filled=0 |
+at 624000 |                          | Linear_actuator=0
+end 625000

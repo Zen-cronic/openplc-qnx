@@ -1,0 +1,29 @@
+# Traffic light with a pedestrian button: green 10 s at least and 30 s at most, yellow 3 s, red 8 s.
+# Each timer rung comes before the rung that changes the stage, so a timer starts one scan (20 ms) after its stage.
+in  S1 %IX0.0
+in  SA1 %IX0.1
+out H1 %QX0.0
+out H2 %QX0.1
+out H3 %QX0.2
+out H4 %QX0.3
+at 0     |        | H1=0 H2=0 H3=1 H4=0    # first scan goes to green
+at 30020 |        | H2=1 H3=0              # nobody asked: 30 s maximum, from 20
+at 33040 |        | H1=1 H2=0 H4=1         # yellow 3 s, from 30040
+at 41060 |        | H1=0 H3=1 H4=0         # red 8 s, from 33060
+at 45000 | S1=1   |                        # asked early: waits for the 10 s minimum
+at 45100 | S1=0   |
+at 51080 |        | H2=1 H3=0              # 10 s from 41080
+at 54100 |        | H1=1 H2=0 H4=1         # 3 s from 51100
+at 62120 |        | H1=0 H3=1 H4=0         # 8 s from 54120; the request was cleared
+at 63000 | SA1=1  |                        # night mode: declared, but no rung reads it
+at 70000 | SA1=0  |
+at 75000 | S1=1   |                        # asked after the minimum (72140): remembered in this scan,
+at 75020 |        | H2=1 H3=0              # acted on in the next
+at 75100 | S1=0   |
+at 78040 |        | H1=1 H2=0 H4=1         # 3 s from 75040
+at 80000 | S1=1   |                        # asked during red: remembered
+at 80100 | S1=0   |
+at 86060 |        | H1=0 H3=1 H4=0         # 8 s from 78060
+at 96080 |        | H2=1 H3=0              # minimum green, 10 s from 86080
+at 99100 |        | H1=1 H2=0 H4=1         # 3 s from 96100
+end 100000

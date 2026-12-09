@@ -1,0 +1,39 @@
+# Every licensed repository found with an Editor v4 project (36), and what the rule in docs/third-party-programs.md made of it.
+# Judged on 2026-12-08 at each repository's default branch, before anything was compiled.
+# repository	licence	projects	verdict	reason
+alokhom/TrafficLights-PLC-with-OpenPLC-e4.1.4	MIT	1	out	point 5: no input
+Autonomy-Logic/openplc-editor	GPL-3.0	8	out	point 4: the OpenPLC project
+Autonomy-Logic/openplc-runtime	GPL-3.0	1	out	point 4: the OpenPLC project
+Basil-Saad/openplc-ladder-logic-exercises	MIT	10	chosen	exercise 09, sequential motor startup: the largest of the set that names a machine (08 is larger but blinks a light)
+chutrunganh/Security-on-Siemens-S7-protocol	Apache-2.0	1	chosen	centrifuge
+C-White-1/TwinForge	MIT	24	out	point 4: reference and generated fixtures of a conversion tool
+Dhruv-patel-17/Automatic-Sorting	MIT	1	chosen	sorting conveyor
+dman4703/plc-fuzzing	MIT	1	out	point 4: a fuzzer's test project
+fiilipe-sh/openplc-structured-text-projects	MIT	1	out	point 5: no located input or output
+Gattex11/IndustrialFactorySimulator	MIT	7	chosen	conveyor start with warning horn: the largest of its seven
+gigimcc4/PLC-yolo-garagedoor	MIT	1	chosen	garage door
+jerome-dev26/openplc-modbus-sensor-lab	MIT	1	out	point 5: no input
+jhubb88/ot-ics-lab	MIT	1	out	point 5: no input (the tank is simulated inside the program)
+JuniorAndChill/ICS_Rail_Testbed	MIT	1	out	point 5: the only rung is empty, so the program reads no input and sets no output
+JW-Control/jwplc-sim	GPL-3.0 (course folder: MIT, REUSE.toml)	169	chosen	course lesson 09, traffic light, ladder: the largest with at most 20 rungs (two larger ones have 22 and 24)
+kevin-wiesner/ampelsteuerung	MIT	1	out	point 5: no located input or output
+kevin-wiesner/sps-grundschaltungen	MIT	2	out	point 5: no located input or output
+lfoliveira08/CyberCity	MIT	11	chosen	elevator: the largest of its set
+lfoliveira08/Project-RAILROAD	MIT	1	out	point 5: the only rung is empty; same file as JuniorAndChill/ICS_Rail_Testbed
+ltdi/galileo-plc	GPL-3.0	2	out	point 5: blank templates, no machine
+LudAllinger/ot-feature-reliability-analysis	MIT	1	out	point 5: no input (it writes both of its %MW addresses itself)
+MananShah25/auto-inspection-station	MIT	1	out	point 5: 134 rungs
+mhlucyber/ot-ics-modbus-lab	MIT	1	chosen	tank pump
+midea-ai/SemaPLC	MIT	10	out	point 4: a benchmark set
+MiguelAngelCifuentes/ot-bridge	MIT	1	out	point 5: 172 lines
+miltonmce/openplc-modbus-tcp	MIT	1	out	point 5: 153 lines
+mirulaan/BitmapPLC	GPL-3.0	8	out	point 4: a fork of the OpenPLC Editor
+nbxmike/boilerControl	MIT	2	out	point 5: C++ blocks and an empty program
+nicoladallora/VLSI-SoC2026-SoftPLC-Paper	MIT	4	out	point 5: no located input or output
+nishitojha/Box-Packaging-Plant-PLC-Automation	MIT	1	chosen	box packaging
+njpatter/IND_3210_2026_Spring	MIT	6	out	point 5: no located input or output (its I/O goes through one vendor's hardware blocks)
+solarfiretech/Pallas	Apache-2.0	1	out	point 5: no located input or output
+soligolab/sws	AGPL-3.0	2	out	point 5: no input (its command is a %Q coil)
+Stiven-Gjekaj/IOloom	GPL-3.0	24	out	point 4: built from the OpenPLC Editor
+Synaro7/ligne-automatisee-supervision-scada	MIT	1	out	point 5: no input (its commands are %Q coils)
+Vic-Wele/label-inspection-station	MIT	1	chosen	label inspection station

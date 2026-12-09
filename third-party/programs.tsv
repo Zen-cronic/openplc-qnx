@@ -1,0 +1,11 @@
+# id	repository	commit	project folder	licence	author
+startup	Basil-Saad/openplc-ladder-logic-exercises	e8527a2bdbf6eb8b9adfcf8ea5c76cf3000bdef5	openplc/exercise-09-sequential-motor-startup	MIT	Basil Saad Alqahtani
+sorting	Dhruv-patel-17/Automatic-Sorting	bbd119e74080bddbda14ca8d83f841cb3ae97e2a	.	MIT	Dhruv Patel
+garage	gigimcc4/PLC-yolo-garagedoor	2c08ab176bb514fda83af6ca029d6fb3585cfdb3	.	MIT	Jeanne McClure
+semaforo	JW-Control/jwplc-sim	aaa8b12689b316507c479fec3e180fa8338122be	JWPLC_Aprende/extras/Curso_IEC_61131/3.Secuencias/09.Etapas_un_semaforo/LD	MIT	JW Control
+elevator	lfoliveira08/CyberCity	69d011643f99adeeb6b909a646e7bc5bd9de0388	PLC_Logic/BSH-Elevator/BSH-Elevator-ESP32	MIT	lfoliveira08
+packaging	nishitojha/Box-Packaging-Plant-PLC-Automation	3afbf8db7b9069c1a8ccd0bd6e0b9915a394ece0	.	MIT	nishitojha
+inspection	Vic-Wele/label-inspection-station	f1ca63df9298efa8e76d2db057e592b6f08ab94d	plc/station_plc	MIT	Victor Emma-Wele
+centrifuge	chutrunganh/Security-on-Siemens-S7-protocol	f6a77e953aa8cf53b769dd2e649f46802372d7a7	src/attacks/stuxnet_mitm_sim/plc_server_code	Apache-2.0	Chu Trung Anh
+conveyor	Gattex11/IndustrialFactorySimulator	93bf4581c3a0ee13c663aaa059ab499d9ad122c1	plc/programs/02_start_warning/editor_project	MIT	Gattex11
+tank	mhlucyber/ot-ics-modbus-lab	d6bdd5084fff1cd7d0c22c3d170a92dcf85b7d52	openPLC_DEMO1	MIT	MH.Lu

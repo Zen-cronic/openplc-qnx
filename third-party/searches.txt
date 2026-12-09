@@ -1,0 +1,29 @@
+GitHub searches behind docs/third-party-programs.md, run on 2026-12-08 with the gh command line.
+
+Repository search (gh search repos, first 100 of each):
+  openplc
+  openplc program
+  openplc ladder
+  openplc structured text
+  openplc traffic light
+  openplc tank
+  openplc motor
+  openplc examples
+  openplc project
+  topic:openplc
+  topic:iec-61131-3
+
+Code search (gh api search/code):
+  extension:st END_PROGRAM CONFIGURATION
+  extension:st "AT %QX0.0"
+  extension:st "AT %IX0.0" TON
+  filename:project.json plc-project
+  extension:st "AT %QX" traffic
+  extension:st "AT %QX" tank
+  extension:st "AT %QX" motor
+  extension:st "AT %QX" conveyor
+  extension:st "RESOURCE Res0 ON PLC"
+  filename:project.json "plc-project" instances
+  path:pous/programs extension:ld
+  path:pous/programs extension:st PROGRAM
+  path:devices filename:configuration.json deviceBoard
