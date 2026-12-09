@@ -14,7 +14,8 @@
 #   2. Program change in the same plc_main process to the encoder-position rung
 #      (gate_position), with the outputs held so the belt keeps moving (checked
 #      from outside by sampling the HMI backend through the swap); the next box
-#      is diverted.
+#      is diverted. Then three boxes placed 1.3 s apart, so two are between the
+#      arrival beam and the gate at once: each is diverted on its own gate opening.
 #   3. Kill the runtime: lineplant's /dev/plc close handler forces motor off and
 #      gate home (the supervisor is the second line, after waitpid).
 #   4. The supervisor restarts the runtime; outputs stay safe until Start (still
@@ -71,6 +72,17 @@ run_box() {
 wait_for() {
     for _ in $(seq 1 $(( ${2:-5} * 10 ))); do [ "$(state | jq -r "$1")" = "true" ] && return 0; sleep 0.1; done
     return 1
+}
+# Place n boxes, $2 seconds apart, and wait until the plant has judged them all; prints the first and last id.
+run_boxes() {
+    local n=$1 gap=$2 first last
+    first=$(( $(field '[.boxes[].id] | max // 0') + 1 )); last=$(( first + n - 1 ))
+    for i in $(seq 1 "$n"); do
+        curl -s --max-time 2 -X POST --data box "$API/command" >/dev/null
+        if [ "$i" -lt "$n" ]; then sleep "$gap"; fi
+    done
+    wait_for "[.boxes[] | select(.id >= $first and .id <= $last and .result != \"pending\")] | length == $n" 20 || true
+    echo "$first $last"
 }
 events_since() { state | jq -r --argjson t "$1" '.events[] | select(.t_ms > $t) | "        " + .text'; }
 
@@ -132,6 +144,11 @@ rm -f "$SAMPLES"
 read -r id res < <(run_box)
 events_since "$t"
 check "box $id diverted" "[.boxes[] | select(.id == $id) | .result] == [\"diverted\"]"
+say "  three boxes 1.3 s apart: the second breaks the arrival beam before the first reaches the gate"
+t=$(field .t_ms)
+read -r b1 b3 < <(run_boxes 3 1.3)
+events_since "$t"
+check "boxes $b1 to $b3 diverted, each on its own gate opening" "[.boxes[] | select(.id >= $b1 and .id <= $b3) | select(.result == \"diverted\" and .fired_at_mm != null)] | length == 3"
 
 if [ "$SUP" = 1 ]; then
     echo
