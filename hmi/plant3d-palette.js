@@ -41,16 +41,41 @@ export const FINISH = {
   // Chute, tray and plates
   stainless: { color: '#C0C5C6', roughness: 0.32, metalness: 0.7, reflect: 1.0, why: 'Brushed stainless sheet for the chute and the tray, where boxes slide and land' },
   nameplate: { color: '#D3D7D8', roughness: 0.45, metalness: 0.4, reflect: 0.6, why: 'Anodized aluminium name plate' },
+
+  // The floor view's other machines and the building around them
+  cabinet: { color: '#CBD0CC', roughness: 0.5, metalness: 0, reflect: 0.3, why: 'Floor-standing control cabinet in RAL 7035 light grey, like the small control boxes' },
+  base: { color: '#383E42', roughness: 0.5, metalness: 0.1, reflect: 0.4, why: 'RAL 7016 anthracite machine bases, skids and signal tower bodies' },
+  sheet: { color: '#B7BDBF', roughness: 0.45, metalness: 0.45, reflect: 0.6, why: 'Galvanised sheet steel bins, covers and lift shaft panels' },
+  rackUpright: { color: '#24508C', roughness: 0.5, metalness: 0.1, reflect: 0.4, why: 'RAL 5010 blue pallet-rack uprights, the common rack scheme' },
+  rackBeam: { color: '#D9561C', roughness: 0.5, metalness: 0.1, reflect: 0.4, why: 'RAL 2004 orange rack beams, so a driver sees each load level' },
+  pallet: { color: '#B38E5D', roughness: 0.9, metalness: 0, reflect: 0.15, why: 'Untreated pine pallet boards' },
+  carton: { color: '#B99A70', roughness: 0.85, metalness: 0, reflect: 0.2, why: 'Brown corrugated cartons on the pallets' },
+  rollUpDoor: { color: '#B9C0C3', roughness: 0.4, metalness: 0.6, reflect: 0.7, why: 'Galvanised steel roll-up door slats, left unpainted' },
+  signalHousing: { color: '#F1B000', roughness: 0.5, metalness: 0, reflect: 0.3, why: 'Yellow housing on the aisle crossing light, so it stands out against grey' },
+  protector: { color: '#F1B000', roughness: 0.55, metalness: 0.05, reflect: 0.3, grime: 0.15, why: 'Signal yellow bollards and column protectors, where a forklift could hit' },
+  column: { color: '#5D6569', roughness: 0.55, metalness: 0.2, reflect: 0.4, why: 'Steel building columns in grey primer paint' },
+  wall: { color: '#DCDFDC', roughness: 0.85, metalness: 0, reflect: 0.2, why: 'Grey-white profiled wall cladding' },
+  plinth: { color: '#8E9390', roughness: 0.9, metalness: 0, reflect: 0.2, why: 'The concrete upstand under the cladding' },
+  rooflight: { color: '#E6EAE8', roughness: 0.9, metalness: 0, reflect: 0.2, why: 'Translucent wall-light panels, matt from inside' },
+  concrete: { color: '#A7ABA8', why: 'Sealed grey concrete floor, a colour for the floor texture' },
+  aisleLine: { color: '#E8B710', why: 'Yellow floor paint for vehicle aisles and the crossing' },
+  zoneLine: { color: '#F2F3F1', why: 'White floor paint around machine zones' },
 };
 
 // Finish options the operator is choosing between. Open with ?finish=b or ?finish=c. Removed once one is picked.
 export const OPTIONS = {
   a: {},
-  b: { belt: { ...FINISH.belt, color: '#2C5A43', why: 'Green PVC conveyor belt, the other common cover colour' }, beltMark: { ...FINISH.beltMark, color: '#6E8F7E' } },
+  b: {
+    belt: { ...FINISH.belt, color: '#2C5A43', why: 'Green PVC conveyor belt, the other common cover colour' }, beltMark: { ...FINISH.beltMark, color: '#6E8F7E' },
+    concrete: { ...FINISH.concrete, color: '#B9BDBA', why: 'Pale grey resin floor, as in a food or packing hall' },
+    rackUpright: { ...FINISH.rackUpright, color: '#B9C0C3', roughness: 0.4, metalness: 0.6, reflect: 0.7, why: 'Galvanised rack uprights, common where floors are washed' },
+  },
   c: {
     extrusion: { ...FINISH.extrusion, color: '#CBD0CC', roughness: 0.55, metalness: 0, reflect: 0.3, why: 'Steel frame powder coated RAL 7035 light grey' },
     paddle: { ...FINISH.paddle, color: '#F1B000', roughness: 0.5, metalness: 0, reflect: 0.3, why: 'The swinging paddle in RAL 1003, because it is a pinch point' },
     motor: { ...FINISH.motor, color: '#7D858A', why: 'RAL 7030 stone grey motor paint' },
+    column: { ...FINISH.column, color: '#383E42', why: 'Columns painted RAL 7016 anthracite' },
+    concrete: { ...FINISH.concrete, color: '#989C99', why: 'Darker power-floated concrete, worn in the aisles' },
   },
 };
 
