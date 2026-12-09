@@ -36,7 +36,6 @@ const MOVE_MS = 900, REST_MS = 1300;
 const TOUR = ['garage', 'sorting', 'semaforo', 'packaging', 'tank', 'inspection', 'centrifuge', 'conveyor', 'startup', 'elevator', 'controller', 'line'];
 
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, ...(cls ? { className: cls } : {}) });
-const dateOf = s => { const d = new Date(s.replace(/ ([A-Z]{3,4})$/, '')); return isNaN(d) ? s : d.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }); };
 
 // Conveyor 1's words, as in the 3D view
 let shown = '', look = { outline: null, miss: null }, lineTag = null;
@@ -108,7 +107,7 @@ function machineTags(scene, recs) {
     const r = recs[mach.program], d = r.doc;
     add(mach.program, mach.name, [
       ['who', `Program "${d.program}" by ${d.author}, ${d.licence} licence`],
-      ['when', `Outputs recorded on QNX on ${dateOf(d.recorded)}, in a separate run from Conveyor 1. ${playLine(r)}`],
+      ['when', `Outputs recorded on QNX in a separate run from Conveyor 1. ${playLine(r)}`],
       ...(mach.drawn ? [['drawn', mach.drawn]] : []),
       ...(mach.trend ? [['drawn', 'The machine stands still. Its lamps show the outputs.']] : []),
     ], mach.trend ? trendChart(r, mach.trend) : null);
@@ -139,7 +138,7 @@ async function main() {
     await Promise.all(Object.entries(PROGRAMS_ON_FLOOR).map(async ([id, p]) => { try { recs[id] = replayOf(await loadRecording(id), p); } catch (e) { console.warn(e.message); } }));
   } catch (e) { say({ level: 'none', word: 'Nothing to show', line: `There is ${e.message}.`, steps: [] }); return; }
   $('status-word').closest('.status').dataset.source = feed.recordedAt ? 'recording' : 'live';
-  if (feed.recordedAt) $('recording').textContent = `Recording from ${dateOf(feed.recordedAt)}`;
+  if (feed.recordedAt) $('recording').textContent = 'A recorded run of the controller';
 
   await Promise.all(['600 32px "Barlow Semi Condensed"', '700 96px "Barlow Semi Condensed"', '400 30px "B612"', '700 30px "B612"'].map(f => document.fonts.load(f)));
   let scene = null;
@@ -149,7 +148,7 @@ async function main() {
   const count = Object.keys(recs).length;
   $('credits').replaceChildren(
     el('p', `${count === 10 ? 'Ten' : count} machines replay open-source PLC programs from GitHub. Each card names its author and licence.`),
-    el('p', `Recorded one after another on the QNX virtual machine on ${dateOf(Object.values(recs)[0].doc.recorded)}, and played back in loops. Speeds are drawn. The cabinet runs only Conveyor 1.`));
+    el('p', `Recorded one after another on the QNX virtual machine and played back in loops. Motion is animated. ${feed.recordedAt ? 'Conveyor 1 replays a separate recorded run of the controller.' : 'The controller runs Conveyor 1 live.'}`));
 
   // Camera: a person's choice ends the tour
   // ?tour=off plays the opening and stays on the whole floor

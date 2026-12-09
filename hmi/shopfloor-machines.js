@@ -38,7 +38,7 @@ export function sortingLine(kit, T, G) {
   const fault = lamp(G, T.alarm, ...st.at(-60, 70), { r: 26 });
   flush(G);
   return {
-    name: 'Sorting conveyor', program: 'sorting', drawn: 'Belt speed and pusher travel are drawn. The program only switches them on and off.',
+    name: 'Sorting conveyor', program: 'sorting', drawn: 'Belt and pusher motion is animated. The program only switches them on and off.',
     anchor: new THREE.Vector3(LEN * 1.5, 2150, 0), look: { x: 2800, z: 0, d: 12500 },
     update(sig, dt) {
       let moved = false;
@@ -84,7 +84,7 @@ export function packagingLine(kit, T, G) {
   const led = lamp(G, T.lamp, ...st.at(-60, 70), { r: 26 });
   flush(G);
   return {
-    name: 'Box packaging', program: 'packaging', drawn: 'Belt speed and pusher travel are drawn. The program only switches them on and off.',
+    name: 'Box packaging', program: 'packaging', drawn: 'Belt and pusher motion is animated. The program only switches them on and off.',
     anchor: new THREE.Vector3(FX, 2450, 0), look: { x: 1700, z: 700, d: 9400 },
     update(sig, dt) {
       let moved = belt1.run(sig('Motor_1'), dt);
@@ -134,7 +134,7 @@ export function rollUpDoor(kit, T, G, replay) {
   flush(G);
   let shown = -1;
   return {
-    name: 'Roll-up door', program: 'garage', drawn: 'Door travel is drawn. The program switches the motor, and the test reports the limit switches.',
+    name: 'Roll-up door', program: 'garage', drawn: 'Door travel is animated. The program switches the motor, and its recorded test sets the limit switches.',
     anchor: new THREE.Vector3(-W / 2 - 300, 1500, 700), look: { x: 900, z: 1200, d: 13500, y: 1900 },
     update(sig, dt, scan) {
       let moved = false; const p = pos[scan];
@@ -195,7 +195,7 @@ export function pumpPair(kit, T, G) {
   kit.print(G, 'Motor 1', 130, 44, ...st.at(-90, 115).slice(0, 2), 700 + 70); kit.print(G, 'Motor 2', 130, 44, -1250 + 70, 1150 + 115, 770);
   let spin = [0, 0];
   return {
-    name: 'Pump pair', program: 'startup', drawn: 'Coupling speed is drawn. The program only switches each motor on and off.',
+    name: 'Pump pair', program: 'startup', drawn: 'Coupling speed is animated. The program only switches each motor on and off.',
     anchor: new THREE.Vector3(0, 1800, 0), look: { x: 0, z: 300, d: 8500, y: 700 },
     update(sig, dt) {
       let moved = false;
@@ -224,8 +224,8 @@ export function warningBelt(kit, T, G) {
   const permit = lamp(G, T.lamp, ...st.at(-40, 70), { r: 22 });
   flush(G);
   return {
-    name: 'Belt with start warning', program: 'conveyor', drawn: 'Belt speed is drawn. The program only switches the motor on and off.',
-    anchor: new THREE.Vector3(LEN / 2, 1700, 0), look: { x: LEN / 2 + 300, z: 300, d: 9000 },
+    name: 'Belt with start warning', program: 'conveyor', drawn: 'Belt speed is animated. The program only switches the motor on and off.',
+    anchor: new THREE.Vector3(LEN / 2, 1000, 0), look: { x: LEN / 2 + 300, z: 300, d: 9000 },
     update(sig, dt) {
       let moved = belt.run(sig('Motor'), dt);
       for (const [set, n] of [[run, 'Run_Lamp'], [warn, 'Warning_Horn'], [permit, 'Run_Permit'], [startB, 'CMD_Start'], [stopB, 'CMD_Stop']]) moved = set(sig(n)) || moved;
@@ -252,10 +252,10 @@ export function tankUnit(kit, T, G) {
   flush(G);
   kit.print(G, 'Pump', 200, 50, -900, 1360, 472);
   return {
-    name: 'Tank', program: 'tank', trend: [['Pump', 'pump_out', 'bit'], ['Level reading', 'level_hmi', 'num', [0, 200]]],
+    name: 'Tank', program: 'tank', trend: [['Pump', 'pump_out', 'bit'], ['Level, raw value', 'level_hmi', 'num', [0, 200]]],
     anchor: new THREE.Vector3(0, 3200, 0), look: { x: 0, z: 300, d: 8000, y: 1400 },
     update(sig) { return pump(sig('pump_out')); },
-    values: sig => { const v = sig('level_hmi'); return [['Pump', on(sig('pump_out'))], ['Level reading', v > 200 ? `${v}, from a test value out of range` : String(v)]]; },
+    values: sig => { const v = sig('level_hmi'); return [['Pump', on(sig('pump_out'))], ['Level, raw value', v > 200 ? `${v}, from a test value out of range` : String(v)]]; },
   };
 }
 
@@ -319,7 +319,7 @@ export function liftPanel(kit, T, G) {
   return {
     name: 'Goods lift', program: 'elevator',
     trend: [['Call floor 1', 'CALL_FLOOR_1', 'bit'], ['Call floor 2', 'CALL_FLOOR_2', 'bit'], ['Call floor 3', 'CALL_FLOOR_3', 'bit'], ['Disabled', 'ELEVATOR_DISABLE', 'bit'], ['Moving', 'PUB_ELEVATOR_MOVING', 'bit'], ['Fault', 'PUB_ELEVATOR_FAULT', 'bit'], ['Floor shown', 'PUB_CURRENT_FLOOR', 'num', [0, 3]]],
-    anchor: new THREE.Vector3(0, H + 300, 0), look: { x: 1300, z: 300, d: 8000, y: 1700, az: -55 },
+    anchor: new THREE.Vector3(0, H * 0.62, 0), look: { x: 1300, z: 300, d: 8000, y: 1700, az: -55 },
     update(sig) {
       let moved = false; const f = sig('PUB_CURRENT_FLOOR');
       calls.forEach((set, i) => { moved = set(sig(`CALL_FLOOR_${i + 1}`)) || moved; });
