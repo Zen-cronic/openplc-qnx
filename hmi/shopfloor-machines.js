@@ -47,7 +47,7 @@ export function sortingLine(kit, T, G) {
       for (const [set, n] of [[fault, 'FAULT_LAMP'], [entry, 'ENTRY_SEN'], [exit, 'EXIT_SEN'], [vision, 'VISION_REJECT_FLAG'], [start, 'START_PB'], [stop, 'STOP_PB'], [estop, 'E_STOP']]) moved = set(sig(n)) || moved;
       return moved;
     },
-    values: sig => [['Belts', on(sig('CONV_MOTOR_1'))], ['Reject pusher', sig('REJECT_SOL') ? 'Out' : 'In'], ['Fault lamp', on(sig('FAULT_LAMP'))]],
+    values: sig => [['Belts', on(sig('CONV_MOTOR_1'))], ['Reject pusher', sig('REJECT_SOL') ? 'Extended' : 'Retracted'], ['Fault lamp', on(sig('FAULT_LAMP'))]],
   };
 }
 const std2 = (kit, color) => kit.M.lens(color, false);
@@ -93,7 +93,7 @@ export function packagingLine(kit, T, G) {
       for (const [set, n] of [[fill, 'Filling_Process'], [led, 'LED'], [product, 'P_Sensor'], [camera, 'C_Sensor'], [level, 'Semi_Filled'], [start, 'Start_Button'], [stop, 'Stop_Button'], [estop, 'Emergency_Stop_Button']]) moved = set(sig(n)) || moved;
       return moved;
     },
-    values: sig => [['Belt 1', on(sig('Motor_1'))], ['Filling', on(sig('Filling_Process'))], ['Pusher', sig('Linear_actuator') ? 'Out' : 'In'], ['Belt 2', on(sig('Motor_2'))]],
+    values: sig => [['Belt 1', on(sig('Motor_1'))], ['Filling', on(sig('Filling_Process'))], ['Pusher', sig('Linear_actuator') ? 'Extended' : 'Retracted'], ['Belt 2', on(sig('Motor_2'))]],
   };
 }
 
@@ -141,7 +141,7 @@ export function rollUpDoor(kit, T, G, replay) {
       for (const [set, n] of [...lamps, ...buttons]) moved = set(sig(n)) || moved;
       return moved;
     },
-    values: sig => [['Motor', sig('motor_up') ? 'Up' : sig('motor_down') ? 'Down' : 'Off'], ['Lamp on', sig('open_lamp') ? 'Open' : sig('shut_lamp') ? 'Shut' : sig('ajar_lamp') ? 'Ajar' : 'None']],
+    values: sig => [['Motor', sig('motor_up') ? 'Opening' : sig('motor_down') ? 'Closing' : 'Off'], ['Lit lamp', sig('open_lamp') ? 'Door open' : sig('shut_lamp') ? 'Door shut' : sig('ajar_lamp') ? 'Door ajar' : 'None']],
   };
 }
 
@@ -163,6 +163,6 @@ export function crossingLight(kit, T, G) {
     name: 'Crossing light', program: 'semaforo',
     anchor: new THREE.Vector3(0, 3500, 0), look: { x: 200, z: 300, d: 8000, y: 1900, az: -52, el: 22 },
     update(sig) { let moved = false; for (const [set, n] of [...heads, [walk, 'H4'], [ask, 'S1']]) moved = set(sig(n)) || moved; return moved; },
-    values: sig => [['Aisle', sig('H1') ? 'Red' : sig('H2') ? 'Yellow' : sig('H3') ? 'Green' : 'Dark'], ['Walk lamp', on(sig('H4'))]],
+    values: sig => [['Aisle light', sig('H1') ? 'Red' : sig('H2') ? 'Yellow' : sig('H3') ? 'Green' : 'Dark'], ['Walk lamp', on(sig('H4'))]],
   };
 }

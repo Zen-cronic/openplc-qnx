@@ -38,7 +38,7 @@ const el = (tag, text, cls) => Object.assign(document.createElement(tag), { text
 const dateOf = s => { const d = new Date(s.replace(/ ([A-Z]{3,4})$/, '')); return isNaN(d) ? s : d.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }); };
 
 // Conveyor 1's words, as in the 3D view
-let shown = '', look = { outline: null, miss: null };
+let shown = '', look = { outline: null, miss: null }, lineTag = null;
 function say(words) {
   root.dataset.level = words.level; $('status-word').textContent = words.word; $('status-line').textContent = words.line;
   $('steps').replaceChildren(...words.steps.map(([when, what], i, all) => { const li = document.createElement('li'); li.append(el('span', when), el('span', what)); li.className = i === all.length - 1 ? 'now' : words.level === 'none' ? 'past' : ''; return li; }));
@@ -49,6 +49,7 @@ function showState(s, T) {
   const key = JSON.stringify([words, rung, s.sensors, s.gate.cmd, s.belt.running]);
   if (key === shown) return;
   shown = key; say(words);
+  if (lineTag) { lineTag.querySelector('h2').textContent = `Conveyor 1: ${words.word}`; lineTag.dataset.level = words.level; }
   Object.assign(root.dataset, { state: words.moment, gate: s.gate.cmd === 'divert' ? 'open' : 'closed', motor: s.belt.running ? 'on' : 'off' });
   part('v-arrival', s.sensors.arrival, 'Blocked', 'Clear'); part('v-gate', s.gate.cmd === 'divert', 'Open', 'Closed'); part('v-motor', s.belt.running, 'On', 'Off');
   $('rung').dataset.program = rung.program; $('rung').dataset.power = rung.power ? 'on' : 'off'; $('rung-name').textContent = rung.name; $('rung-text').textContent = rung.text;
@@ -69,7 +70,7 @@ function machineTags(scene, recs) {
     const r = recs[mach.program].doc;
     add(mach.program, mach.name, [['who', `Program "${r.program}" by ${r.author}, ${r.licence} licence`], ['when', `Outputs recorded on QNX on ${dateOf(r.recorded)}, played back here`]]);
   }
-  add('controller', 'Controller', [['who', 'OpenPLC runtime on QNX 8.0, in a virtual machine'], ['when', 'Runs conveyor 1']]);
+  add('controller', 'Controller', [['who', 'OpenPLC runtime on QNX 8.0, in a virtual machine'], ['when', 'Runs Conveyor 1']]);
   add('line', 'Conveyor 1', [['who', 'Our sorting line'], ['when', '']]);
   return tags;
 }
@@ -101,10 +102,10 @@ async function main() {
   let scene = null;
   try { scene = createFloorScene($('view'), cfg, T, { samples: Number(q.get('samples')) || (film ? 8 : 2), reduced, film, replays: recs }); } catch (e) { console.error(e); root.dataset.no3d = ''; $('no3d').hidden = false; return; }
   $('view').addEventListener('webglcontextrestored', () => location.reload());
-  const tags = machineTags(scene, recs);
+  const tags = machineTags(scene, recs); lineTag = tags.get('line'); shown = '';
   const authors = Object.keys(PROGRAMS_ON_FLOOR).filter(id => recs[id]).map(id => `${PROGRAMS_ON_FLOOR[id].title}: "${id}" by ${recs[id].doc.author}`);
   const licences = [...new Set(Object.values(recs).map(r => r.doc.licence))].join(' and ');
-  $('credits').replaceChildren(el('p', `Programs from GitHub, ${licences} licence. ${authors.join(', ')}.`), el('p', `Their outputs were recorded scan by scan on QNX 8.0 on ${dateOf(Object.values(recs)[0].doc.recorded)}. Conveyor 1 is ours.`));
+  $('credits').replaceChildren(el('p', `Programs from GitHub, ${licences} licence. ${authors.join(', ')}.`), el('p', `Their outputs were recorded scan by scan on QNX 8.0 on ${dateOf(Object.values(recs)[0].doc.recorded)}. Conveyor 1 runs our own program on our OpenPLC port, ${feed.recordedAt ? `recorded on ${dateOf(feed.recordedAt)}` : 'live from the controller'}.`));
 
   // Camera: a person's choice ends the tour
   let tour = q.get('tour') !== '0' && !reduced, t = tour ? 0 : 1e6, step = 0, restUntil = scene.buildEnd + 900;
