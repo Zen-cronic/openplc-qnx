@@ -9,6 +9,7 @@ import { createLight } from './plant3d-light.js';
 import { createLine } from './plant3d-line.js';
 import { textTexture } from './plant3d-machine.js';
 import { makeKit, block, rod, turned, cable, QUARTER } from './shopfloor-kit.js';
+import { finishes } from './plant3d-palette.js';
 import { sortingLine, packagingLine, rollUpDoor, crossingLight, pumpPair, warningBelt, tankUnit, inspectionUnit, centrifugeUnit, liftPanel } from './shopfloor-machines.js';
 
 export const LINE_SCALE = 6;
@@ -30,20 +31,33 @@ const clamp01 = k => Math.min(1, Math.max(0, k));
 const easeInOut = k => k < 0.5 ? 4 * k * k * k : 1 - (2 - 2 * k) ** 3 / 2;
 const easeOut = k => 1 - (1 - k) ** 3;
 
-// Floor paint: concrete joints, aisle edges, the crossing, keep-clear hatching at the door, machine zones
+// Floor paint on sealed concrete: the concrete with its joints and wear, yellow aisle lines and crossing, keep-clear
+// hatching at the door, white machine zones. Colours from the shared palette. The bake multiplies this by white light.
 function floorMarks(T) {
-  const W = 4096, H = Math.round(W * FLOOR.depth / FLOOR.width), k = W / FLOOR.width;
+  const F = finishes(), W = 4096, H = Math.round(W * FLOOR.depth / FLOOR.width), k = W / FLOOR.width;
   const px = x => (x - FLOOR.x + FLOOR.width / 2) * k, pz = z => (z - FLOOR.z + FLOOR.depth / 2) * k;
   const map = textTexture(W, H, g => {
-    g.fillStyle = '#E3E6E4'; g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(40,48,46,0.10)';
+    g.fillStyle = F.concrete.color; g.fillRect(0, 0, W, H);
+    // Wear: soft lighter and darker patches as a trowelled slab has, a dark band of dirt along the walls, and tyre
+    // tracks down the vehicle aisle
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 260; i++) {
+      const x = rnd() * W, y = rnd() * H, r = (300 + rnd() * 1400) * k, dark = rnd() > 0.5, gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, dark ? 'rgba(40,44,42,0.035)' : 'rgba(255,255,255,0.03)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    const along = (x0, z0, x1, z1, depth) => { const gr = g.createLinearGradient(px(x0), pz(z0), px(x1), pz(z1)); gr.addColorStop(0, `rgba(40,44,42,${depth})`); gr.addColorStop(1, 'rgba(40,44,42,0)'); return gr; };
+    g.fillStyle = along(0, ROOM.z0, 0, ROOM.z0 + 700, 0.12); g.fillRect(px(ROOM.x0), pz(ROOM.z0), px(ROOM.x1) - px(ROOM.x0), 700 * k);
+    g.fillStyle = along(ROOM.x1, 0, ROOM.x1 - 700, 0, 0.12); g.fillRect(px(ROOM.x1 - 700), pz(ROOM.z0), 700 * k, pz(ROOM.z1) - pz(ROOM.z0));
+    for (const x of [-6100, -5500]) { g.fillStyle = 'rgba(40,44,42,0.045)'; g.fillRect(px(x) - 90 * k, pz(ROOM.z0), 180 * k, pz(ROOM.z1) - pz(ROOM.z0)); }
+    g.fillStyle = 'rgba(30,34,33,0.16)';
     for (let x = ROOM.x0; x <= ROOM.x1; x += 6000) g.fillRect(px(x) - 1.5, pz(ROOM.z0), 3, pz(ROOM.z1) - pz(ROOM.z0));
     for (let z = ROOM.z0 + 6000; z <= ROOM.z1; z += 6000) g.fillRect(px(ROOM.x0), pz(z) - 1.5, px(ROOM.x1) - px(ROOM.x0), 3);
-    const paint = '#FFFFFF', line = (x0, z0, x1, z1, w = 100) => { g.fillStyle = paint; g.fillRect(px(Math.min(x0, x1)) - w * k / 2 * (x0 === x1), pz(Math.min(z0, z1)) - w * k / 2 * (z0 === z1), Math.max(w * k, Math.abs(px(x1) - px(x0))), Math.max(w * k, Math.abs(pz(z1) - pz(z0)))); };
+    let paint = F.aisleLine.color;
+    const line = (x0, z0, x1, z1, w = 100) => { g.fillStyle = paint; g.fillRect(px(Math.min(x0, x1)) - w * k / 2 * (x0 === x1), pz(Math.min(z0, z1)) - w * k / 2 * (z0 === z1), Math.max(w * k, Math.abs(px(x1) - px(x0))), Math.max(w * k, Math.abs(pz(z1) - pz(z0)))); };
     // Vehicle aisle along z, the walkway along x, and its crossing
     for (const x of [-6700, -4900]) { line(x, ROOM.z0, x, -3050); line(x, -2150, x, ROOM.z1); }
     for (const z of [-3050, -2150]) { line(ROOM.x0, z, -6700, z, 80); line(-4900, z, 4600, z, 80); }
-    g.fillStyle = paint; for (let x = -6550; x < -4950; x += 300) g.fillRect(px(x), pz(-2980), 150 * k, 760 * k);
+    g.fillStyle = F.zoneLine.color; for (let x = -6550; x < -4950; x += 300) g.fillRect(px(x), pz(-2980), 150 * k, 760 * k);
     // Keep clear in front of the door
     const d0 = DOOR.x - DOOR.w / 2 - 200, d1 = DOOR.x + DOOR.w / 2 + 200, z1 = ROOM.z0 + 2100;
     line(d0, ROOM.z0, d0, z1); line(d1, ROOM.z0, d1, z1); line(d0, z1, d1, z1);
@@ -51,7 +65,7 @@ function floorMarks(T) {
     for (let x = d0 - 2500; x < d1; x += 450) { g.beginPath(); g.moveTo(px(x), pz(z1)); g.lineTo(px(x + 2100), pz(ROOM.z0)); g.stroke(); }
     g.restore();
     // Machine zones
-    g.strokeStyle = paint; g.lineWidth = 60 * k; g.setLineDash([300 * k, 200 * k]);
+    paint = F.zoneLine.color; g.strokeStyle = paint; g.lineWidth = 60 * k; g.setLineDash([300 * k, 200 * k]);
     for (const [x0, z0, x1, z1] of [[-12400, -5800, -7300, -500], [-2600, -6600, 4300, -3500], [-12700, 700, -6900, 5200], [2700, 2500, 7600, 4300], [3600, -1900, 7100, 400]]) g.strokeRect(px(x0), pz(z0), px(x1) - px(x0), pz(z1) - pz(z0));
   });
   map.colorSpace = THREE.SRGBColorSpace;
@@ -79,10 +93,16 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
     put(block(30, 1200, ROOM.z1 - ROOM.z0, 4), M.plinth, ROOM.x1 - 15, 600, (ROOM.z0 + ROOM.z1) / 2);
     for (let x = ROOM.x0 + 1500; x < ROOM.x1; x += 1500) if (Math.abs(x - DOOR.x) > DOOR.w / 2 + 300) put(block(24, ROOM.wall - 1300, 16, 3), M.plinth, x, 1250 + (ROOM.wall - 1300) / 2, ROOM.z0 + 8);
     for (let z = ROOM.z0 + 1500; z < ROOM.z1; z += 1500) put(block(16, ROOM.wall - 1300, 24, 3), M.plinth, ROOM.x1 - 8, 1250 + (ROOM.wall - 1300) / 2, z);
-    for (let x = ROOM.x0 + 300; x < ROOM.x1 - 1200; x += 1500) if (Math.abs(x + 600 - DOOR.x) > DOOR.w / 2 + 900) put(block(1200, 500, 40, 4), M.glass, x + 600, 3800, ROOM.z0 + 20);
-    for (let z = ROOM.z0 + 1800; z < ROOM.z1 - 1200; z += 1500) put(block(40, 500, 1200, 4), M.glass, ROOM.x1 - 20, 3800, z + 600);
+    for (let x = ROOM.x0 + 300; x < ROOM.x1 - 1200; x += 1500) if (Math.abs(x + 600 - DOOR.x) > DOOR.w / 2 + 900) put(block(1200, 500, 40, 4), M.window, x + 600, 3800, ROOM.z0 + 20);
+    for (let z = ROOM.z0 + 1800; z < ROOM.z1 - 1200; z += 1500) put(block(40, 500, 1200, 4), M.window, ROOM.x1 - 20, 3800, z + 600);
     // Columns along the back wall
-    for (const x of [-7000, -1000, 2400]) { put(block(320, ROOM.wall, 40, 4), M.dark, x, ROOM.wall / 2, ROOM.z0 + 180); put(block(320, ROOM.wall, 40, 4), M.dark, x, ROOM.wall / 2, ROOM.z0 + 460); put(block(30, ROOM.wall, 280, 4), M.dark, x, ROOM.wall / 2, ROOM.z0 + 320); }
+    for (const x of [-7000, -1000, 2400]) {
+      put(block(320, ROOM.wall, 40, 4), M.column, x, ROOM.wall / 2, ROOM.z0 + 180); put(block(320, ROOM.wall, 40, 4), M.column, x, ROOM.wall / 2, ROOM.z0 + 460); put(block(30, ROOM.wall, 280, 4), M.column, x, ROOM.wall / 2, ROOM.z0 + 320);
+      // A yellow protector round the foot of each column, where a forklift could hit it
+      put(block(440, 600, 400, 20, 2), M.protector, x, 300, ROOM.z0 + 330);
+    }
+    // Bollards either side of the door
+    for (const x of [DOOR.x - DOOR.w / 2 - 350, DOOR.x - DOOR.w / 2 - 800, DOOR.x + DOOR.w / 2 + 350, DOOR.x + DOOR.w / 2 + 800]) { put(rod(70, 1100, 20), M.protector, x, 550, ROOM.z0 + 500); put(turned(75, 20, 6, 20), M.dark, x, 1110, ROOM.z0 + 500); }
     kit.flush(walls);
   }
   piece(walls, 0, ROOM.wall);
@@ -92,9 +112,9 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   // Pallet racks: against the back wall on the left, and along the right wall
   const rack = (g, bays) => {
     const BAY = 2700, D = 1100, LEVELS = [0, 1500, 3000];
-    for (let i = 0; i <= bays; i++) for (const z of [0, D]) { put(block(90, 3600, 90, 4), M.dark, i * BAY, 1800, z); put(block(160, 12, 160, 3), M.dark, i * BAY, 6, z); }
+    for (let i = 0; i <= bays; i++) for (const z of [0, D]) { put(block(90, 3600, 90, 4), M.rackUpright, i * BAY, 1800, z); put(block(160, 12, 160, 3), M.dark, i * BAY, 6, z); }
     for (let i = 0; i < bays; i++) {
-      for (const y of LEVELS.slice(1)) for (const z of [0, D]) put(block(BAY - 90, 120, 60, 4), M.frame, i * BAY + BAY / 2, y, z);
+      for (const y of LEVELS.slice(1)) for (const z of [0, D]) put(block(BAY - 90, 120, 60, 4), M.rackBeam, i * BAY + BAY / 2, y, z);
       for (const y of LEVELS) for (const j of [0, 1]) {
         const cx = i * BAY + 680 + j * 1340, base = y + (y ? 60 : 0);
         put(block(1200, 140, 1000, 6), M.pallet, cx, base + 70, D / 2);
@@ -102,7 +122,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
         if (lh) put(block(1100, lh, 940, 24), M.load, cx, base + 140 + lh / 2, D / 2);
       }
     }
-    for (let i = 0; i <= bays; i++) for (let y = 300; y < 3500; y += 600) put(rod(14, D, 8), M.dark, i * BAY, y, D / 2, QUARTER);
+    for (let i = 0; i <= bays; i++) for (let y = 300; y < 3500; y += 600) put(rod(14, D, 8), M.rackUpright, i * BAY, y, D / 2, QUARTER);
   };
   const rackBack = holder(-12600, ROOM.z0 + 200); rack(rackBack, 2); kit.flush(rackBack); piece(rackBack, 250, 3600);
   const rackRight = holder(ROOM.x1 - 1300, -2400, -QUARTER); rack(rackRight, 1); kit.flush(rackRight); piece(rackRight, 350, 3600);
@@ -122,7 +142,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const cab = holder(CAB.x, CAB.z);
   {
     put(block(1240, 100, 520, 6), M.dark, 0, 50, 0);
-    put(block(1200, 2000, 500, 10, 3), M.body, 0, 1100, 0);
+    put(block(1200, 2000, 500, 10, 3), M.cabinet, 0, 1100, 0);
     put(block(8, 1900, 8, 2), M.slot, 0, 1100, 252);
     for (const x of [-560, 560]) for (const y of [350, 1850]) put(rod(10, 30, 12), M.steel, x, y, 252, QUARTER);
     put(block(30, 160, 40, 8), M.dark, -60, 1100, 262); put(block(30, 160, 40, 8), M.dark, 60, 1100, 262);
@@ -178,10 +198,10 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.width, FLOOR.depth), null); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
   floor.position.set(FLOOR.x, 0, FLOOR.z); scene.add(floor);
   const marks = floorMarks(T);
-  const baked = light.bakeFloor(floor, T.page, { ...FLOOR, map: marks, size: 4096, samples: 160, maps: [8192, 4096] });
-  floor.material = new THREE.MeshBasicMaterial({ map: baked.map }); scene.background = baked.background;
+  const baked = light.bakeFloor(floor, '#FFFFFF', { ...FLOOR, map: marks, size: 4096, samples: 160, maps: [8192, 4096] });
+  floor.material = new THREE.MeshBasicMaterial({ map: baked.map }); scene.background = new THREE.Color(finishes().concrete.color);
   // Before the opening has built the machines, the floor shows no shadows: a plain copy fades out over the baked one
-  const plain = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ map: marks, color: baked.background, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+  const plain = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ map: marks, color: '#FFFFFF', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   plain.rotation.x = -Math.PI / 2; plain.position.copy(floor.position); plain.position.y = 0.5; scene.add(plain);
 
   // The outline painted round conveyor 1 while its outputs are safe
@@ -200,7 +220,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const BUILD_MS = 700;
   for (const p of pieces) {
     p.plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
-    p.g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.clippingPlanes = [p.plane]; o.material.clipShadows = true; } });
+    p.g.traverse(o => { if (o.isMesh) { const was = o.material; o.material = was.clone(); Object.assign(o.material, { onBeforeCompile: was.onBeforeCompile, customProgramCacheKey: was.customProgramCacheKey, clippingPlanes: [p.plane], clipShadows: true }); } });
   }
   const buildEnd = Math.max(...pieces.map(p => p.start)) + BUILD_MS;
   let built = false;

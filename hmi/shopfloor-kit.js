@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { textTexture } from './plant3d-machine.js';
+import { makeMaterials, finishes } from './plant3d-palette.js';
 
 export const QUARTER = Math.PI / 2;
 export const block = (x, y, z, r = 4, seg = 1) => new RoundedBoxGeometry(x, y, z, seg, Math.min(r, x / 2.01, y / 2.01, z / 2.01));
@@ -19,11 +20,14 @@ export const turned = (r, h, b = 3, n = 32) => {
 export const cable = (pts, r = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'centripetal'), 32, r, 8);
 
 export function makeKit(std, T) {
+  // Every finish comes from the shared palette (plant3d-palette.js), which says what real part each colour belongs to.
+  // The short names here are the roles the floor's parts use.
+  const P = makeMaterials(std), F = finishes();
   const M = {
-    body: std(T.panel, 0.5, 0), frame: std('#B4BAB7', 0.42, 0.15, 0.45), slot: std('#8A9290', 0.7, 0), dark: std(T.band, 0.5, 0),
-    steel: std('#CDD2D0', 0.22, 0.85, 1.1), bolt: std('#8C9492', 0.32, 0.7, 0.9), drive: std('#78827F', 0.48, 0.1), sheet: std('#C3C8C5', 0.5, 0.1, 0.3),
-    rubber: std('#262C2F', 0.75, 0, 0.2), foot: std(T.band, 0.7, 0), wall: std('#DCE0DD', 0.85, 0), plinth: std('#A9AFAC', 0.9, 0),
-    load: std('#E8EAE7', 0.7, 0, 0.2), pallet: std('#9EA4A1', 0.8, 0), glass: std('#AEB8B8', 0.15, 0.1, 1.2), lensOff: std('#8E9592', 0.25, 0, 0.7),
+    body: P.enclosure, cabinet: P.cabinet, frame: P.extrusion, slot: P.slot, dark: P.base, drive: P.motor, gearbox: P.gearbox,
+    fanCover: P.fanCover, sheet: P.sheet, steel: P.roller, bolt: P.fastener, rubber: P.rubber, foot: P.foot, stainless: P.stainless,
+    cameraLens: P.sensor, guard: P.guard, protector: P.protector, pallet: P.pallet, load: P.carton, window: P.rooflight, wall: P.wall,
+    plinth: P.plinth, rackUpright: P.rackUpright, rackBeam: P.rackBeam, door: P.rollUpDoor, housing: P.signalHousing, column: P.column,
   };
   // A lit lens in one colour, and an unlit one that keeps a hint of it, so a dark lamp still says what colour it is
   const lens = new Map();
@@ -83,10 +87,10 @@ export function makeKit(std, T) {
   // Returns run(on, dt): the belt moves while its motor output is on.
   const BELT_MM_S = 300;
   const beltTexture = textTexture(256, 512, (g, w, h) => {
-    g.fillStyle = '#454C50'; g.fillRect(0, 0, w, h);
+    g.fillStyle = F.belt.color; g.fillRect(0, 0, w, h);
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 5200; i++) { g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.05)'; g.fillRect(rnd() * w, rnd() * h, 3, 3); }
-    g.fillStyle = '#7B8486'; g.fillRect(122, 0, 9, h);
+    g.fillStyle = F.beltMark.color; g.fillRect(122, 0, 9, h);
   });
   const conveyor = (parent, len, { w = 460, top = 780, legs = null, guides = true, motorSide = -1, lampColor = T.lamp } = {}) => {
     const R = 50, RAIL = w / 2 + 30, AXLE = top - R, MARK = 300;
@@ -118,10 +122,10 @@ export function makeKit(std, T) {
     put(block(len - 2 * R, 2 * R - 4, w - 2, 3), M.frame, len / 2, top - R - 1, 0);
     // Gear motor at the discharge end, with its run lamp
     const DZ = motorSide * (RAIL + 120), DX = len - 20;
-    put(block(150, 160, 130, 12, 3), M.drive, DX, AXLE, DZ);
+    put(block(150, 160, 130, 12, 3), M.gearbox, DX, AXLE, DZ);
     put(turned(70, 240, 10, 24), M.drive, DX - 200, AXLE, DZ, 0, 0, QUARTER);
     for (let i = 0; i < 9; i++) put(turned(78, 6, 2, 20), M.drive, DX - 110 - i * 16, AXLE, DZ, 0, 0, QUARTER);
-    put(turned(80, 70, 12), M.dark, DX - 350, AXLE, DZ, 0, 0, QUARTER);
+    put(turned(80, 70, 12), M.fanCover, DX - 350, AXLE, DZ, 0, 0, QUARTER);
     put(block(100, 50, 90, 8), M.drive, DX - 200, AXLE + 95, DZ);
     put(cable([[DX - 200, AXLE + 120, DZ], [DX - 260, AXLE + 150, DZ + motorSide * 30], [DX - 400, AXLE + 60, DZ + motorSide * 40], [DX - 420, 10, DZ + motorSide * 50]], 9), M.rubber);
     put(rod(16, 50, 20), M.steel, DX, AXLE + 105, DZ);
@@ -156,7 +160,7 @@ export function makeKit(std, T) {
   // Positions are in the parent's frame, like put(). at(dx, dy) is a point on the panel's face.
   const station = (x, z, { h = 1150, w = 300 } = {}) => {
     put(block(70, h - 120, 70, 6), M.frame, x, (h - 120) / 2, z - 40); put(block(200, 20, 200, 6), M.dark, x, 10, z - 40);
-    put(block(w, 260, 120, 12, 3), M.body, x, h, z);
+    put(block(w, 260, 120, 12, 3), M.cabinet, x, h, z);
     return { at: (dx, dy) => [x + dx, h + dy, z + 60] };
   };
 

@@ -20,7 +20,7 @@ export function sortingLine(kit, T, G) {
   // Vision camera on an arm over belt 1. Its light shows the reject result the test sends it.
   put(block(80, 1900, 80, 6), M.frame, 1050, 950, -(W / 2 + 260)); kit.foot(1050, -(W / 2 + 260));
   put(block(80, 80, W + 300, 6), M.frame, 1050, 1860, -130); put(block(180, 160, 220, 12, 3), M.dark, 1050, 1740, 0);
-  put(turned(40, 40, 6), M.glass, 1050, 1650, 0);
+  put(turned(40, 40, 6), M.cameraLens, 1050, 1650, 0);
   const vision = lamp(G, T.warn, 1050, 1740, 112, { r: 12 });
   // Reject pusher at belt 2, from the far side, into a bin on the near side
   const PX = LEN + GAP + 900;
@@ -65,7 +65,7 @@ export function packagingLine(kit, T, G) {
   for (const dx of [-300, 300]) for (const s of [-1, 1]) { put(block(70, 2100, 70, 6), M.frame, FX + dx, 1050, s * (W / 2 + 150)); kit.foot(FX + dx, s * (W / 2 + 150)); }
   for (const s of [-1, 1]) put(block(670, 70, 70, 6), M.frame, FX, 2100, s * (W / 2 + 150));
   for (const dx of [-300, 300]) put(block(70, 70, W + 370, 6), M.frame, FX + dx, 2100, 0);
-  put(lathe([[0, 0], [60, 0], [60, 60], [260, 420], [260, 720], [240, 740], [0, 740]], 40), M.sheet, FX, 1500, 0);
+  put(lathe([[0, 0], [60, 0], [60, 60], [260, 420], [260, 720], [240, 740], [0, 740]], 40), M.stainless, FX, 1500, 0);
   put(turned(70, 260, 8), M.dark, FX, 1380, 0); put(rod(22, 330, 16), M.steel, FX, 1110, 0);
   put(cable([[FX + 60, 1420, 40], [FX + 220, 1480, 160], [FX + 300, 1700, W / 2 + 150]], 8), M.rubber);
   const fill = lamp(G, T.lamp, FX, 1400, 72, { r: 20 });
@@ -73,7 +73,7 @@ export function packagingLine(kit, T, G) {
   // Camera and fill-level sensor before the pusher
   put(block(70, 1500, 70, 6), M.frame, 2150, 750, -(W / 2 + 200)); kit.foot(2150, -(W / 2 + 200));
   put(block(70, 70, W / 2 + 230, 6), M.frame, 2150, 1470, -(W / 2 + 200) / 2 - 20); put(block(170, 150, 200, 12, 3), M.dark, 2150, 1360, 0);
-  put(turned(36, 40, 6), M.glass, 2150, 1270, 0);
+  put(turned(36, 40, 6), M.cameraLens, 2150, 1270, 0);
   const camera = lamp(G, T.warn, 2150, 1360, 102, { r: 11 });
   const level = photoEye(G, 2380, top + 40, W / 2 + 70);
   const push = pusher(G, 2700, top + 80, -(W / 2 + 40), W + 40, { plate: 300 });
@@ -113,18 +113,18 @@ export function rollUpDoor(kit, T, G, replay) {
     pos[i] = p;
   }
   // Frame, guides and the box the curtain rolls into
-  for (const s of [-1, 1]) { put(block(160, H + 200, 220, 6), M.frame, s * (W / 2 + 80), (H + 200) / 2, 60); put(block(60, H, 120, 4), M.dark, s * (W / 2 + 10), H / 2, 40); }
-  put(block(W + 520, 620, 560, 14, 3), M.body, 0, H + 330, 220);
+  for (const s of [-1, 1]) { put(block(160, H + 200, 220, 6), M.sheet, s * (W / 2 + 80), (H + 200) / 2, 60); put(block(60, H, 120, 4), M.dark, s * (W / 2 + 10), H / 2, 40); }
+  put(block(W + 520, 620, 560, 14, 3), M.door, 0, H + 330, 220);
   put(turned(170, 260, 14), M.drive, W / 2 + 430, H + 330, 220, 0, 0, QUARTER);
   put(block(260, 300, 300, 14, 3), M.drive, W / 2 + 330, H + 330, 360);
   put(cable([[W / 2 + 330, H + 180, 420], [W / 2 + 360, H - 200, 300], [W / 2 + 900, H - 400, 120], [W / 2 + 1050, 1700, 50]], 12), M.rubber);
   const curtain = kit.group(G, 0, 0, 40, () => {
-    for (let y = 60; y < H; y += 110) put(block(W, 96, 34, 10), M.sheet, 0, y, 0);
+    for (let y = 60; y < H; y += 110) put(block(W, 96, 34, 10), M.door, 0, y, 0);
     put(block(W + 20, 60, 70, 8), M.dark, 0, 30, 0);
   });
   // Controls beside the door: Open, Close and Stop, and the three lamps the program sets
   const PX = W / 2 + 1050;
-  put(block(560, 900, 140, 14, 3), M.body, PX, 1500, 70);
+  put(block(560, 900, 140, 14, 3), M.cabinet, PX, 1500, 70);
   const lamps = [['open_lamp', 'Open'], ['shut_lamp', 'Shut'], ['ajar_lamp', 'Ajar']].map(([n, word], i) => {
     kit.print(G, word, 150, 50, PX - 170 + i * 170, 1690, 142); return [lamp(G, T.lamp, PX - 170 + i * 170, 1800, 140, { r: 34 }), n];
   });
@@ -150,14 +150,14 @@ export function rollUpDoor(kit, T, G, replay) {
 // request button for people crossing
 export function crossingLight(kit, T, G) {
   const { M, put, lamp, button, flush } = kit;
-  put(rod(55, 3000, 24), M.frame, 0, 1500, 0); put(lathe([[0, 0], [160, 0], [160, 20], [70, 60], [0, 60]], 24), M.dark, 0, 0, 0);
+  put(rod(55, 3000, 24), M.sheet, 0, 1500, 0); put(lathe([[0, 0], [160, 0], [160, 20], [70, 60], [0, 60]], 24), M.dark, 0, 0, 0);
   // Aisle head, facing the vehicles that come from the front
-  put(block(300, 820, 220, 30, 3), M.dark, 0, 2700, 120); put(block(200, 30, 260, 8), M.dark, 0, 3120, 140);
+  put(block(300, 820, 220, 30, 3), M.housing, 0, 2700, 120); put(block(200, 30, 260, 8), M.housing, 0, 3120, 140);
   const heads = [['H1', T.alarm, 2950], ['H2', T.warn, 2700], ['H3', T.lamp, 2450]].map(([n, c, y]) => { put(block(240, 30, 130, 6), M.dark, 0, y + 105, 270); return [lamp(G, c, 0, y, 230, { r: 90 }), n]; });
   // Walk lamp and request button, facing the people waiting on the other side of the aisle
-  put(block(220, 300, 220, 24, 3), M.dark, -170, 2050, 0);
+  put(block(220, 300, 220, 24, 3), M.housing, -170, 2050, 0);
   const walk = lamp(G, T.lamp, -280, 2050, 0, { r: 70, ry: -QUARTER });
-  put(block(160, 240, 140, 16, 3), M.body, -130, 1150, 0);
+  put(block(160, 240, 140, 16, 3), M.cabinet, -130, 1150, 0);
   const ask = button(G, T.band, -130, 1150, 70, { r: 30 });
   flush(G);
   return {
@@ -181,7 +181,7 @@ export function pumpPair(kit, T, G) {
     put(block(560, 260, 300, 10), M.drive, -620, 250, z); put(block(260, 170, 150, 10), M.dark, -620, 620, z + 60);
     couplings.push(kit.group(G, -140, 420, z, () => { put(turned(120, 140, 10), M.steel, 0, 0, 0, 0, 0, QUARTER); put(block(150, 40, 60, 6), M.dark, 0, 110, 0); }));
     put(block(260, 300, 30, 6), M.sheet, -140, 420, z - 160); put(block(260, 30, 300, 6), M.sheet, -140, 580, z);
-    put(turned(300, 230, 20), M.body, 300, 420, z, 0, 0, QUARTER); put(turned(160, 200, 14), M.body, 480, 420, z, 0, 0, QUARTER);
+    put(turned(300, 230, 20), M.drive, 300, 420, z, 0, 0, QUARTER); put(turned(160, 200, 14), M.drive, 480, 420, z, 0, 0, QUARTER);
     put(rod(90, 900, 24), M.steel, 300, 1000, z); put(rod(90, 500, 24), M.steel, 820, 420, z, 0, 0, QUARTER);
     put(turned(130, 40, 8), M.steel, 300, 1450, z); put(turned(130, 40, 8), M.steel, 1070, 420, z, 0, 0, QUARTER);
     put(block(400, 180, 400, 10), M.drive, 300, 160, z);
@@ -241,13 +241,13 @@ export function warningBelt(kit, T, G) {
 // Tank with its fill pump. The program runs the pump between two levels and passes the level reading on.
 export function tankUnit(kit, T, G) {
   const { M, put, lamp, flush, foot } = kit;
-  put(lathe([[0, 0], [650, 0], [650, 2300], [600, 2420], [300, 2520], [0, 2540]], 48), M.body, 0, 300, 0);
+  put(lathe([[0, 0], [650, 0], [650, 2300], [600, 2420], [300, 2520], [0, 2540]], 48), M.stainless, 0, 300, 0);
   for (let k = 0; k < 4; k++) { const a = k * QUARTER + QUARTER / 2; put(block(90, 400, 90, 8), M.frame, 560 * Math.cos(a), 200, 560 * Math.sin(a)); foot(560 * Math.cos(a), 560 * Math.sin(a), 40); }
-  for (const y of [900, 1700, 2500]) put(turned(662, 30, 6, 48), M.frame, 0, y, 0);
+  for (const y of [900, 1700, 2500]) put(turned(662, 30, 6, 48), M.steel, 0, y, 0);
   put(rod(60, 1600, 20), M.steel, 900, 800, 0, 0, 0, 0); put(rod(60, 900, 20), M.steel, 450, 2700, 0, 0, 0, QUARTER);
   put(turned(240, 260, 16), M.drive, 900, 300, 500, QUARTER); put(block(300, 120, 700, 8), M.dark, 900, 60, 400);
   put(rod(60, 600, 20), M.steel, 900, 300, 0, QUARTER);
-  put(block(500, 600, 140, 12, 3), M.body, -900, 1400, 400); put(rod(30, 1100, 12), M.frame, -900, 550, 400);
+  put(block(500, 600, 140, 12, 3), M.cabinet, -900, 1400, 400); put(rod(30, 1100, 12), M.frame, -900, 550, 400);
   const pump = lamp(G, T.lamp, -900, 1480, 470, { r: 34 });
   flush(G);
   kit.print(G, 'Pump', 200, 50, -900, 1360, 472);
@@ -265,7 +265,7 @@ export function inspectionUnit(kit, T, G) {
   put(block(1600, 60, 600, 8), M.body, 0, 820, 0);
   for (const x of [-720, 720]) for (const z of [-240, 240]) { put(block(60, 790, 60, 6), M.frame, x, 395, z); foot(x, z, 30); }
   for (const s of [-1, 1]) put(block(80, 1200, 80, 6), M.frame, 0 + s * 0, 1400, s * 380);
-  put(block(80, 80, 840, 6), M.frame, 0, 2000, 0); put(block(200, 170, 220, 12, 3), M.dark, 0, 1880, 0); put(turned(40, 40, 6), M.glass, 0, 1780, 0);
+  put(block(80, 80, 840, 6), M.frame, 0, 2000, 0); put(block(200, 170, 220, 12, 3), M.dark, 0, 1880, 0); put(turned(40, 40, 6), M.cameraLens, 0, 1780, 0);
   put(block(200, 40, 260, 6), M.sheet, 300, 870, 0);
   put(rod(30, 1400, 12), M.frame, 900, 700, 0); put(block(150, 340, 150, 12, 3), M.dark, 900, 1500, 0);
   const pass = lamp(G, T.lamp, 900, 1580, 75, { r: 44 }), fail = lamp(G, T.alarm, 900, 1420, 75, { r: 44 });
@@ -283,12 +283,12 @@ export function inspectionUnit(kit, T, G) {
 export function centrifugeUnit(kit, T, G) {
   const { M, put, lamp, flush } = kit;
   put(block(1500, 700, 1500, 30, 4), M.body, 0, 350, 0);
-  put(turned(620, 300, 20, 48), M.sheet, 0, 850, 0); put(lathe([[0, 0], [640, 0], [640, 40], [500, 160], [0, 190]], 48), M.body, 0, 1000, 0);
+  put(turned(620, 300, 20, 48), M.stainless, 0, 850, 0); put(lathe([[0, 0], [640, 0], [640, 40], [500, 160], [0, 190]], 48), M.stainless, 0, 1000, 0);
   put(rod(30, 120, 12), M.dark, 0, 1250, 0);
   put(block(420, 360, 60, 10, 3), M.dark, 0, 480, 760);
   const status = lamp(G, T.lamp, -100, 520, 790, { r: 32 });
   flush(G);
-  kit.print(G, 'Running', 160, 46, 100, 520, 792);
+  kit.print(G, 'Status', 160, 46, 100, 520, 792);
   return {
     name: 'Centrifuge', program: 'centrifuge', trend: [['Status lamp', 'bCentrifugeStatus', 'bit'], ['Setpoint (test)', 'iSetpoint', 'num', [0, 2000]]],
     anchor: new THREE.Vector3(0, 1700, 0), look: { x: 0, z: 400, d: 7500, y: 800 },
@@ -301,15 +301,15 @@ export function centrifugeUnit(kit, T, G) {
 export function liftPanel(kit, T, G) {
   const { M, put, lamp, flush } = kit;
   const W = 2200, D = 1800, H = 4400;
-  for (const x of [-W / 2, W / 2]) for (const z of [-D, 0]) put(block(120, H, 120, 6), M.dark, x, H / 2, z);
-  for (const y of [40, 2300, H - 40]) { put(block(W, 80, 80, 6), M.dark, 0, y, 0); put(block(80, 80, D, 6), M.dark, -W / 2, y, -D / 2); put(block(80, 80, D, 6), M.dark, W / 2, y, -D / 2); }
+  for (const x of [-W / 2, W / 2]) for (const z of [-D, 0]) put(block(120, H, 120, 6), M.column, x, H / 2, z);
+  for (const y of [40, 2300, H - 40]) { put(block(W, 80, 80, 6), M.column, 0, y, 0); put(block(80, 80, D, 6), M.column, -W / 2, y, -D / 2); put(block(80, 80, D, 6), M.column, W / 2, y, -D / 2); }
   for (const x of [-W / 2, W / 2]) put(block(20, H - 100, D - 120, 4), M.sheet, x, H / 2, -D / 2);
   put(block(W - 120, 2200, 30, 6), M.sheet, 0, 3400, 0);
-  for (const s of [-1, 1]) put(block(W / 2 - 80, 2180, 40, 6), M.frame, s * (W / 4 - 20), 1130, 10);
+  for (const s of [-1, 1]) put(block(W / 2 - 80, 2180, 40, 6), M.sheet, s * (W / 4 - 20), 1130, 10);
   put(block(10, 2180, 46, 2), M.dark, 0, 1130, 12);
   // Call and indicator panel beside the doors
   const PX = W / 2 + 420;
-  put(block(560, 1000, 120, 12, 3), M.body, PX, 1500, 40);
+  put(block(560, 1000, 120, 12, 3), M.cabinet, PX, 1500, 40);
   const calls = [1, 2, 3].map((n, i) => { kit.print(G, String(n), 60, 50, PX - 230, 1750 - i * 160, 102); return lamp(G, T.warn, PX - 150, 1750 - i * 160, 100, { r: 26 }); });
   const floors = [1, 2, 3].map((n, i) => lamp(G, T.info, PX + 20, 1750 - i * 160, 100, { r: 26 }));
   const moving = lamp(G, T.lamp, PX + 190, 1750, 100, { r: 26 }), fault = lamp(G, T.alarm, PX + 190, 1590, 100, { r: 26 }), off = lamp(G, T.alarm, PX + 190, 1430, 100, { r: 26 });
