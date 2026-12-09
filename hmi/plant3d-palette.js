@@ -52,7 +52,7 @@ export const FINISH = {
   pallet: { color: '#B38E5D', roughness: 0.9, metalness: 0, reflect: 0.15, why: 'Untreated pine pallet boards' },
   carton: { color: '#B99A70', roughness: 0.85, metalness: 0, reflect: 0.2, why: 'Brown corrugated cartons on the pallets' },
   rollUpDoor: { color: '#B9C0C3', roughness: 0.4, metalness: 0.6, reflect: 0.7, why: 'Galvanised steel roll-up door slats, left unpainted' },
-  signalHousing: { color: '#F1B000', roughness: 0.5, metalness: 0, reflect: 0.3, why: 'Yellow housing on the aisle crossing light, so it stands out against grey' },
+  signalHousing: { color: '#202427', roughness: 0.45, metalness: 0, reflect: 0.3, why: 'Black powder-coated housing on the aisle crossing light, as on most signal heads. Not yellow: around the amber lamp it read as the yellow status colour' },
   protector: { color: '#F1B000', roughness: 0.55, metalness: 0.05, reflect: 0.3, grime: 0.15, why: 'Signal yellow bollards and column protectors, where a forklift could hit' },
   column: { color: '#5D6569', roughness: 0.55, metalness: 0.2, reflect: 0.4, why: 'Steel building columns in grey primer paint' },
   wall: { color: '#DCDFDC', roughness: 0.85, metalness: 0, reflect: 0.2, why: 'Grey-white profiled wall cladding' },
