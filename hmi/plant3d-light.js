@@ -35,18 +35,20 @@ function sampleSet(n) {
 const VERT = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const fullScreen = (fragmentShader, extra) => new THREE.ShaderMaterial({ uniforms: { map: { value: null }, scale: { value: 1 } }, vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false, ...extra });
 
-export function createLight(renderer, scene, { target, samples }) {
+// The defaults fit conveyor 1 alone. A larger scene passes the half size of the area that casts shadows (half),
+// how far away the lights sit (reach), the shadow map sizes and the shadow blur in map pixels.
+export function createLight(renderer, scene, { target, samples, half = [560, 480], reach = 1500, maps = [1536, 1024], blur = [3.2, 2.5], normalBias = 0.9 }) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const lamp = new THREE.DirectionalLight('#FFFFFF', 1), sky = new THREE.DirectionalLight('#FFFFFF', 1);
-  for (const [l, size] of [[lamp, 1536], [sky, 1024]]) {
-    l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.bias = -0.0004; l.shadow.normalBias = 0.9; l.shadow.radius = size > 1024 ? 3.2 : 2.5;
-    Object.assign(l.shadow.camera, { left: -560, right: 560, top: 480, bottom: -480, near: 100, far: 3000 });
+  for (const [l, size, radius] of [[lamp, maps[0], blur[0]], [sky, maps[1], blur[1]]]) {
+    l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.bias = -0.0004; l.shadow.normalBias = normalBias; l.shadow.radius = radius;
+    Object.assign(l.shadow.camera, { left: -half[0], right: half[0], top: half[1], bottom: -half[1], near: reach / 15, far: reach * 2 });
     l.target.position.copy(target); scene.add(l, l.target);
   }
   const aim = s => {
-    lamp.position.copy(target).addScaledVector(s.lamp, 1500); lamp.intensity = s.lampPower;
-    sky.position.copy(target).addScaledVector(s.sky, 1500); sky.intensity = s.skyPower;
+    lamp.position.copy(target).addScaledVector(s.lamp, reach); lamp.intensity = s.lampPower;
+    sky.position.copy(target).addScaledVector(s.sky, reach); sky.intensity = s.skyPower;
   };
 
   // One render goes into `one`, all of them add up in `sum`, and the average goes to the screen
@@ -90,17 +92,18 @@ export function createLight(renderer, scene, { target, samples }) {
 
     // The machine's frame never moves, so its shadow on the floor is worked out once with many samples and kept as a
     // texture. Returns the texture and a way to find the colour that lands on a given token.
-    bakeFloor(floor, color, { width, depth, x, z }) {
-      const w = 2048, h = Math.round(w * depth / width), from = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }), total = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false }), out = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
+    // map: an optional picture painted on the floor (markings), multiplied by the colour.
+    bakeFloor(floor, color, { width, depth, x, z, map = null, size = 2048, samples = FLOOR_SAMPLES }) {
+      const w = size, h = Math.round(w * depth / width), from = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }), total = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false }), out = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
       const c = new THREE.Color(color), k = Math.PI / (MAIN_LIGHT + CEILING_LIGHT);
-      floor.material = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB((c.r + SHEEN) * k, (c.g + SHEEN) * k, (c.b + SHEEN) * k, THREE.LinearSRGBColorSpace) });
-      const above = new THREE.OrthographicCamera(-width / 2, width / 2, depth / 2, -depth / 2, 1, 4000);
-      above.position.set(x, 2000, z); above.up.set(0, 0, -1); above.lookAt(x, 0, z);
+      floor.material = new THREE.MeshLambertMaterial({ map, color: new THREE.Color().setRGB((c.r + SHEEN) * k, (c.g + SHEEN) * k, (c.b + SHEEN) * k, THREE.LinearSRGBColorSpace) });
+      const above = new THREE.OrthographicCamera(-width / 2, width / 2, depth / 2, -depth / 2, 1, reach * 4);
+      above.position.set(x, reach * 4 / 3, z); above.up.set(0, 0, -1); above.lookAt(x, 0, z);
       const others = new Set(); scene.traverse(o => { if (o.isMesh && o !== floor) others.add(o.material); });
       for (const m of others) m.colorWrite = m.depthWrite = false;
       renderer.toneMapping = THREE.NoToneMapping;
-      sampleSet(FLOOR_SAMPLES).forEach((s, i) => { aim(s); renderer.setRenderTarget(from); renderer.render(scene, above); accumulate(from, total, i === 0); });
-      show.uniforms.scale.value = 1 / FLOOR_SAMPLES; copy(show, total, out); renderer.setRenderTarget(null);
+      sampleSet(samples).forEach((s, i) => { aim(s); renderer.setRenderTarget(from); renderer.render(scene, above); accumulate(from, total, i === 0); });
+      show.uniforms.scale.value = 1 / samples; copy(show, total, out); renderer.setRenderTarget(null);
       for (const m of others) m.colorWrite = m.depthWrite = true;
       from.dispose(); total.dispose(); floor.material.dispose();
       const base = [c.r + SHEEN, c.g + SHEEN, c.b + SHEEN];
