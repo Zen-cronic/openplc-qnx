@@ -44,21 +44,8 @@ export const FINISH = {
   nameplate: { color: '#CBD0CC', roughness: 0.55, metalness: 0, reflect: 0.3, why: 'Name plate, printed on light grey like the control box' },
 };
 
-// Finish options. The operator picked a, the default, for now: anodized silver frame, black belt, blue grey motor.
-// b and c stay behind ?finish=b and ?finish=c until the pick is final, then go.
-export const OPTIONS = {
-  a: {},
-  b: { belt: { ...FINISH.belt, color: '#2C5A43', why: 'Green PVC conveyor belt, the other common cover colour' }, beltMark: { ...FINISH.beltMark, color: '#6E8F7E' } },
-  c: {
-    extrusion: { ...FINISH.extrusion, color: '#CBD0CC', roughness: 0.55, metalness: 0, reflect: 0.3, why: 'Steel frame powder coated RAL 7035 light grey' },
-    paddle: { ...FINISH.paddle, color: '#F2B900', roughness: 0.5, metalness: 0, reflect: 0.3, why: 'The swinging paddle in RAL 1003, because it is a pinch point' },
-    motor: { ...FINISH.motor, color: '#7D858A', why: 'RAL 7030 stone grey motor paint' },
-    fanCover: { ...FINISH.fanCover, color: '#7D858A' },
-  },
-};
-
-const chosen = (() => { try { return new URLSearchParams(globalThis.location?.search).get('finish'); } catch { return null; } })();
-export const finishes = (option = chosen) => ({ ...FINISH, ...(OPTIONS[option] || {}) });
+// The finish of every part. One set: the operator's pick (anodized silver frame, black belt, blue grey motor).
+export const finishes = () => FINISH;
 
 // Grime: a part gets darker just above the floor, where dust and floor dirt collect. The model's legs are about
 // 60 mm tall, so the band is the lowest 30 mm.
@@ -74,10 +61,10 @@ function addGrime(material, amount) {
   return material;
 }
 
-export function makeMaterials(std, option) {
+export function makeMaterials(std) {
   // Parts with the same finish share one material, so they merge into one mesh and the frame stays cheap to light
   const M = {}, made = new Map();
-  for (const [name, f] of Object.entries(finishes(option))) {
+  for (const [name, f] of Object.entries(FINISH)) {
     if (f.roughness == null) continue;   // a colour only, used in a drawn texture
     const key = [f.color, f.roughness, f.metalness, f.reflect ?? 0.35, f.grime ?? 0].join();
     if (!made.has(key)) {

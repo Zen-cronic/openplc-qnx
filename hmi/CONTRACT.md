@@ -103,7 +103,6 @@ On the controller: `http://<target>:8080/plant3d.html` (on the VM `http://192.16
 | `?replay=stop-and-start` | Plays a recording of the controller's event stream from `recordings/<name>.json`, again and again. The page then says "Recording from" and the date. `?t=`, `?pause=1` and `?rate=` work on it. |
 | `?view=outputs` | Opens in the close view of the gate and the motor. The two buttons change the view. |
 | `?camera=follow` | After a stop the camera moves in on the gate and the motor, and goes back once the next box has passed the gate. Off by default and with reduced motion. |
-| `?finish=b`, `?finish=c` | Other machine finishes. The default, `a`, is anodized aluminium with a black belt and a blue grey motor, picked for now. `b` has a green belt, `c` a painted light grey frame and a yellow paddle. Every finish and the reason for it is in `plant3d-palette.js`. `b` and `c` go once the pick is final. |
 | `?samples=N` | Light samples per moving frame (default 6). Without it the page goes down to 4 on a slower graphics chip. |
 | `?film=1` | For rendering a film frame by frame: no buttons and no recording line, and the page only moves when `plant3d.step(ms)` is called. Say in the film or its notes that it is a recording. |
 
