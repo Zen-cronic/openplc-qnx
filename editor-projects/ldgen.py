@@ -120,7 +120,7 @@ class Rung:
         hs_in = [handle(p[0], "left", "target", x, y + 30 + 24 * i, 0, 30 + 24 * i) for i, p in enumerate(ins)]
         hs_out = [handle(p[0], "right", "source", x + 216, y + 30 + 24 * i, 216, 30 + 24 * i) for i, p in enumerate(outs)]
         variant = {"name": type_name, "type": kind, "documentation": "", "extensible": False,
-                   "variables": [{"name": n, "class": c, "type": {"definition": "base-type" if t in ("BOOL", "TIME", "UDINT") else "generic-type", "value": t}}
+                   "variables": [{"name": n, "class": c, "type": {"definition": "base-type" if t in ("BOOL", "TIME", "UDINT", "UINT") else "generic-type", "value": t}}
                                  for n, c, t in pins]}
         n = {"id": f"BLOCK_{self.id}_{type_name}_{x}", "type": "block", "position": {"x": x, "y": y},
              "data": {"handles": hs_in + hs_out, "inputHandles": hs_in, "outputHandles": hs_out,
@@ -211,34 +211,77 @@ def gate_time():
     return rungs, variables
 
 
+QLEN = 16   # gate positions the queue holds: 15, far more boxes than fit between the beam and the gate
+ADD = [("IN1", "input", "UDINT"), ("IN2", "input", "UDINT"), ("OUT", "output", "UDINT")]
+ADD_UINT = [("IN1", "input", "UINT"), ("IN2", "input", "UINT"), ("OUT", "output", "UINT")]
+SEL_UDINT = [("G", "input", "BOOL"), ("IN0", "input", "UDINT"), ("IN1", "input", "UDINT"), ("OUT", "output", "UDINT")]
+SEL_UINT = [("G", "input", "BOOL"), ("IN0", "input", "UINT"), ("IN1", "input", "UINT"), ("OUT", "output", "UINT")]
+
+
+def step_on(r, index, x=160):
+    """Blocks for (index + 1) MOD QLEN, wired into a SEL that writes it back to index; returns the SEL."""
+    add = r.block("ADD", "function", "", ADD_UINT, x=x, y=110)
+    r.var(add, "IN1", index, "UINT", "input", 140)
+    r.var(add, "IN2", "1", "UINT", "input", 164)
+    mod = r.block("MOD", "function", "", ADD_UINT, x=x + 360, y=110)
+    r.edge(add, "OUT", mod, "IN1")
+    r.var(mod, "IN2", str(QLEN), "UINT", "input", 188)
+    sel = r.block("SEL", "function", "", SEL_UINT, x=x + 720)
+    r.var(sel, "IN0", index, "UINT", "input", 74)
+    r.edge(mod, "OUT", sel, "IN1")
+    r.var(sel, "OUT", index, "UINT", "output", 50)
+    return sel
+
+
 def gate_position():
+    """Each box that breaks the arrival beam gets its own gate position, queued in arrival order;
+    the gate opens for the box at the front of the queue. A box arriving while another is still on
+    its way to the gate no longer replaces that box's position."""
     rungs = []
     common_rungs(rungs, 1)
-    r = Rung("rung_2", f"A box breaks the arrival beam: latch the gate position as encoder count + {GATE_COUNTS} "
+    r = Rung("rung_2", f"A box breaks the arrival beam: queue its gate position, encoder count + {GATE_COUNTS} "
                        f"({G_MM - LEAD_MM:g} mm{LEAD_NOTE})")
-    add = r.block("ADD", "function", "", [("IN1", "input", "UDINT"), ("IN2", "input", "UDINT"), ("OUT", "output", "UDINT")], x=200, y=110)
+    add = r.block("ADD", "function", "", ADD, x=200, y=110)
     r.var(add, "IN1", "Encoder", "UDINT", "input", 140)
     r.var(add, "IN2", "GateCounts", "UDINT", "input", 164)
-    sel = r.block("SEL", "function", "", [("G", "input", "BOOL"), ("IN0", "input", "UDINT"), ("IN1", "input", "UDINT"), ("OUT", "output", "UDINT")], x=520)
-    r.var(sel, "IN0", "Target", "UDINT", "input", 74)
+    sel = r.block("SEL", "function", "", SEL_UDINT, x=520)
+    r.var(sel, "IN0", "Queue[Head]", "UDINT", "input", 74)
     r.edge(add, "OUT", sel, "IN1")
-    out = r.var(sel, "OUT", "Target", "UDINT", "output", 50)
-    r.edge(r.left, "left-rail", r.contact("Arrival", "risingEdge"), "input")
-    r.edge(r.nodes[-1], "output", sel, "G")
+    r.var(sel, "OUT", "Queue[Head]", "UDINT", "output", 50)
+    edge = r.contact("Arrival", "risingEdge")
+    r.edge(r.left, "left-rail", edge, "input")
+    r.edge(edge, "output", sel, "G")
     rungs.append(r)
-    r = Rung("rung_3", "...and start tracking the box")
-    r.chain(r.contact("Arrival", "risingEdge"), r.coil("Tracking", "set"))
+    r = Rung("rung_3", f"...and move the back of the queue on by one (it holds {QLEN - 1} boxes)")
+    sel = step_on(r, "Head")
+    edge = r.contact("Arrival", "risingEdge")
+    r.edge(r.left, "left-rail", edge, "input")
+    r.edge(edge, "output", sel, "G")
     rungs.append(r)
-    r = Rung("rung_4", "Encoder at or past the latched position?")
+    r = Rung("rung_4", "A box is tracked while the queue is not empty")
+    ne = r.block("NE", "function", "", [("IN1", "input", "UINT"), ("IN2", "input", "UINT"), ("OUT", "output", "BOOL")], x=300)
+    r.var(ne, "IN1", "Head", "UINT", "input", 50)
+    r.var(ne, "IN2", "Tail", "UINT", "input", 74)
+    r.var(ne, "OUT", "Tracking", "BOOL", "output", 50)
+    rungs.append(r)
+    r = Rung("rung_5", "Encoder at or past the gate position of the box at the front of the queue?")
     ge = r.block("GE", "function", "", [("IN1", "input", "UDINT"), ("IN2", "input", "UDINT"), ("OUT", "output", "BOOL")], x=300)
     r.var(ge, "IN1", "Encoder", "UDINT", "input", 50)
-    r.var(ge, "IN2", "Target", "UDINT", "input", 74)
+    r.var(ge, "IN2", "Queue[Tail]", "UDINT", "input", 74)
     r.var(ge, "OUT", "AtGate", "BOOL", "output", 50)
     rungs.append(r)
-    r = Rung("rung_5", "Position trigger: open the gate when the tracked box reaches the gate")
+    r = Rung("rung_6", "Position trigger: open the gate when the tracked box reaches the gate")
     r.chain(r.contact("Tracking"), r.contact("AtGate", x=200), r.coil("Gate"))
     rungs.append(r)
-    hold_rung(rungs, 6)
+    r = Rung("rung_7", f"Hold the gate out for {HOLD_MS} ms, then finish with this box: the next one in the queue is tracked")
+    ton = r.block("TON", "function-block", "HoldT", TON, x=200, y=200)
+    r.var(ton, "PT", f"T#{HOLD_MS}ms", "TIME", "input", 254)
+    sel = step_on(r, "Tail", x=520)
+    gate = r.contact("Gate", x=80)
+    r.edge(r.left, "left-rail", gate, "input")
+    r.edge(gate, "output", ton, "IN")
+    r.edge(ton, "Q", sel, "G")
+    rungs.append(r)
     variables = """    Arrival AT %IX0.0 : BOOL;
     GateBeam AT %IX0.1 : BOOL;
     Run AT %IX0.2 : BOOL;
@@ -247,7 +290,9 @@ def gate_position():
     Gate AT %QX0.1 : BOOL;
     Tracking : BOOL;
     AtGate : BOOL;
-    Target : UDINT;
+    Queue : ARRAY[0..""" + str(QLEN - 1) + """] OF UDINT;
+    Head : UINT;
+    Tail : UINT;
     GateCounts : UDINT := """ + str(GATE_COUNTS) + """;
     HoldT : TON;"""
     return rungs, variables
