@@ -54,3 +54,14 @@
 .mtag[data-part="line"][data-level="info"] h2 { background: var(--info); color: var(--on-info); border-radius: calc(4 * var(--u)); }
 /* On a phone only conveyor 1 and its controller keep a label */
 #plant3d.floor[data-layout="tall"] .mtag:not([data-part="line"]):not([data-part="controller"]) { display: none; }
+
+/* What is drawn rather than recorded, and the outputs chart for machines that stand still */
+.mtag .drawn { color: var(--muted); }
+.mtag .trend { width: calc(560 * var(--u)); height: auto; display: block; margin: calc(2 * var(--u)) 0; }
+.trend text { font: 400 20px var(--f-text); fill: var(--ink); }
+.trend text.scale { text-anchor: end; font-size: 16px; fill: var(--muted); }
+.trend text.axis { text-anchor: end; font-size: 16px; fill: var(--muted); }
+.trend text.axis.start { text-anchor: start; }
+.trend .base { stroke: var(--rule); stroke-width: 1; }
+.trend .trace { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.trend .cursor { stroke: var(--info); stroke-width: 2.5; }

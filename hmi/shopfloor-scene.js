@@ -9,13 +9,22 @@ import { createLight } from './plant3d-light.js';
 import { createLine } from './plant3d-line.js';
 import { textTexture } from './plant3d-machine.js';
 import { makeKit, block, rod, turned, cable, QUARTER } from './shopfloor-kit.js';
-import { sortingLine, packagingLine, rollUpDoor, crossingLight } from './shopfloor-machines.js';
+import { sortingLine, packagingLine, rollUpDoor, crossingLight, pumpPair, warningBelt, tankUnit, inspectionUnit, centrifugeUnit, liftPanel } from './shopfloor-machines.js';
 
 export const LINE_SCALE = 6;
 const FRAME_W = 1920, FRAME_H = 1080, FOV = 20, MAX_PIXELS = FRAME_W * FRAME_H, CAMERA_MS = 1000;
-const ROOM = { x0: -13000, x1: 9800, z0: -8200, z1: 5000, wall: 4600 };
+const ROOM_X1 = 9800, ROOM = { x0: -13000, x1: ROOM_X1, z0: -8200, z1: 5600, wall: 4600 };
 const FLOOR = { x: -1600, z: -1500, width: 28000, depth: 18000 };
 const DOOR = { x: 5600, w: 3600, h: 3800 };
+// Where the other machines stand: [machine, program, x, z, turn, build start ms, height]
+const SPOTS = [
+  [tankUnit, 'tank', -11500, 2900, 0, 950, 3100],
+  [inspectionUnit, 'inspection', -8200, 1500, 0, 1000, 2100],
+  [centrifugeUnit, 'centrifuge', -8200, 4100, 0, 1050, 1300],
+  [warningBelt, 'conveyor', 3600, 3300, 0, 1150, 2400],
+  [pumpPair, 'startup', 5300, -700, 0, 1200, 1600],
+  [liftPanel, 'elevator', ROOM_X1 - 1950, 3000, -QUARTER, 1250, 4400],
+];
 const mix = (a, b, k) => a + (b - a) * k;
 const clamp01 = k => Math.min(1, Math.max(0, k));
 const easeInOut = k => k < 0.5 ? 4 * k * k * k : 1 - (2 - 2 * k) ** 3 / 2;
@@ -43,7 +52,7 @@ function floorMarks(T) {
     g.restore();
     // Machine zones
     g.strokeStyle = paint; g.lineWidth = 60 * k; g.setLineDash([300 * k, 200 * k]);
-    for (const [x0, z0, x1, z1] of [[-12400, -5800, -7300, -500], [-2600, -6600, 4300, -3500]]) g.strokeRect(px(x0), pz(z0), px(x1) - px(x0), pz(z1) - pz(z0));
+    for (const [x0, z0, x1, z1] of [[-12400, -5800, -7300, -500], [-2600, -6600, 4300, -3500], [-12700, 700, -6900, 5200], [2700, 2500, 7600, 4300], [3600, -1900, 7100, 400]]) g.strokeRect(px(x0), pz(z0), px(x1) - px(x0), pz(z1) - pz(z0));
   });
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
@@ -161,6 +170,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   place(sortingLine, 'sorting', -2200, -5100, 0, 700, 2300);
   place(rollUpDoor, 'garage', DOOR.x, ROOM.z0 - 100, 0, 150, ROOM.wall, replays.garage);
   place(crossingLight, 'semaforo', -4700, -3300, 0, 900, 3500);
+  for (const [make, program, x, z, ry, start, top] of SPOTS) place(make, program, x, z, ry, start, top);
   scene.updateMatrixWorld(true);
 
   // Light and the floor, with every shadow that never moves baked in once
@@ -209,7 +219,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const view = (t, az, el, d, dy = 0) => ({ t, az, el, d, dy });
   const lineAt = toWorld(new THREE.Vector3(m.middle.x + 22, 34, 40));
   const VIEWS = {
-    floor: view([-1500, 0, -3500], -22, 40, 45500, 40),
+    floor: view([-1700, 0, -1700], -22, 42, 50000, 60),
     line: view(lineAt.toArray(), -18, 35, 1700 * LINE_SCALE, -98),
     controller: view([CAB.x + 200, 1150, CAB.z + 200], -20, 16, 6200, -30),
   };

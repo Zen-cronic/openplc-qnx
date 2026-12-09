@@ -16,13 +16,13 @@ function valueAt(list, scan) {
   return list[lo][1];
 }
 
-// Plays scans [from, to) of the recording, over and over
-export function replayOf(doc, { from = 0, to = doc.scans } = {}) {
+// Plays scans [from, to) of the recording, over and over, at rate times real speed
+export function replayOf(doc, { from = 0, to = doc.scans, rate = 1 } = {}) {
   const series = { ...doc.inputs, ...doc.outputs }, scans = to - from;
   const atScan = i => name => { const list = series[name]; if (!list) throw new Error(`${doc.program} has no signal ${name}`); return valueAt(list, from + i); };
   return {
-    doc, scans, scan_ms: doc.scan_ms, span_ms: scans * doc.scan_ms, atScan,
+    doc, scans, scan_ms: doc.scan_ms, span_ms: scans * doc.scan_ms, rate, loop_ms: scans * doc.scan_ms / rate, atScan, from,
     // The scan in the window that time t (ms since the page started playing) has reached
-    scanAt: t => Math.floor((((t % (scans * doc.scan_ms)) + scans * doc.scan_ms) % (scans * doc.scan_ms)) / doc.scan_ms),
+    scanAt: t => { const span = scans * doc.scan_ms, r = t * rate; return Math.min(scans - 1, Math.floor((((r % span) + span) % span) / doc.scan_ms)); },
   };
 }

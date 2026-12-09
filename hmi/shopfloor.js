@@ -1,4 +1,4 @@
-// Floor view: conveyor 1 among four machines that other people's OpenPLC programs run.
+// Floor view: conveyor 1 among ten machines that other people's OpenPLC programs run.
 //
 // Conveyor 1 comes from its state documents, as in the 3D view (plant3d-feed.js): a recording of the event stream by
 // default (?replay=<name>), the controller's own stream with ?live=1. Every other machine plays its program's recording
@@ -21,18 +21,18 @@ const cfg = {
 };
 const { wordsFor, rungFor } = createWords(cfg, PROGRAMS);
 
-// The programs on the floor, and the part of each recording that plays. The packaging test runs 625 s, most of it a
-// 10-minute timer: its first 50 s hold every step. The door's first 4 s end where they began, shut.
+// The programs on the floor, the part of each recording that plays, and how fast. The packaging test runs 625 s, most
+// of it a 10-minute timer: its first 50 s hold every step. The door's first 4 s end where they began, shut. The tank,
+// inspection and lift tests last 1.3 to 5.2 s, so they play slower, and their cards say so.
 const PROGRAMS_ON_FLOOR = {
-  packaging: { title: 'Box packaging', to: 2500 },
-  sorting: { title: 'Sorting conveyor' },
-  garage: { title: 'Roll-up door', to: 200 },
-  semaforo: { title: 'Crossing light' },
+  packaging: { to: 2500 }, sorting: {}, garage: { to: 200 }, semaforo: {},
+  tank: { rate: 0.25 }, inspection: { rate: 0.2 }, centrifuge: {}, conveyor: {}, startup: {}, elevator: { rate: 0.5 },
 };
+const RATE_WORDS = { 0.5: 'half', 0.25: 'a quarter of', 0.2: 'a fifth of' };
 
 // The opening and the tour: the camera rests on each machine, then on conveyor 1 for the rest
 const MOVE_MS = 900, REST_MS = 1300;
-const TOUR = ['garage', 'packaging', 'semaforo', 'sorting', 'controller', 'line'];
+const TOUR = ['garage', 'sorting', 'semaforo', 'packaging', 'tank', 'inspection', 'centrifuge', 'conveyor', 'startup', 'elevator', 'controller', 'line'];
 
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, ...(cls ? { className: cls } : {}) });
 const dateOf = s => { const d = new Date(s.replace(/ ([A-Z]{3,4})$/, '')); return isNaN(d) ? s : d.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }); };
@@ -56,21 +56,63 @@ function showState(s, T) {
   look = { outline: words.level === 'alarm' ? T.alarm : words.level === 'info' ? T.info : null, miss: null };
 }
 
+// A small chart of every output over the whole recording, for the programs too short or sparse to move a machine:
+// one row per output, on and off as a step line, a number as a step line on its own scale, and a mark at the scan that
+// is playing.
+const SVG = 'http://www.w3.org/2000/svg';
+function trendChart(replay, rows) {
+  const W = 560, LABEL = 190, BIT = 26, NUM = 64, GAP = 8, x = i => LABEL + (W - LABEL) * i / replay.scans;
+  const svg = document.createElementNS(SVG, 'svg'), node = (tag, attrs, parent = svg) => { const n = document.createElementNS(SVG, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.append(n); return n; };
+  let y = 4;
+  for (const [label, name, kind, range] of rows) {
+    const h = kind === 'num' ? NUM : BIT, pts = [], lo = range?.[0] ?? 0, hi = range?.[1] ?? 1;
+    const fy = v => y + h - 4 - (h - 8) * (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo);
+    let off = false;
+    for (let i = 0; i < replay.scans; i++) { const v = Number(replay.atScan(i)(name)); if (v > hi || v < lo) off = true; const py = fy(kind === 'bit' ? (v ? 1 : 0) : v); if (i) pts.push(`H${x(i).toFixed(1)}`); pts.push(`${i ? 'V' : `M${x(0)} `}${py.toFixed(1)}`); }
+    pts.push(`H${W}`);
+    node('line', { x1: LABEL, x2: W, y1: y + h - 4, y2: y + h - 4, class: 'base' });
+    node('path', { d: pts.join(''), class: 'trace' });
+    const t = node('text', { x: 0, y: y + h / 2 + 7 }); t.textContent = label;
+    if (kind === 'num') { const a = node('text', { x: LABEL - 8, y: y + 14, class: 'scale' }); a.textContent = off ? `${hi}+` : String(hi); const b = node('text', { x: LABEL - 8, y: y + h - 4, class: 'scale' }); b.textContent = String(lo); }
+    y += h + GAP;
+  }
+  const secs = replay.span_ms / 1000, axis = node('text', { x: W, y: y + 18, class: 'axis' });
+  axis.textContent = `${secs < 10 ? secs.toFixed(1) : Math.round(secs)} s recorded`;
+  const a0 = node('text', { x: LABEL, y: y + 18, class: 'axis start' }); a0.textContent = '0 s';
+  const cursor = node('line', { x1: 0, x2: 0, y1: 0, y2: y, class: 'cursor' });
+  svg.setAttribute('viewBox', `0 0 ${W} ${y + 26}`); svg.setAttribute('class', 'trend'); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `Outputs over the ${secs.toFixed(1)} s recording: ${rows.map(r => r[0]).join(', ')}`);
+  svg.at = scan => cursor.setAttribute('transform', `translate(${x(scan).toFixed(1)} 0)`);
+  return svg;
+}
+
+// How a replay plays: its loop, and its speed when slower than real
+function playLine(r) {
+  const loop = r.loop_ms / 1000, l = `${loop < 10 ? loop.toFixed(1) : Math.round(loop)} s`;
+  return r.rate === 1 ? `Plays in a ${l} loop.` : `Plays at ${RATE_WORDS[r.rate] ?? `${r.rate} times`} real speed, in a ${l} loop.`;
+}
+
 // One label per machine: its name over the whole floor, and the program, its author and what it is doing when the
 // camera rests on it
 function machineTags(scene, recs) {
   const tags = new Map();
-  const add = (key, title, lines) => {
+  const add = (key, title, lines, chart) => {
     const t = el('section', '', 'mtag'); t.dataset.part = key;
     t.append(el('h2', title)); const body = el('div', '', 'mtag-body'); body.append(...lines.map(([cls, text]) => el('p', text, cls))); t.append(body);
-    const rows = el('dl', '', 'mtag-values'); body.insertBefore(rows, body.lastChild); t.rows = rows; t.values = '';
+    const rows = el('dl', '', 'mtag-values'); body.insertBefore(rows, body.children[1] ?? null); t.rows = rows; t.values = '';
+    if (chart) { body.insertBefore(chart, rows.nextSibling); t.chart = chart; }
     $('mtags').append(t); tags.set(key, t); return t;
   };
   for (const mach of scene.machines) {
-    const r = recs[mach.program].doc;
-    add(mach.program, mach.name, [['who', `Program "${r.program}" by ${r.author}, ${r.licence} licence`], ['when', `Outputs recorded on QNX on ${dateOf(r.recorded)}, played back here`]]);
+    const r = recs[mach.program], d = r.doc;
+    add(mach.program, mach.name, [
+      ['who', `Program "${d.program}" by ${d.author}, ${d.licence} licence`],
+      ['when', `Outputs recorded on QNX on ${dateOf(d.recorded)}, in a separate run from Conveyor 1. ${playLine(r)}`],
+      ...(mach.drawn ? [['drawn', mach.drawn]] : []),
+      ...(mach.trend ? [['drawn', 'The machine stands still. Its lamps show the outputs.']] : []),
+    ], mach.trend ? trendChart(r, mach.trend) : null);
   }
-  add('controller', 'Controller', [['who', 'OpenPLC runtime on QNX 8.0, in a virtual machine'], ['when', 'Runs Conveyor 1']]);
+  add('controller', 'Controller', [['who', 'OpenPLC runtime on QNX 8.0, in a virtual machine'], ['when', 'Runs Conveyor 1 only']]);
   add('line', 'Conveyor 1', [['who', 'Our sorting line'], ['when', '']]);
   return tags;
 }
@@ -93,7 +135,7 @@ async function main() {
   try {
     feed = await openFeed(q, { film, onConfig: c => Object.assign(cfg, c) });
     // A program whose recording is missing leaves its machine off the floor
-    await Promise.all(Object.entries(PROGRAMS_ON_FLOOR).map(async ([id, p]) => { try { recs[id] = replayOf(await loadRecording(id), { to: p.to }); } catch (e) { console.warn(e.message); } }));
+    await Promise.all(Object.entries(PROGRAMS_ON_FLOOR).map(async ([id, p]) => { try { recs[id] = replayOf(await loadRecording(id), p); } catch (e) { console.warn(e.message); } }));
   } catch (e) { say({ level: 'none', word: 'Nothing to show', line: `There is ${e.message}.`, steps: [] }); return; }
   $('status-word').closest('.status').dataset.source = feed.recordedAt ? 'recording' : 'live';
   if (feed.recordedAt) $('recording').textContent = `Recording from ${dateOf(feed.recordedAt)}`;
@@ -103,9 +145,10 @@ async function main() {
   try { scene = createFloorScene($('view'), cfg, T, { samples: Number(q.get('samples')) || (film ? 8 : 2), reduced, film, replays: recs }); } catch (e) { console.error(e); root.dataset.no3d = ''; $('no3d').hidden = false; return; }
   $('view').addEventListener('webglcontextrestored', () => location.reload());
   const tags = machineTags(scene, recs); lineTag = tags.get('line'); shown = '';
-  const authors = Object.keys(PROGRAMS_ON_FLOOR).filter(id => recs[id]).map(id => `${PROGRAMS_ON_FLOOR[id].title}: "${id}" by ${recs[id].doc.author}`);
-  const licences = [...new Set(Object.values(recs).map(r => r.doc.licence))].join(' and ');
-  $('credits').replaceChildren(el('p', `Programs from GitHub, ${licences} licence. ${authors.join(', ')}.`), el('p', `Their outputs were recorded scan by scan on QNX 8.0 on ${dateOf(Object.values(recs)[0].doc.recorded)}. Conveyor 1 runs our own program on our OpenPLC port, ${feed.recordedAt ? `recorded on ${dateOf(feed.recordedAt)}` : 'live from the controller'}.`));
+  const count = Object.keys(recs).length;
+  $('credits').replaceChildren(
+    el('p', `${count === 10 ? 'Ten' : count} machines replay open-source PLC programs from GitHub. Each card names its author and licence.`),
+    el('p', `Recorded one after another on the QNX virtual machine on ${dateOf(Object.values(recs)[0].doc.recorded)}, and played back in loops. Speeds are drawn. The cabinet runs only Conveyor 1.`));
 
   // Camera: a person's choice ends the tour
   let tour = q.get('tour') !== '0' && !reduced, t = tour ? 0 : 1e6, step = 0, restUntil = scene.buildEnd + 900;
@@ -150,6 +193,7 @@ async function main() {
       if (mach && key === focus) {
         const vals = mach.values(mach.replay.atScan(mach.replay.scanAt(t))), k = JSON.stringify(vals);
         if (k !== node.values) { node.values = k; node.rows.replaceChildren(...vals.flatMap(([a, b]) => [el('dt', a), el('dd', b)])); }
+        node.chart?.at(mach.replay.scanAt(t));
       }
       // The open card sits in the top left corner, where conveyor 1's status sits on its own view
       if (key === focus) { node.style.transform = 'none'; node.style.visibility = 'visible'; } else placeTag(node, scene.place(key), 22 * unit);
