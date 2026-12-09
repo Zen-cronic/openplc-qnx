@@ -67,7 +67,7 @@ function machineTags(scene, recs) {
   };
   for (const mach of scene.machines) {
     const r = recs[mach.program].doc;
-    add(mach.program, mach.name, [['who', `Program "${r.program}" by ${r.author}, ${r.licence} licence`], ['when', `Outputs recorded on QNX, ${dateOf(r.recorded)}`]]);
+    add(mach.program, mach.name, [['who', `Program "${r.program}" by ${r.author}, ${r.licence} licence`], ['when', `Outputs recorded on QNX on ${dateOf(r.recorded)}, played back here`]]);
   }
   add('controller', 'Controller', [['who', 'OpenPLC runtime on QNX 8.0, in a virtual machine'], ['when', 'Runs conveyor 1']]);
   add('line', 'Conveyor 1', [['who', 'Our sorting line'], ['when', '']]);
@@ -95,6 +95,7 @@ async function main() {
     await Promise.all(Object.entries(PROGRAMS_ON_FLOOR).map(async ([id, p]) => { try { recs[id] = replayOf(await loadRecording(id), { to: p.to }); } catch (e) { console.warn(e.message); } }));
   } catch (e) { say({ level: 'none', word: 'Nothing to show', line: `There is ${e.message}.`, steps: [] }); return; }
   $('status-word').closest('.status').dataset.source = feed.recordedAt ? 'recording' : 'live';
+  if (feed.recordedAt) $('recording').textContent = `Recording from ${dateOf(feed.recordedAt)}`;
 
   await Promise.all(['600 32px "Barlow Semi Condensed"', '700 96px "Barlow Semi Condensed"', '400 30px "B612"', '700 30px "B612"'].map(f => document.fonts.load(f)));
   let scene = null;
@@ -102,7 +103,8 @@ async function main() {
   $('view').addEventListener('webglcontextrestored', () => location.reload());
   const tags = machineTags(scene, recs);
   const authors = Object.keys(PROGRAMS_ON_FLOOR).filter(id => recs[id]).map(id => `${PROGRAMS_ON_FLOOR[id].title}: "${id}" by ${recs[id].doc.author}`);
-  $('credits').replaceChildren(el('p', `Programs from GitHub, MIT licence. ${authors.join(', ')}.`), el('p', `Their outputs were recorded scan by scan on QNX 8.0 on ${dateOf(Object.values(recs)[0].doc.recorded)}. Conveyor 1 is ours.`));
+  const licences = [...new Set(Object.values(recs).map(r => r.doc.licence))].join(' and ');
+  $('credits').replaceChildren(el('p', `Programs from GitHub, ${licences} licence. ${authors.join(', ')}.`), el('p', `Their outputs were recorded scan by scan on QNX 8.0 on ${dateOf(Object.values(recs)[0].doc.recorded)}. Conveyor 1 is ours.`));
 
   // Camera: a person's choice ends the tour
   let tour = q.get('tour') !== '0' && !reduced, t = tour ? 0 : 1e6, step = 0, restUntil = scene.buildEnd + 900;

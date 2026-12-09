@@ -145,7 +145,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
     const g = screenCanvas.getContext('2d'); g.fillStyle = '#1D2224'; g.fillRect(0, 0, 512, 300);
     g.fillStyle = '#E8EBE9'; g.font = '600 46px "Barlow Semi Condensed"'; g.fillText('OpenPLC on QNX 8.0', 32, 70);
     g.font = '400 36px "B612"'; g.fillStyle = '#C9CDCA';
-    g.fillText(`PLC ${doc.plc.state.toLowerCase()}`, 32, 150); g.fillText(running && doc.plc.program ? doc.plc.program : 'No program', 32, 205);
+    g.fillText({ RUNNING: 'Runtime running', TRANSITIONING: 'Runtime starting' }[doc.plc.state] ?? 'Runtime stopped', 32, 150); g.fillText(running && doc.plc.program ? doc.plc.program : 'No program', 32, 205);
     g.fillText(doc.supervisor.state === 'SAFE_STATE' ? 'Outputs held safe' : 'Outputs live', 32, 260);
     screenMap.needsUpdate = true; return true;
   };
@@ -259,14 +259,16 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
       resize();
       let moved = dirty, whole = true; dirty = false;
       moved = build(t) || moved;
-      if (hero) {
+      // Lamps change material when they light, which would drop the build-up's cut: nothing runs until the floor stands
+      const standing = t >= buildEnd;
+      if (hero && standing) {
         moved = line.update(hero, look, dt) || moved;
         const k = String(look.outline);
         if (k !== outlineKey) { outlineKey = k; outline.visible = !!look.outline; if (look.outline) baked.paint(outline.material, look.outline); moved = true; }
         const d = hero.doc, safe = d.supervisor.state === 'SAFE_STATE' || d.plc.state === 'FAULT';
         moved = cabRun(d.plc.state === 'RUNNING' && !safe) || moved; moved = cabSafe(safe) || moved; moved = drawScreen(d) || moved;
       }
-      for (const mach of machines) { const scan = mach.replay.scanAt(t); moved = mach.update(mach.replay.atScan(scan), dt, scan) || moved; }
+      if (standing) for (const mach of machines) { const scan = mach.replay.scanAt(t); moved = mach.update(mach.replay.atScan(scan), dt, scan) || moved; }
       if (aimCamera(dt)) moved = true;
       if (moved) light.moving(camera, shift, whole ? null : null); else light.still(camera, shift);
       shift(0, 0);

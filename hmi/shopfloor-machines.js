@@ -134,7 +134,7 @@ export function rollUpDoor(kit, T, G, replay) {
   let shown = -1;
   return {
     name: 'Roll-up door', program: 'garage',
-    anchor: new THREE.Vector3(-W / 4, H * 0.62, 520), look: { x: 900, z: 1200, d: 13500, y: 1900 },
+    anchor: new THREE.Vector3(-W / 2 - 300, 1500, 700), look: { x: 900, z: 1200, d: 13500, y: 1900 },
     update(sig, dt, scan) {
       let moved = false; const p = pos[scan];
       if (p !== shown) { shown = p; curtain.position.y = p * (H - 120); moved = true; }
