@@ -60,6 +60,7 @@
     const base = (h ? `${h}:${two(m)}` : `${m}`) + `:${two(sec)}`;
     return withTenths ? `${base}.${Math.floor((tms % 1000) / 100)}` : base;
   }
+  const tzName = tms => (new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date(tms)).find(p => p.type === 'timeZoneName') || {}).value || 'local';
   const mm = v => `${Math.round(v)} mm`;
   // The divert window runs from the gate to window_mm past it. A box is on target when the gate opened inside it.
   const onTarget = err => err >= -0.5 && err <= layout.window_mm + 0.5;
@@ -370,6 +371,9 @@
     }
 
     setText('clock', clock(f.t_ms));
+    // The controller counts from its own boot (CLOCK_MONOTONIC), so its times are uptime, not a time of day.
+    // A wall-clock time would show as the time here, with this computer's time zone.
+    setText('clock-label', f.t_ms > 1e12 ? `Time (${tzName(f.t_ms)})` : 'Controller uptime');
     setText('link-text', stale ? 'No update' : (useMock ? 'Simulated' : 'Live'));
 
     // Conveyor I/O
@@ -520,7 +524,8 @@
     const counts = { diverted: 0, missed: 0, passed: 0 };
     for (const h of history.values()) if (counts[h.result] != null) counts[h.result]++;
     setText('tally', `${counts.diverted} diverted, ${counts.missed} missed, ${counts.passed} passed`);
-    setText('source-text', useMock ? '' : `Controller at ${location.host}`);
+    // Which controller is a setup detail: no address on screen, only whether it answers
+    setText('source-text', useMock ? '' : stale ? 'Controller not answering' : 'Controller connected');
   }
 
   // Where the gate opened for each recent box, against the gate window
