@@ -45,6 +45,8 @@ export function makeKit(std, T) {
     if (!bins.has(mat)) bins.set(mat, []);
     bins.get(mat).push(g);
   };
+  // A part the program moves or relights: freeze() leaves it, and everything under it, out of the merge
+  const moves = o => { o.userData.moves = true; return o; };
   const mesh = (geo, mat, parent) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
   const mergeInto = parent => { for (const [mat, list] of bins) mesh(mergeGeometries(list), mat, parent); bins = new Map(); };
   // Collect the parts draw() puts, merged into their own group at (x, y, z)
@@ -67,7 +69,7 @@ export function makeKit(std, T) {
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(rx, ry, 0); parent.add(g);
     const base = new THREE.Mesh(turned(r + 8, 18, 4), M.dark); base.rotation.x = QUARTER; base.position.z = 9; g.add(base);
     const l = new THREE.Mesh(lathe([[r, 0], [r, r * 0.3], [r * 0.85, r * 0.62], [r * 0.5, r * 0.85], [0, r * 0.92]], 32), M.lens(color, false));
-    l.rotation.x = QUARTER; l.position.z = 18; g.add(l);
+    l.rotation.x = QUARTER; l.position.z = 18; g.add(l); moves(l);
     for (const o of [base, l]) o.castShadow = o.receiveShadow = true;
     let was = null;
     return on => { on = !!on; if (on === was) return false; was = on; l.material = M.lens(color, on); return true; };
@@ -76,7 +78,7 @@ export function makeKit(std, T) {
   // A push button on a panel facing +z: it sinks while the test holds it. Returns set(pressed).
   const button = (parent, color, x, y, z, { r = 26, mushroom = false } = {}) => {
     put(turned(r + 10, 14, 3), M.dark, x, y, z + 7, QUARTER);
-    const b = new THREE.Group(); b.position.set(x, y, z + 14); parent.add(b);
+    const b = moves(new THREE.Group()); b.position.set(x, y, z + 14); parent.add(b);
     const cap = new THREE.Mesh(mushroom ? lathe([[0, 0], [r * 0.6, 0], [r * 0.6, 14], [r * 1.5, 18], [r * 1.5, 26], [r * 1.2, 34], [0, 36]], 32) : turned(r, 18, 5), std(color, 0.4, 0));
     cap.rotation.x = QUARTER; if (!mushroom) cap.position.z = 9; cap.castShadow = cap.receiveShadow = true; b.add(cap);
     let was = null;
@@ -151,7 +153,7 @@ export function makeKit(std, T) {
     put(turned(46, 360, 8), M.frame, x, y, z - 230, QUARTER);
     for (const s of [-1, 1]) { put(block(60, y - 40, 60, 6), M.frame, x + s * 120, (y - 40) / 2 + 60, z - 300); foot(x + s * 120, z - 300); }
     put(block(300, 40, 60, 6), M.frame, x, y - 60, z - 300);
-    const head = group(parent, x, y, z, () => { put(rod(14, 220, 16), M.steel, 0, 0, -110, QUARTER); put(block(plate, 150, 22, 6), M.dark, 0, 0, 0); put(block(plate - 30, 120, 8, 3), M.rubber, 0, 0, 14); });
+    const head = moves(group(parent, x, y, z, () => { put(rod(14, 220, 16), M.steel, 0, 0, -110, QUARTER); put(block(plate, 150, 22, 6), M.dark, 0, 0, 0); put(block(plate - 30, 120, 8, 3), M.rubber, 0, 0, 14); }));
     let k = 0, want = 0;
     return (out, dt) => { want = out ? 1 : 0; if (k === want) return false; k = want > k ? Math.min(1, k + dt / 150) : Math.max(0, k - dt / 150); head.position.z = z + k * stroke; return true; };
   };
@@ -164,5 +166,5 @@ export function makeKit(std, T) {
     return { at: (dx, dy) => [x + dx, h + dy, z + 60] };
   };
 
-  return { M, put, mesh, mergeInto, group, boltY, boltZ, foot, print, lamp, button, conveyor, photoEye, pusher, station, begin: () => { bins = new Map(); }, flush: parent => mergeInto(parent) };
+  return { M, put, mesh, mergeInto, group, moves, boltY, boltZ, foot, print, lamp, button, conveyor, photoEye, pusher, station, begin: () => { bins = new Map(); }, flush: parent => mergeInto(parent) };
 }

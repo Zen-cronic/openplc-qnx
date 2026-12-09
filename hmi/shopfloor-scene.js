@@ -5,6 +5,7 @@
 // conveyor 1 follows its state documents and every other machine follows its program's replay.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createLight } from './plant3d-light.js';
 import { createLine } from './plant3d-line.js';
 import { textTexture } from './plant3d-machine.js';
@@ -226,6 +227,33 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
     p.g.traverse(o => { if (o.isMesh) { const was = o.material; o.material = was.clone(); Object.assign(o.material, { onBeforeCompile: was.onBeforeCompile, customProgramCacheKey: was.customProgramCacheKey, clippingPlanes: [p.plane], clipShadows: true }); o.userData.built = [was, o.material]; } });
   }
   const buildEnd = Math.max(...pieces.map(p => p.start)) + BUILD_MS;
+  // Once the floor stands, the parts of a group that never move or relight are drawn as one mesh per material, so a
+  // frame issues a few hundred fewer draws. Parts marked with kit.moves(), labels and textured parts stay as they are.
+  const freeze = root => {
+    root.updateMatrixWorld(true);
+    const inv = root.matrixWorld.clone().invert(), bins = new Map();
+    const still = o => { for (let p = o; p && p !== root; p = p.parent) if (p.userData.moves) return false; return true; };
+    root.traverse(o => {
+      if (!o.isMesh || !o.visible || o.material.transparent || o.material.map || !still(o)) return;
+      if (!bins.has(o.material)) bins.set(o.material, new Map());
+      const byShadow = bins.get(o.material), k = `${o.castShadow} ${o.receiveShadow}`;
+      if (!byShadow.has(k)) byShadow.set(k, []);
+      byShadow.get(k).push(o);
+    });
+    for (const [material, byShadow] of bins) for (const list of byShadow.values()) {
+      if (list.length < 2) continue;
+      const geos = list.map(o => {
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+        g.morphAttributes = {}; g.clearGroups();
+        return g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      });
+      const merged = new THREE.Mesh(mergeGeometries(geos), material);
+      merged.castShadow = list[0].castShadow; merged.receiveShadow = list[0].receiveShadow; root.add(merged);
+      for (const o of list) { o.removeFromParent(); o.geometry.dispose(); }
+      geos.forEach(g => g.dispose());
+    }
+  };
   let built = false;
   function build(t) {
     if (built) return false;
@@ -236,6 +264,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
       // Each part goes back to its shared material, so parts that look alike draw with one set of settings. A lamp that
       // has already lit keeps the lens it switched to.
       for (const p of pieces) p.g.traverse(o => { const b = o.userData.built; if (!b) return; delete o.userData.built; if (o.material === b[1]) o.material = b[0]; b[1].dispose(); });
+      for (const p of pieces) if (p.g !== lineGroup) freeze(p.g);
     }
     return true;
   }

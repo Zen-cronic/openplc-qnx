@@ -118,10 +118,10 @@ export function rollUpDoor(kit, T, G, replay) {
   put(turned(170, 260, 14), M.drive, W / 2 + 430, H + 330, 220, 0, 0, QUARTER);
   put(block(260, 300, 300, 14, 3), M.drive, W / 2 + 330, H + 330, 360);
   put(cable([[W / 2 + 330, H + 180, 420], [W / 2 + 360, H - 200, 300], [W / 2 + 900, H - 400, 120], [W / 2 + 1050, 1700, 50]], 12), M.rubber);
-  const curtain = kit.group(G, 0, 0, 40, () => {
+  const curtain = kit.moves(kit.group(G, 0, 0, 40, () => {
     for (let y = 60; y < H; y += 110) put(block(W, 96, 34, 10), M.door, 0, y, 0);
     put(block(W + 20, 60, 70, 8), M.dark, 0, 30, 0);
-  });
+  }));
   // Controls beside the door: Open, Close and Stop, and the three lamps the program sets
   const PX = W / 2 + 1050;
   put(block(560, 900, 140, 14, 3), M.cabinet, PX, 1500, 70);
@@ -179,7 +179,7 @@ export function pumpPair(kit, T, G) {
     put(turned(190, 640, 12), M.drive, -620, 420, z, 0, 0, QUARTER); put(turned(170, 90, 10), M.dark, -980, 420, z, 0, 0, QUARTER);
     for (let k = 0; k < 7; k++) put(block(560, 14, 30, 4), M.drive, -620, 420 + 190 * Math.cos(k * Math.PI / 6 - QUARTER), z + 190 * Math.sin(k * Math.PI / 6 - QUARTER));
     put(block(560, 260, 300, 10), M.drive, -620, 250, z); put(block(260, 170, 150, 10), M.dark, -620, 620, z + 60);
-    couplings.push(kit.group(G, -140, 420, z, () => { put(turned(120, 140, 10), M.steel, 0, 0, 0, 0, 0, QUARTER); put(block(150, 40, 60, 6), M.dark, 0, 110, 0); }));
+    couplings.push(kit.moves(kit.group(G, -140, 420, z, () => { put(turned(120, 140, 10), M.steel, 0, 0, 0, 0, 0, QUARTER); put(block(150, 40, 60, 6), M.dark, 0, 110, 0); })));
     put(block(260, 300, 30, 6), M.sheet, -140, 420, z - 160); put(block(260, 30, 300, 6), M.sheet, -140, 580, z);
     put(turned(300, 230, 20), M.drive, 300, 420, z, 0, 0, QUARTER); put(turned(160, 200, 14), M.drive, 480, 420, z, 0, 0, QUARTER);
     put(rod(90, 900, 24), M.steel, 300, 1000, z); put(rod(90, 500, 24), M.steel, 820, 420, z, 0, 0, QUARTER);
