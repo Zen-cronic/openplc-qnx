@@ -16,10 +16,27 @@ extern ::strucpp::Configuration_CONFIG0 g_config;
 
 namespace strucpp { namespace debug {
 
-const Entry debug_arr_0[23] STRUCPP_DEBUG_FLASH = {
+const Entry debug_arr_0[47] STRUCPP_DEBUG_FLASH = {
     { (void*)&g_config.INSTANCE0.TRACKING, TAG_BOOL, 0 },  // INSTANCE0.TRACKING
     { (void*)&g_config.INSTANCE0.ATGATE, TAG_BOOL, 0 },  // INSTANCE0.ATGATE
-    { (void*)&g_config.INSTANCE0.TARGET, TAG_UDINT, 0 },  // INSTANCE0.TARGET
+    { (void*)&g_config.INSTANCE0.QUEUE[0], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[0]
+    { (void*)&g_config.INSTANCE0.QUEUE[1], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[1]
+    { (void*)&g_config.INSTANCE0.QUEUE[2], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[2]
+    { (void*)&g_config.INSTANCE0.QUEUE[3], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[3]
+    { (void*)&g_config.INSTANCE0.QUEUE[4], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[4]
+    { (void*)&g_config.INSTANCE0.QUEUE[5], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[5]
+    { (void*)&g_config.INSTANCE0.QUEUE[6], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[6]
+    { (void*)&g_config.INSTANCE0.QUEUE[7], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[7]
+    { (void*)&g_config.INSTANCE0.QUEUE[8], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[8]
+    { (void*)&g_config.INSTANCE0.QUEUE[9], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[9]
+    { (void*)&g_config.INSTANCE0.QUEUE[10], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[10]
+    { (void*)&g_config.INSTANCE0.QUEUE[11], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[11]
+    { (void*)&g_config.INSTANCE0.QUEUE[12], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[12]
+    { (void*)&g_config.INSTANCE0.QUEUE[13], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[13]
+    { (void*)&g_config.INSTANCE0.QUEUE[14], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[14]
+    { (void*)&g_config.INSTANCE0.QUEUE[15], TAG_UDINT, 0 },  // INSTANCE0.QUEUE[15]
+    { (void*)&g_config.INSTANCE0.HEAD, TAG_UINT, 0 },  // INSTANCE0.HEAD
+    { (void*)&g_config.INSTANCE0.TAIL, TAG_UINT, 0 },  // INSTANCE0.TAIL
     { (void*)&g_config.INSTANCE0.GATECOUNTS, TAG_UDINT, 0 },  // INSTANCE0.GATECOUNTS
     { (void*)&g_config.INSTANCE0.HOLDT.IN, TAG_BOOL, 0 },  // INSTANCE0.HOLDT.IN
     { (void*)&g_config.INSTANCE0.HOLDT.PT, TAG_TIME, 0 },  // INSTANCE0.HOLDT.PT
@@ -34,12 +51,19 @@ const Entry debug_arr_0[23] STRUCPP_DEBUG_FLASH = {
     { (void*)&g_config.INSTANCE0._TMP_R_TRIG7100032.CLK, TAG_BOOL, 0 },  // INSTANCE0._TMP_R_TRIG7100032.CLK
     { (void*)&g_config.INSTANCE0._TMP_R_TRIG7100032.Q, TAG_BOOL, 0 },  // INSTANCE0._TMP_R_TRIG7100032.Q
     { (void*)&g_config.INSTANCE0._TMP_R_TRIG7100032.M, TAG_BOOL, LEAF_FLAG_RETAIN },  // INSTANCE0._TMP_R_TRIG7100032.M
-    { (void*)&g_config.INSTANCE0._TMP_R_TRIG7100034.CLK, TAG_BOOL, 0 },  // INSTANCE0._TMP_R_TRIG7100034.CLK
-    { (void*)&g_config.INSTANCE0._TMP_R_TRIG7100034.Q, TAG_BOOL, 0 },  // INSTANCE0._TMP_R_TRIG7100034.Q
-    { (void*)&g_config.INSTANCE0._TMP_R_TRIG7100034.M, TAG_BOOL, LEAF_FLAG_RETAIN },  // INSTANCE0._TMP_R_TRIG7100034.M
+    { (void*)&g_config.INSTANCE0._TMP_R_TRIG7100042.CLK, TAG_BOOL, 0 },  // INSTANCE0._TMP_R_TRIG7100042.CLK
+    { (void*)&g_config.INSTANCE0._TMP_R_TRIG7100042.Q, TAG_BOOL, 0 },  // INSTANCE0._TMP_R_TRIG7100042.Q
+    { (void*)&g_config.INSTANCE0._TMP_R_TRIG7100042.M, TAG_BOOL, LEAF_FLAG_RETAIN },  // INSTANCE0._TMP_R_TRIG7100042.M
     { (void*)&g_config.INSTANCE0._TMP_ADD7100026_OUT, TAG_UDINT, 0 },  // INSTANCE0._TMP_ADD7100026_OUT
     { (void*)&g_config.INSTANCE0._TMP_SEL7100029_OUT, TAG_UDINT, 0 },  // INSTANCE0._TMP_SEL7100029_OUT
-    { (void*)&g_config.INSTANCE0._TMP_GE7100038_OUT, TAG_BOOL, 0 },  // INSTANCE0._TMP_GE7100038_OUT
+    { (void*)&g_config.INSTANCE0._TMP_ADD7100034_OUT, TAG_UDINT, 0 },  // INSTANCE0._TMP_ADD7100034_OUT
+    { (void*)&g_config.INSTANCE0._TMP_MOD7100037_OUT, TAG_UINT, 0 },  // INSTANCE0._TMP_MOD7100037_OUT
+    { (void*)&g_config.INSTANCE0._TMP_SEL7100039_OUT, TAG_UDINT, 0 },  // INSTANCE0._TMP_SEL7100039_OUT
+    { (void*)&g_config.INSTANCE0._TMP_NE7100044_OUT, TAG_BOOL, 0 },  // INSTANCE0._TMP_NE7100044_OUT
+    { (void*)&g_config.INSTANCE0._TMP_GE7100049_OUT, TAG_BOOL, 0 },  // INSTANCE0._TMP_GE7100049_OUT
+    { (void*)&g_config.INSTANCE0._TMP_ADD7100061_OUT, TAG_UDINT, 0 },  // INSTANCE0._TMP_ADD7100061_OUT
+    { (void*)&g_config.INSTANCE0._TMP_MOD7100064_OUT, TAG_UINT, 0 },  // INSTANCE0._TMP_MOD7100064_OUT
+    { (void*)&g_config.INSTANCE0._TMP_SEL7100066_OUT, TAG_UDINT, 0 },  // INSTANCE0._TMP_SEL7100066_OUT
 };
 
 const Entry* const debug_arrays[1] STRUCPP_DEBUG_FLASH = {
@@ -47,15 +71,15 @@ const Entry* const debug_arrays[1] STRUCPP_DEBUG_FLASH = {
 };
 
 const uint16_t debug_array_counts[1] STRUCPP_DEBUG_FLASH = {
-    23,
+    47,
 };
 
 const uint8_t debug_array_count = 1;
 
 // Retained leaves, in the order the retain blob packs them.
 const RetainVar retain_vars[2] STRUCPP_DEBUG_FLASH = {
-    { 0, 16 },  // INSTANCE0._TMP_R_TRIG7100032.M
-    { 0, 19 },  // INSTANCE0._TMP_R_TRIG7100034.M
+    { 0, 33 },  // INSTANCE0._TMP_R_TRIG7100032.M
+    { 0, 36 },  // INSTANCE0._TMP_R_TRIG7100042.M
 };
 
 const uint16_t retain_var_count = 2;
@@ -63,6 +87,6 @@ const uint16_t retain_var_count = 2;
 // Identity of the retain LAYOUT (ordered path|typeTag), not of the
 // program: a body edit keeps retained values, a declaration change
 // invalidates them.
-const uint32_t retain_layout_hash = 0xfa5be341;
+const uint32_t retain_layout_hash = 0xdd9e18ce;
 
 } } // namespace strucpp::debug
