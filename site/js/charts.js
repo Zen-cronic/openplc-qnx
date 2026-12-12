@@ -67,7 +67,6 @@ export function createTimes(canvas) {
       const lx = PAD.l + W * 0.05 + (narrow ? 8 : 12);
       note(g, narrow ? '201 of 205' : '201 of 205 took', lx, PAD.t + 22); note(g, 'under 0.5 ms', lx, PAD.t + 45);
       const sx = PAD.l + W * 0.4091; g.beginPath(); g.moveTo(sx, base - 5); g.lineTo(sx, base - 28); g.stroke(); if (narrow) { note(g, 'Slowest', sx - 9, base - 50, 'right'); note(g, '4.09 ms', sx - 9, base - 27, 'right'); } else note(g, 'Slowest, 4.09 ms', sx - 12, base - 24, 'right');
-      if (!narrow) note(g, 'Next scan', box.w - PAD.r, PAD.t - 7, 'right');
     }
     g.globalAlpha = 1;
   }

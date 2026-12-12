@@ -6,7 +6,7 @@ let uid = 0;
 // compact leaves out the names and the scale, for the small copies lower on the page.
 export function createPlan(root, line, compact = false) {
   const c = line.rec.config, G = c.sensor_to_gate_mm, X0 = -c.infeed_mm, X1 = c.belt_len_mm, id = `plan${uid++}`;
-  const svg = el(root, 'svg', { viewBox: compact ? '-100 -10 650 182' : '-112 -62 704 292', ...(compact ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': 'The conveyor from above: arrival beam, gate, bin and belt end.' }) });
+  const svg = el(root, 'svg', { viewBox: compact ? `${X0 - 10} -10 ${X1 - X0 + 20} 182` : '-112 -62 704 292', ...(compact ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': 'The conveyor from above: arrival beam, gate, bin and belt end.' }) });
   const defs = el(svg, 'defs');
   const cp = el(defs, 'clipPath', { id: `${id}c` }); el(cp, 'rect', { x: X0, y: 0, width: X1 - X0, height: 84 });
   const rails = el(svg, 'rect', { x: X0 - 8, y: -8, width: X1 - X0 + 16, height: 100, rx: 3, stroke: 'var(--rule-strong)', 'stroke-width': 2 });   // turns red or blue while the outputs are off
