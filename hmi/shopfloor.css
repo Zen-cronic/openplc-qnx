@@ -84,3 +84,6 @@
 /* A wide, short frame on a page still offers the camera buttons, a little larger than the frame's unit */
 #plant3d.floor[data-embed][data-layout="half"] .views { display: flex; }
 #plant3d.floor[data-embed][data-layout="half"] .views button { font-size: calc(34 * var(--u)); padding: calc(15 * var(--u)) calc(24 * var(--u)) calc(18 * var(--u)); }
+/* On a page whose headline is about Conveyor 1, its plate leads: the other machines' plates step down in size and ink */
+#plant3d.floor[data-embed] .mtag:not([data-part="line"]):not([data-open]) h2 { font-size: calc(24 * var(--u)); color: var(--muted); padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(7 * var(--u)); }
+#plant3d.floor[data-embed] .mtag[data-part="line"]:not([data-open]) h2 { font-size: calc(40 * var(--u)); font-weight: 700; padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(11 * var(--u)); }
