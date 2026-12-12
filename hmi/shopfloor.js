@@ -4,7 +4,9 @@
 // default (?replay=<name>), the controller's own stream with ?live=1. Every other machine plays its program's recording
 // (shopfloor-replay.js). Page options: ?film=1 (frame by frame, window.floor.step), ?samples=N, ?view=floor|line|...,
 // ?tour=0 to start on the whole floor without the opening and the tour, ?t=<s> where the conveyor 1 recording starts,
-// ?pixels=<0.6 to 1> to hold the share of pixels drawn instead of lowering it on a slow graphics chip.
+// ?pixels=<0.6 to 1> to hold the share of pixels drawn instead of lowering it on a slow graphics chip, ?bake=<samples>,<map>
+// for quicker, softer floor shadows, ?embed=1 inside another page (no title plate or credits, the page shows its own).
+// Embedded, the page can send { floor: 'pause' } and { floor: 'play' }, and hears { floor: 'drawn' } after the first frame.
 import { openFeed } from './plant3d-feed.js';
 import { createWords } from './plant3d-words.js';
 import { createFloorScene } from './shopfloor-scene.js';
@@ -13,7 +15,7 @@ import { loadRecording, replayOf } from './shopfloor-replay.js';
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(`${location.search.slice(1)}&${location.hash.slice(1)}`);
 const root = $('plant3d');
-const film = q.get('film') === '1';
+const film = q.get('film') === '1', embed = q.get('embed') === '1';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const L0 = window.HMI_CONFIG.layout, PROGRAMS = window.HMI_CONFIG.programs;
 const cfg = {
@@ -125,9 +127,17 @@ function layout() {
   root.dataset.layout = tall ? 'tall' : unit < 0.58 ? 'half' : 'full'; root.style.setProperty('--u', `${unit}px`);
 }
 
+// The floor's still shadows are worked out once when the page opens. ?bake=<samples>,<map size> makes that quicker and
+// softer, for a page where the floor is a small part of the screen.
+function bakeOptions() {
+  const [samples, map] = (q.get('bake') || '').split(',').map(Number);
+  return samples > 0 && map > 0 ? { samples, maps: [map, map / 2], size: Math.min(4096, map) } : {};
+}
+
 async function main() {
   layout(); addEventListener('resize', layout);
   if (film) root.dataset.film = '';
+  if (embed) root.dataset.embed = '';
   const css = getComputedStyle(document.documentElement), token = n => css.getPropertyValue(n).trim();
   const T = { page: token('--page'), panel: token('--panel'), band: token('--band'), onBand: token('--on-band'), ink: token('--ink'), alarm: token('--alarm'), warn: token('--warn'), info: token('--info'), box: token('--box'), lamp: token('--lamp') };
   if (!q.has('replay') && q.get('live') !== '1') q.set('replay', 'floor-tour');
@@ -142,7 +152,7 @@ async function main() {
 
   await Promise.all(['600 32px "Barlow Semi Condensed"', '700 96px "Barlow Semi Condensed"', '400 30px "B612"', '700 30px "B612"'].map(f => document.fonts.load(f)));
   let scene = null;
-  try { scene = createFloorScene($('view'), cfg, T, { samples: Number(q.get('samples')) || (film ? 8 : 2), reduced, film, replays: recs }); } catch (e) { console.error(e); root.dataset.no3d = ''; $('no3d').hidden = false; return; }
+  try { scene = createFloorScene($('view'), cfg, T, { samples: Number(q.get('samples')) || (film ? 8 : 2), reduced, film, replays: recs, bake: bakeOptions() }); } catch (e) { console.error(e); root.dataset.no3d = ''; $('no3d').hidden = false; return; }
   $('view').addEventListener('webglcontextrestored', () => location.reload());
   const tags = machineTags(scene, recs); lineTag = tags.get('line'); shown = '';
   const count = Object.keys(recs).length;
@@ -212,12 +222,20 @@ async function main() {
   // Frame pacing: when a second of frames runs slower than the screen, draw fewer pixels, down to 60 percent
   // ?pixels=1 holds the full count, for captures
   if (q.has('pixels')) scene.pixels = Number(q.get('pixels'));
-  let last = performance.now(), slow = 0, frames = 0;
+  let last = performance.now(), slow = 0, frames = 0, paused = false, told = false;
   const loop = now => {
+    if (paused) return;
     const dt = now - last; last = now; frame(Math.min(100, dt));
     if (!q.has('pixels') && t > scene.buildEnd + 1000) { frames += 1; if (dt > 20) slow += 1; if (frames === 60) { if (slow > 2) scene.pixels -= 0.1; frames = slow = 0; } }
+    if (embed && !told) { told = true; parent.postMessage({ floor: 'drawn' }, location.origin); }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+  // Embedded: the page pauses the floor while it is out of view or while its motion is paused, and nothing is drawn
+  if (embed) addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data || !e.data.floor) return;
+    if (e.data.floor === 'pause') paused = true;
+    else if (e.data.floor === 'play' && paused) { paused = false; last = performance.now(); requestAnimationFrame(loop); }
+  });
 }
 main();

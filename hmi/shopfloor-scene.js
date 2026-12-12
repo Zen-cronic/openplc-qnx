@@ -73,7 +73,7 @@ function floorMarks(T) {
   return map;
 }
 
-export function createFloorScene(canvas, cfg, T, { samples, reduced, film, replays }) {
+export function createFloorScene(canvas, cfg, T, { samples, reduced, film, replays, bake = {} }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: film });
   renderer.setPixelRatio(1); renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
@@ -199,7 +199,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.width, FLOOR.depth), null); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
   floor.position.set(FLOOR.x, 0, FLOOR.z); scene.add(floor);
   const marks = floorMarks(T);
-  const baked = light.bakeFloor(floor, '#FFFFFF', { ...FLOOR, map: marks, size: 4096, samples: 160, maps: [8192, 4096] });
+  const baked = light.bakeFloor(floor, '#FFFFFF', { ...FLOOR, map: marks, size: 4096, samples: 160, maps: [8192, 4096], ...bake });
   // The building and racks stand still and far from the machines: their shadows are in the floor now, so the live
   // frames skip them
   for (const g of [walls, rackBack, rackRight, stack]) g.traverse(o => { if (o.isMesh) o.castShadow = false; });

@@ -78,3 +78,9 @@
 .caption[hidden], .caption [hidden] { display: none; }
 #caption-text { margin: 0; background: var(--band); color: var(--on-band); border-radius: calc(4 * var(--u)); padding: calc(14 * var(--u)) calc(24 * var(--u)) calc(16 * var(--u)); font: 600 calc(46 * var(--u))/1.1 var(--f-display); }
 .caption .speed { margin: 0; background: var(--warn); color: var(--on-warn); border-radius: calc(4 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); font: 700 calc(30 * var(--u))/1 var(--f-display); }
+
+/* Inside another page, which shows its own title and credits */
+#plant3d.floor[data-embed] :is(.source, .credits) { display: none; }
+/* A wide, short frame on a page still offers the camera buttons, a little larger than the frame's unit */
+#plant3d.floor[data-embed][data-layout="half"] .views { display: flex; }
+#plant3d.floor[data-embed][data-layout="half"] .views button { font-size: calc(34 * var(--u)); padding: calc(15 * var(--u)) calc(24 * var(--u)) calc(18 * var(--u)); }
