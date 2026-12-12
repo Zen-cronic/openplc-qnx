@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The project title is set here and nowhere else on the page. The main heading is #headline. -->
 <title>OpenPLC on QNX</title>
-<meta name="description" content="OpenPLC Editor projects, compiled by the Editor and running a sorting line on the QNX 8.0 real-time operating system. Terminate the PLC runtime, and the motor and gate go off within one 10 ms scan.">
+<meta name="description" content="OpenPLC Editor projects, compiled by the Editor and running a sorting line on the QNX 8.0 real-time operating system. Terminate the PLC runtime, and the motor stops and the gate closes within one 10 ms scan.">
 <!-- Social preview. Most sites need a full address here, so add the public URL in front once it is chosen. -->
 <meta property="og:image" content="img/preview.png">
 <meta name="theme-color" content="#383E42">
@@ -39,7 +39,7 @@
       <h1 id="headline"><span>Terminate the PLC runtime.</span> <span>The belt stops.</span></h1>
       <div class="hero-copy">
         <p>A PLC is the controller that runs a machine, and the runtime is its software. This is OpenPLC, ported to QNX&nbsp;8.0, a real&#8209;time operating system. It runs OpenPLC Editor projects.</p>
-        <p>A terminated runtime can’t stop the belt itself. The QNX kernel closes its connection to the outputs, and the motor and gate go off within 10&nbsp;ms. They stay off until Start, in case someone is clearing a jam.</p>
+        <p>A terminated runtime can’t stop the belt itself. The QNX kernel closes its connection to the outputs, so the motor stops and the gate closes within 10&nbsp;ms. Both stay that way until someone presses Start, in case a person is clearing a jam.</p>
       </div>
     </div>
     <div class="stage" id="stage">
@@ -106,7 +106,7 @@
     <div class="wrap">
       <div class="head">
         <h2 id="processes-h">The outputs go off without the runtime’s help</h2>
-        <p>The runtime, the supervisor and the resource manager that owns the outputs are separate QNX processes. The runtime reaches the motor and gate only through the device <code>/dev/plc</code>. When the runtime is terminated, the QNX kernel closes that connection, and the resource manager turns both off.</p>
+        <p>The runtime, the supervisor and the resource manager that owns the outputs are separate QNX processes. The runtime reaches the motor and gate only through the device <code>/dev/plc</code>. When the runtime is terminated, the QNX kernel closes that connection, and the resource manager stops the motor and closes the gate.</p>
       </div>
       <div class="flow-act"><button type="button" class="btn btn-stop" data-act="line">Terminate the runtime</button><p class="fine">Every 10 ms the runtime reads the inputs and sends back the outputs. The messages are drawn 100 times slower.</p></div>
       <div class="flow" id="flow">
@@ -120,7 +120,7 @@
       </div>
       <ol class="steps" id="steps">
         <li data-step="1"><b>0 ms</b><span>The runtime is terminated. It gets no chance to clean up.</span></li>
-        <li data-step="2"><b>0.151 ms, median</b><span>Its connection closes, and the resource manager turns the motor and gate off.</span></li>
+        <li data-step="2"><b>0.151 ms, median</b><span>Its connection closes. The resource manager stops the motor and closes the gate.</span></li>
         <li data-step="3"><b>About 1.7 s</b><span>The supervisor has restarted the runtime. The outputs stay off.</span></li>
         <li data-step="4"><b>When you’re ready</b><span>A person presses Start, and the belt runs again.</span></li>
       </ol>
@@ -134,14 +134,14 @@
     <div class="wrap">
       <div class="head">
         <h2 id="timing-h">205 terminations, all safe within one scan</h2>
-        <p>Each block is one measured termination. It sits at the time it took to turn the motor and gate outputs off. The median is <b>0.151 ms</b> and the slowest took <b>4.09 ms</b>.</p>
+        <p>Each block is one measured termination. It sits at the time it took to stop the motor and close the gate. The median is <b>0.151&nbsp;ms</b> and the slowest took <b>4.09&nbsp;ms</b>.</p>
       </div>
       <div class="seg" role="group" aria-label="Time shown">
         <button type="button" data-range="scan" aria-pressed="true">The whole 10 ms scan</button>
         <button type="button" data-range="detail" aria-pressed="false">The first 0.5 ms</button>
       </div>
       <canvas id="times" role="img" aria-label="Chart of 205 terminations by time to outputs off. 150 took 0.2 ms or less, 201 took under 0.5 ms, and four took between 2.1 and 4.1 ms. One scan is 10 ms."></canvas>
-      <p class="fine" id="times-note">Measured on a QNX 8.0 virtual machine (QEMU) on a laptop, with a simulated conveyor. The time runs from terminating the runtime until both outputs are set to off. The simulated belt stops at its next 1&nbsp;ms step.</p>
+      <p class="fine" id="times-note">Measured on a QNX 8.0 virtual machine (QEMU) on a laptop, with a simulated conveyor. The time runs from terminating the runtime until the motor output is off and the gate output closed. The simulated belt stops at its next 1&nbsp;ms step.</p>
     </div>
   </section>
 
