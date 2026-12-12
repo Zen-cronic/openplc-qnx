@@ -11,9 +11,12 @@
 <meta name="theme-color" content="#383E42">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/BarlowSemiCondensed-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" imagesizes="(max-height: 800px) and (min-width: 1081px) 100vw, 116vw" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-tall-780.webp" fetchpriority="high">
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/floor.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -34,11 +37,50 @@
 </header>
 
 <main id="main">
-  <section class="hero" id="line" aria-labelledby="headline">
+  <section class="hero lead" id="floor" aria-labelledby="headline">
     <div class="hero-text">
       <h1 id="headline"><span>Terminate the PLC runtime.</span> <span>The belt stops.</span></h1>
+    </div>
+    <div class="floor-stage" id="floor-stage">
+      <picture>
+        <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-tall-780.webp">
+        <img class="floor-poster" id="floor-poster" src="img/floor-wide-1880.webp" srcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" sizes="(max-height: 800px) and (min-width: 1081px) 100vw, 116vw" width="1880" height="626" fetchpriority="high" alt="A simulated factory floor with eleven machines. Conveyor 1, in the middle, is wired to a controller cabinet.">
+      </picture>
+      <button type="button" class="btn btn-small btn-light floor-play" id="floor-play" hidden>Play the 3D floor</button>
+      <p class="floor-note" id="floor-note" hidden>This browser can’t draw the 3D floor, so this is a still picture of it.</p>
+    </div>
+    <div class="floor-cap">
+      <p class="floor-lead">A PLC is the controller that runs a machine, and the runtime is its software. Every machine on this floor replays outputs recorded from OpenPLC, ported to QNX&nbsp;8.0. Watch Conveyor&nbsp;1: its runtime is terminated, the motor stops and the gate closes, and it waits for Start.</p>
+      <div class="floor-act">
+        <a class="btn btn-stop" href="#line">Terminate the runtime yourself</a>
+        <p class="fine">A replay of recordings, not connected to a QNX machine. Motion is animated.</p>
+      </div>
+    </div>
+    <details class="floor-who">
+      <summary>Who wrote the programs on this floor</summary>
+      <div>
+        <p>Conveyor&nbsp;1 runs this project’s own program. The other ten machines run open-source PLC programs from GitHub, written by other people. Their outputs were recorded one after another on the QNX virtual machine, in a separate run from Conveyor&nbsp;1, and play in loops.</p>
+        <ul class="who-list">
+          <li><b>Box packaging</b><span>nishitojha, MIT licence</span></li>
+          <li><b>Sorting conveyor</b><span>Dhruv Patel, MIT licence</span></li>
+          <li><b>Roll-up door</b><span>Jeanne McClure, MIT licence</span></li>
+          <li><b>Crossing light</b><span>JW Control, MIT licence</span></li>
+          <li><b>Tank</b><span>MH.Lu, MIT licence</span></li>
+          <li><b>Inspection station</b><span>Victor Emma-Wele, MIT licence</span></li>
+          <li><b>Centrifuge</b><span>Chu Trung Anh, Apache-2.0 licence</span></li>
+          <li><b>Belt with start warning</b><span>Gattex11, MIT licence</span></li>
+          <li><b>Pump pair</b><span>Basil Saad Alqahtani, MIT licence</span></li>
+          <li><b>Goods lift</b><span>lfoliveira08, MIT licence</span></li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <section class="hero run" id="line" aria-labelledby="line-h">
+    <div class="hero-text">
+      <h2 id="line-h">Terminate the runtime yourself</h2>
       <div class="hero-copy">
-        <p>A PLC is the controller that runs a machine, and the runtime is its software. This is OpenPLC, ported to QNX&nbsp;8.0, a real&#8209;time operating system. It runs OpenPLC Editor projects.</p>
+        <p>This is OpenPLC, ported to QNX&nbsp;8.0, a real&#8209;time operating system. It runs OpenPLC Editor projects.</p>
         <p>A terminated runtime can’t stop the belt itself. The QNX kernel closes its connection to the outputs, so the motor stops and the gate closes within 10&nbsp;ms. Both stay that way until someone presses Start, in case a person is clearing a jam.</p>
       </div>
     </div>
@@ -69,6 +111,7 @@
     </div>
     <p class="replay-note">This is a replay in your browser, not a live QNX machine. Its speeds and times were recorded on a QNX 8.0 virtual machine running a simulated line.</p>
     <noscript><p class="replay-note">The moving line and the charts need JavaScript. The words and the measured figures are all here without it.</p></noscript>
+
   </section>
 
   <section class="video" id="video" hidden aria-labelledby="video-h"></section>
@@ -195,7 +238,7 @@
 <footer class="foot">
   <div class="wrap foot-grid">
     <div class="foot-about"><p>An open-source port of the OpenPLC runtime to QNX 8.0, running a simulated sorting line.</p><button type="button" class="btn btn-small btn-ghost" id="motion" aria-pressed="false">Pause all motion</button></div>
-    <div><h3>This page</h3><ul><li><a href="#line">Run the line</a></li><li><a href="#program">Program</a></li><li><a href="#processes">How it stops</a></li><li><a href="#timing">Timing</a></li><li><a href="#load">Under load</a></li><li><a href="#contributions">Contributions</a></li></ul></div>
+    <div><h3>This page</h3><ul><li><a href="#floor">The shop floor</a></li><li><a href="#line">Run the line</a></li><li><a href="#program">Program</a></li><li><a href="#processes">How it stops</a></li><li><a href="#timing">Timing</a></li><li><a href="#load">Under load</a></li><li><a href="#contributions">Contributions</a></li></ul></div>
     <div><h3>Project</h3><ul><li><a href="https://github.com/Zen-cronic/openplc-qnx">Source code</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx#run-it-yourself">Setup steps</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/FACTS.md">Measurements</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/LICENSE">Licence, GPL-3.0</a></li></ul></div>
     <div><h3>Contributed to</h3><ul><li><a href="https://github.com/Autonomy-Logic/openplc-runtime">OpenPLC runtime</a></li><li><a href="https://github.com/qnx-ports/build-files">QNX ports, build files</a></li></ul></div>
   </div>

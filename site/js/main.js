@@ -133,8 +133,12 @@ for (const b of $$('[data-range]')) b.addEventListener('click', () => {
   times.setRange(b.dataset.range, performance.now(), still); poke();
 });
 
-// Band: its button appears once the controls on the first screen are out of view
-new IntersectionObserver(([e]) => { $('.band [data-act="line"]').hidden = e.isIntersecting; }).observe($('#console .keys'));
+// Band: the state word is the line's. While the shop floor fills the screen, the line isn't in view yet, so the word
+// waits, rather than say "Running" over a floor whose Conveyor 1 may be waiting for Start.
+new IntersectionObserver(([e]) => { root.classList.toggle('at-line', e.isIntersecting || e.boundingClientRect.top < 0); }, { rootMargin: '0px 0px -30% 0px' }).observe($('#line'));
+// Its button appears once the line's controls have scrolled up out of view, not while the line is still below: from
+// the floor at the top it would stop a line nobody can see
+new IntersectionObserver(([e]) => { $('.band [data-act="line"]').hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe($('#console .keys'));
 const links = $$('.band nav a');
 const spy = new IntersectionObserver(es => { for (const e of es) { const a = links.find(l => l.hash === `#${e.target.id}`); if (e.isIntersecting) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); } }, { rootMargin: '-45% 0px -50%' });
 for (const a of links) spy.observe($(a.hash));
@@ -196,6 +200,10 @@ requestAnimationFrame(frame);
 // The 3D line loads after the words are on screen. Without WebGL, the flat drawing takes its place.
 await document.fonts.load('700 20px "Barlow Semi Condensed"').catch(() => {});
 document.fonts.load('15px "B612"').then(() => { times.layout(); poke(); }).catch(() => {});
+// The line sits below the shop floor, so its 3D (and three.js) loads after the page has loaded, once the line comes
+// within half a screen of view
+if (document.readyState !== 'complete') await new Promise(go => addEventListener('load', go, { once: true }));
+await new Promise(go => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); go(); } }, { rootMargin: '50% 0px' }); o.observe($('#stage')); });
 try {
   const { createScene } = await import('./scene.js');
   scene = createScene($('#gl'), $$('.tag'), line, { still });
