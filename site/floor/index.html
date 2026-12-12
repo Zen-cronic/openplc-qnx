@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floor view</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="plant3d.css">
+<link rel="stylesheet" href="shopfloor.css">
+<script type="importmap">
+{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<!-- Conveyor 1 follows its state documents (CONTRACT.md). Every other machine follows one program's replay from
+     recordings/third-party/, recorded on QNX by third-party/run.sh. -->
+<main id="plant3d" class="floor" data-testid="floor" data-state="connecting" data-link="connecting" data-level="none" data-view="floor" data-focus="" data-built="0" data-frames="0">
+  <canvas id="view" role="img" aria-label="3D view of a simulated factory floor with conveyor 1 and ten other machines"></canvas>
+
+  <section class="status" id="status" data-testid="status" aria-live="polite">
+    <p class="status-of">Conveyor 1</p>
+    <h1 id="status-word">Connecting</h1>
+    <p id="status-line"></p>
+    <ol id="steps"></ol>
+  </section>
+
+  <div class="top">
+    <div class="source">
+      <p id="plant-label" data-testid="plant-label">Simulated machines</p>
+      <p id="floor-line">Each one replays the outputs of its own PLC program</p>
+      <p id="line-label">Simulated line</p>
+      <p id="recording"></p>
+    </div>
+    <div class="views" id="views" role="group" aria-label="Camera">
+      <button type="button" data-view="floor" aria-pressed="true">Whole floor</button>
+      <button type="button" data-view="line" aria-pressed="false">Conveyor 1</button>
+      <button type="button" data-tour aria-pressed="false">Tour</button>
+    </div>
+  </div>
+
+  <div id="tags">
+    <p class="tag" data-part="arrival"><span>Arrival beam</span><b id="v-arrival">Clear</b></p>
+    <p class="tag" data-part="gate"><span>Gate</span><b id="v-gate">Closed</b></p>
+    <p class="tag" data-part="motor"><span>Motor</span><b id="v-motor">Off</b></p>
+  </div>
+  <div id="mtags"></div>
+
+  <section class="rung" id="rung" data-testid="rung" data-program="" data-power="off">
+    <p><b id="rung-name"></b><span id="rung-text"></span></p>
+    <svg viewBox="0 0 684 74" aria-hidden="true">
+      <path d="M3 0V74M681 0V74"/>
+      <g data-program="gate_position"><path d="M3 52H138M162 52H318M342 52H526M566 52H681M138 37V67M162 37V67M318 37V67M342 37V67M536 36Q519 52 536 68M556 36Q573 52 556 68"/><text x="150" y="24">Tracking</text><text x="330" y="24">At gate</text><text x="546" y="24">Gate</text></g>
+      <g data-program="gate_time"><path d="M3 52H138M162 52H278M382 52H526M566 52H681M138 37V67M162 37V67M278 34H382V72H278ZM536 36Q519 52 536 68M556 36Q573 52 556 68"/><text x="150" y="24">Tracking</text><text x="330" y="24">DelayT</text><text x="330" y="62">1.5 s</text><text x="546" y="24">Gate</text></g>
+    </svg>
+  </section>
+
+  <footer class="credits" id="credits" data-testid="credits"></footer>
+  <div class="caption" id="caption" data-testid="caption" hidden><p class="speed" id="speed" hidden></p><p id="caption-text"></p></div>
+
+  <section class="no3d" id="no3d" data-testid="no3d" hidden>
+    <h2>This browser can't draw the 3D view</h2>
+    <p>It needs WebGL, which is turned off or missing here. The rest of the page works without it.</p>
+    
+  </section>
+</main>
+<script src="config.js"></script>
+<script type="module" src="shopfloor.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+/* Floor view: the 3D view's tokens and parts (plant3d.css), plus machine labels and the credits line */
+
+/* Conveyor 1's status says whose it is, and shows only when the camera is on conveyor 1 or the controller */
+.floor .status-of { padding: calc(12 * var(--u)) calc(28 * var(--u)) 0; font: 600 calc(30 * var(--u))/1.1 var(--f-display); color: var(--muted); background: var(--panel); }
+.floor .status h1 { margin-top: calc(10 * var(--u)); }
+.floor:not([data-view="line"]) .status { display: none; }
+.floor:not([data-view="line"]) :is(#tags, .rung) { display: none; }
+.floor:not([data-view="line"]) .tag { visibility: hidden; }
+.floor[data-built="0"] :is(#mtags, .status) { display: none; }
+
+/* The floor's own title sits on a plate, so the walls behind it don't cut through the words */
+.floor .source { background: var(--panel); border-radius: calc(4 * var(--u)); padding: calc(14 * var(--u)) calc(20 * var(--u)) calc(16 * var(--u)); }
+#floor-line { font: 400 calc(26 * var(--u))/1.3 var(--f-text); margin-top: calc(6 * var(--u)); max-width: calc(560 * var(--u)); word-spacing: -0.08em; }
+
+/* Machine labels: a name plate over the floor, opened into the program and its outputs when the camera rests there */
+.mtag { position: absolute; left: 0; top: 0; background: var(--panel); border-radius: calc(4 * var(--u)); will-change: transform; max-width: calc(520 * var(--u)); }
+.mtag::after { content: ""; position: absolute; left: 50%; top: 100%; width: calc(2.5 * var(--u)); margin-left: calc(-1.25 * var(--u)); height: var(--lead); background: var(--ink); }
+.mtag h2 { margin: 0; padding: calc(8 * var(--u)) calc(14 * var(--u)) calc(9 * var(--u)); font: 600 calc(30 * var(--u))/1 var(--f-display); white-space: nowrap; }
+.mtag-body { display: none; padding: 0 calc(18 * var(--u)) calc(16 * var(--u)); font-size: calc(24 * var(--u)); line-height: 1.3; word-spacing: -0.08em; }
+.mtag[data-open] { left: calc(56 * var(--u)); top: calc(52 * var(--u)); max-width: calc(660 * var(--u)); }
+.mtag[data-open]::after { display: none; }
+.mtag[data-open] h2 { padding: calc(14 * var(--u)) calc(18 * var(--u)) calc(8 * var(--u)); font-size: calc(40 * var(--u)); font-weight: 700; }
+.mtag[data-open] .mtag-body { display: grid; gap: calc(10 * var(--u)); }
+.mtag[data-open] .who { white-space: normal; }
+.mtag .when { color: var(--muted); }
+.mtag .when:empty { display: none; }
+.mtag-values { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: calc(18 * var(--u)); row-gap: calc(4 * var(--u)); margin: calc(2 * var(--u)) 0; font-size: calc(26 * var(--u)); }
+.mtag-values:empty { display: none; }
+.mtag-values dd { margin: 0; font-weight: 700; }
+/* While the camera rests on one machine, the other plates step back */
+.floor[data-focus]:not([data-focus=""]) .mtag:not([data-open]) { opacity: 0; }
+.floor[data-view="line"] .mtag[data-part="line"] { opacity: 0; }
+
+/* Credits: which programs run the machines, and that their outputs were recorded */
+.credits { position: absolute; left: calc(56 * var(--u)); bottom: calc(40 * var(--u)); background: var(--panel); border-radius: calc(4 * var(--u)); padding: calc(12 * var(--u)) calc(18 * var(--u)); max-width: calc(1100 * var(--u)); font-size: calc(21 * var(--u)); line-height: 1.35; color: var(--ink); word-spacing: -0.06em; }
+.credits p + p { color: var(--muted); }
+.floor:not([data-view="floor"]) .credits { display: none; }
+.floor .views { background: var(--panel); }
+.floor[data-built="0"] .credits { visibility: hidden; }
+
+#plant3d.floor[data-film] .views { display: none; }
+#plant3d.floor[data-layout="tall"] .credits { right: calc(40 * var(--u)); left: calc(40 * var(--u)); font-size: calc(28 * var(--u)); }
+
+/* On conveyor 1 the floor's plate gives way to the 3D view's own small line */
+.floor:is([data-view="line"], [data-view="controller"]) :is(#floor-line, #plant-label) { display: none; }
+.floor:not([data-view="line"]) :is(#line-label, #recording) { display: none; }
+#line-label { font: 700 calc(36 * var(--u))/1.1 var(--f-display); }
+#recording { font: 400 calc(24 * var(--u))/1.3 var(--f-text); margin-top: calc(4 * var(--u)); }
+.mtag { z-index: 1; }
+.floor .top { z-index: 2; }
+
+/* Conveyor 1's plate carries its state, in the state's colour */
+.mtag[data-part="line"][data-level="alarm"] h2 { background: var(--alarm); color: var(--on-alarm); border-radius: calc(4 * var(--u)); }
+.mtag[data-part="line"][data-level="info"] h2 { background: var(--info); color: var(--on-info); border-radius: calc(4 * var(--u)); }
+/* On a phone only conveyor 1 and its controller keep a name plate. A machine's card still opens, full width under the
+   top plate, in larger words. */
+#plant3d.floor[data-layout="tall"] .mtag:not([data-part="line"]):not([data-part="controller"]):not([data-open]) { display: none; }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] { left: calc(40 * var(--u)); right: calc(40 * var(--u)); top: calc(240 * var(--u)); max-width: none; }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] h2 { font-size: calc(56 * var(--u)); }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] .mtag-body { font-size: calc(34 * var(--u)); }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] .mtag-values { font-size: calc(36 * var(--u)); }
+#plant3d.floor[data-layout="tall"] .mtag[data-open] .trend { width: 100%; }
+
+/* What is drawn rather than recorded, and the outputs chart for machines that stand still */
+.mtag .drawn { color: var(--muted); }
+.mtag .trend { width: calc(560 * var(--u)); height: auto; display: block; margin: calc(2 * var(--u)) 0; }
+.trend text { font: 400 20px var(--f-text); fill: var(--ink); }
+.trend text.scale { text-anchor: end; font-size: 16px; fill: var(--muted); }
+.trend text.axis { text-anchor: end; font-size: 16px; fill: var(--muted); }
+.trend text.axis.start { text-anchor: start; }
+.trend .base { stroke: var(--rule); stroke-width: 1; }
+.trend .trace { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.trend .cursor { stroke: var(--info); stroke-width: 2.5; }
+
+/* Film captions, bottom left, above the credits on the whole floor */
+.caption { position: absolute; left: calc(56 * var(--u)); bottom: calc(40 * var(--u)); z-index: 3; display: grid; justify-items: start; gap: calc(10 * var(--u)); }
+.floor[data-view="floor"] .caption { bottom: calc(200 * var(--u)); }
+.caption[hidden], .caption [hidden] { display: none; }
+#caption-text { margin: 0; background: var(--band); color: var(--on-band); border-radius: calc(4 * var(--u)); padding: calc(14 * var(--u)) calc(24 * var(--u)) calc(16 * var(--u)); font: 600 calc(46 * var(--u))/1.1 var(--f-display); }
+.caption .speed { margin: 0; background: var(--warn); color: var(--on-warn); border-radius: calc(4 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); font: 700 calc(30 * var(--u))/1 var(--f-display); }
+
+/* Inside another page, which shows its own title and credits */
+#plant3d.floor[data-embed] :is(.source, .credits) { display: none; }
+/* A wide, short frame on a page still offers the camera buttons, a little larger than the frame's unit */
+#plant3d.floor[data-embed][data-layout="half"] .views { display: flex; }
+#plant3d.floor[data-embed][data-layout="half"] .views button { font-size: calc(34 * var(--u)); padding: calc(15 * var(--u)) calc(24 * var(--u)) calc(18 * var(--u)); }
