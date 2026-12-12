@@ -88,7 +88,9 @@ document.addEventListener('click', e => {
   const act = b.dataset.act;
   if (act === 'start' || (act === 'line' && line.phase === 'waiting')) start(); else terminate();
 });
-line.addEventListener('phase', () => { showPhase(); if (line.phase === 'waiting') step(3); });
+// In the still version nothing moves after Start, so the box is put back where the slider says and the restarted
+// program sees it arrive. Otherwise the ladder would show an empty queue with the box sitting at the gate.
+line.addEventListener('phase', () => { showPhase(); if (line.phase === 'waiting') step(3); if (still && line.phase === 'running') pose(); });
 
 // The last box, in words
 const verdict = $('#verdict');
