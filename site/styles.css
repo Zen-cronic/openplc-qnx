@@ -259,7 +259,7 @@ html:not(.js) :is(.band-state span, .band-state i, #gl, #tags, #times, #scans, .
   .prs a { grid-template-columns: auto minmax(0, 1fr); align-items: start; } .pr-box { width: 3.5rem; height: 3.5rem; font-size: 1.25rem; } .pr-where, .prs .btn { grid-column: 2; } .prs .btn { justify-self: start; }
   .cells i { height: 1.8rem; } .plan text { font-size: 25px; } .plan .num { font-size: 27px; }
   .try-text { grid-area: auto; order: 1; } #plan-try { order: 2; margin-top: 1.5rem; } .try-acts .btn { width: 100%; } .foot-grid { grid-template-columns: 1fr 1fr; }
-  .rung-line { margin-inline: 0; } .sym-block { width: 40%; font-size: 0.9375rem; }
+  .rung-line { margin-inline: 0; } .sym-block { width: auto; min-width: 36%; white-space: nowrap; font-size: 0.9375rem; }
 }
 @media (min-width: 1081px) and (max-width: 1300px) { .ruler p { min-height: 4.2em; } }
 /* Short laptop screens: keep the controls on the first screen */

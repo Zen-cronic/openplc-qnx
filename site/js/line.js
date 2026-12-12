@@ -28,6 +28,8 @@ export const RECORDED_FALLBACK = {
 
 // config/line.conf
 const SLOW_AT_MM = 150, SLOW_MM_S = 100, GATE_HOLD_MS = 200, SCAN_MS = 10, TIMER_MS = 1500;
+// gate_position's queue of gate positions, Queue : ARRAY [0..15] OF UDINT
+const QLEN = 16;
 // The scan pause of a program change, as logged in docs/evidence/demo-sim-5-runs.txt (run 1)
 const PROGRAM_PAUSE_MS = 616;
 
@@ -59,15 +61,17 @@ export class Line extends EventTarget {
     // Start from the recorded "running" payload: box 2 on the belt, already seen by the arrival beam
     const b = rec.running.boxes.find(x => x.lane === 'belt');
     this.boxes.push(this.newBox(b.id, b.pos_mm));
+    this.v.Queue[0] = this.encoder() + Math.round((this.c.sensor_to_gate_mm - b.pos_mm) / this.c.mm_per_count);
+    this.v.Head = 1;
     this.v.Tracking = true;
-    this.v.Target = this.encoder() + Math.round((this.c.sensor_to_gate_mm - b.pos_mm) / this.c.mm_per_count);
   }
 
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   encoder() { return Math.floor(this.pos / this.c.mm_per_count); }
+  gateCounts() { return Math.round(this.c.sensor_to_gate_mm / this.c.mm_per_count); }   // GateCounts, 3000
   newBox(id, pos) { return { id, pos, lane: 'belt', result: 'pending', firedAt: null, leftAt: 0 }; }
   resetProgram(arrivalWas) {
-    this.v = { Run: true, Motor: false, Arrival: false, ArrivalEdge: false, Tracking: false, AtGate: false, Gate: false, Target: 0, delay: -1, hold: -1, HoldDone: false, was: arrivalWas, edgeAt: -1e9, resetAt: -1e9 };
+    this.v = { Run: true, Motor: false, Arrival: false, ArrivalEdge: false, Tracking: false, AtGate: false, Gate: false, Queue: new Array(QLEN).fill(0), Head: 0, Tail: 0, slot: 0, delay: -1, hold: -1, HoldDone: false, was: arrivalWas, edgeAt: -1e9, resetAt: -1e9 };
   }
   get scanning() { return this.phase !== 'safe' && this.t >= this.pauseUntil; }
   get moving() { return this.motor; }
@@ -113,9 +117,12 @@ export class Line extends EventTarget {
     if (v.ArrivalEdge) v.edgeAt = this.t;
     v.Motor = v.Run;
     if (this.program === 'gate_position') {
-      if (v.ArrivalEdge) { v.Target = this.encoder() + Math.round(this.c.sensor_to_gate_mm / this.c.mm_per_count); v.Tracking = true; }
-      v.AtGate = this.encoder() >= v.Target;
-      v.Gate = v.Tracking && v.AtGate;
+      // The seven rungs of gate_position, in order (rung 1, the motor, is above)
+      if (v.ArrivalEdge) { v.slot = v.Head; v.Queue[v.Head] = this.encoder() + this.gateCounts(); }   // 2: queue its gate position
+      if (v.ArrivalEdge) v.Head = (v.Head + 1) % QLEN;                                               // 3: move the back on by one
+      v.Tracking = v.Head !== v.Tail;                                                                  // 4: tracked while not empty
+      v.AtGate = this.encoder() >= v.Queue[v.Tail];                                                    // 5: front box's position reached
+      v.Gate = v.Tracking && v.AtGate;                                                                 // 6: open the gate
     } else {
       if (v.ArrivalEdge) v.Tracking = true;
       v.delay = v.Tracking ? Math.min(TIMER_MS, v.delay < 0 ? 0 : v.delay + SCAN_MS) : -1;   // a timer starts at 0 on the scan that enables it
@@ -123,7 +130,10 @@ export class Line extends EventTarget {
     }
     v.hold = v.Gate ? Math.min(GATE_HOLD_MS, v.hold < 0 ? 0 : v.hold + SCAN_MS) : -1;
     v.HoldDone = v.hold >= GATE_HOLD_MS;
-    if (v.HoldDone) { v.Tracking = false; v.resetAt = this.t; }
+    if (v.HoldDone) {                         // gate_position rung 7 moves the front of the queue on, gate_time rung 4 resets Tracking
+      if (this.program === 'gate_position') v.Tail = (v.Tail + 1) % QLEN; else v.Tracking = false;
+      v.resetAt = this.t;
+    }
     if (this.phase !== 'running') return;    // latched safe: the program's outputs are not applied
     this.motor = v.Motor;
     if (v.Gate && !this.gate) {
