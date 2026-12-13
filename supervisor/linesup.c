@@ -13,6 +13,11 @@
  * (`echo start > /dev/plc`), or resume by themselves with
  * resume_after_restart = auto in config/line.conf.
  * Crash-loop guard: 6 starts in 10 s leaves the line safe and stops.
+ * The runtime runs as its own user (runtime_user, default plc), not root. It keeps
+ * two abilities a non-root process lacks: PRIORITY, limited to 1-99 (OpenPLC puts
+ * its threads at 48, 98 and 99; without it only 1-63 are allowed) and MEM_LOCK
+ * (OpenPLC's mlockall). Everything else is a plain user's: /dev/shmem/openplc_line
+ * (0600, root) and other users' files are closed to it.
  *
  * Plain POSIX plus QNX timer pulses; the same source builds for x86_64 and aarch64le.
  * usage: linesup [-l <log file>] [-s <control socket>] -- <plc_main path> [args...]
@@ -20,8 +25,14 @@
 #include "line.h"
 #include <signal.h>
 #include <spawn.h>
+#include <dirent.h>
+#include <grp.h>
+#include <libgen.h>
+#include <pwd.h>
 #include <sys/neutrino.h>
+#include <sys/procmgr.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 
@@ -127,6 +138,57 @@ static void *watchdog(void *arg)
     return NULL;
 }
 
+/* The runtime's user: set up once, before the first spawn. Returns 1 when the
+ * runtime is to run as run_uid:run_gid, 0 when it stays root, -1 on an error. */
+static uid_t run_uid;
+static gid_t run_gid;
+static int runtime_cred(const char *log)
+{
+    const char *user = s->cfg.runtime_user, *dv = getenv("QNX_IO_DEVCTL");
+    if (!strcmp(user, "root")) { printf("linesup: runtime_user = root: the runtime runs as root\n"); return 0; }
+    if (dv && !strcmp(dv, "0")) {
+        printf("linesup: QNX_IO_DEVCTL=0 maps the line's block (mode 0600, root): the runtime runs as root\n");
+        return 0;
+    }
+    struct passwd *pw = getpwnam(user);
+    if (!pw) { fprintf(stderr, "linesup: runtime_user %s: no such user\n", user); return -1; }
+    if (pw->pw_uid == 0) return 0;
+    run_uid = pw->pw_uid;
+    run_gid = pw->pw_gid;
+    /* The runtime inherits the supervisor's supplementary groups: give it only its
+     * own. Root's access does not depend on its groups, so linesup loses nothing. */
+    if (setgroups(1, &run_gid) == -1) { perror("linesup: setgroups"); return -1; }
+    /* Allowed to non-root, inherited across the spawn: PRIORITY for 1-99 only, and
+     * MEM_LOCK. The child gets the default non-root set for every other ability. */
+    int rc = procmgr_ability(0,
+        PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AOP_INHERIT_YES | PROCMGR_AID_PRIORITY,
+        PROCMGR_ADN_NONROOT | PROCMGR_AOP_SUBRANGE | PROCMGR_AOP_INHERIT_YES | PROCMGR_AID_PRIORITY,
+        (uint64_t)1, (uint64_t)99,
+        PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AOP_INHERIT_YES | PROCMGR_AID_MEM_LOCK,
+        PROCMGR_AID_EOL);
+    if (rc != EOK) { fprintf(stderr, "linesup: procmgr_ability: %s\n", strerror(rc)); return -1; }
+    /* What the runtime writes: its log and its run folder (control socket, watchdog marker). */
+    int fd = open(log, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd == -1 || fchown(fd, run_uid, run_gid) == -1) { fprintf(stderr, "linesup: %s: %s\n", log, strerror(errno)); return -1; }
+    close(fd);
+    char dir[256];
+    snprintf(dir, sizeof dir, "%s", ctl_sock);
+    const char *rd = dirname(dir);
+    mkdir(rd, 0755);
+    if (chown(rd, run_uid, run_gid) == -1) { fprintf(stderr, "linesup: %s: %s\n", rd, strerror(errno)); return -1; }
+    DIR *d = opendir(rd);
+    for (struct dirent *e; d && (e = readdir(d));) {
+        if (e->d_name[0] == '.') continue;
+        char p[512];
+        snprintf(p, sizeof p, "%s/%s", rd, e->d_name);
+        lchown(p, run_uid, run_gid);
+    }
+    if (d) closedir(d);
+    printf("linesup: the runtime runs as %s (uid %d, gid %d) with PRIORITY 1-99 and MEM_LOCK\n",
+           user, (int)run_uid, (int)run_gid);
+    return 1;
+}
+
 static void on_term(int sig) { (void)sig; quitting = 1; if (child > 0) kill(child, SIGTERM); }
 
 int main(int argc, char **argv)
@@ -141,6 +203,13 @@ int main(int argc, char **argv)
 
     s = line_map(0);
     if (!s) return 1;
+    int drop = runtime_cred(log);
+    if (drop == -1) {
+        line_force_safe(s, SAFE_EXIT);
+        line_event(s, "supervisor", "Cannot set up the runtime's user %s. Line left safe.", s->cfg.runtime_user);
+        return 1;
+    }
+    fflush(stdout);
     s->sup_pid = getpid();
     s->restarts = 0;
     struct sched_param sp = { .sched_priority = SUP_PRIO };
@@ -184,6 +253,12 @@ int main(int argc, char **argv)
         posix_spawnattr_setschedpolicy(&sa, SCHED_FIFO);
         posix_spawnattr_setschedparam(&sa, &rsp);
         posix_spawnattr_setflags(&sa, POSIX_SPAWN_SETSCHEDULER | POSIX_SPAWN_SETSCHEDPARAM);
+        if (drop) {   /* real, effective and saved ids all become the runtime's, before it runs */
+            uint32_t xf = 0;
+            posix_spawnattr_getxflags(&sa, &xf);
+            posix_spawnattr_setcred(&sa, run_uid, run_gid);
+            posix_spawnattr_setxflags(&sa, xf | POSIX_SPAWN_SETCRED);
+        }
         s->spawn_ns = line_now_ns();
         held_note = 0;   /* each restart announces its own hold, or the line stays RESTARTING */
         state(SUP_RESTARTING, nstart > 1 ? "restarting the runtime" : "starting the runtime");

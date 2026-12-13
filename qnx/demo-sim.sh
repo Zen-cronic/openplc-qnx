@@ -108,6 +108,11 @@ if [ "$DEVCTL" != 0 ]; then
     owner=$(r "grep 'outputs owner' /dev/plc")
     if [ "$maps" = 0 ] && echo "$owner" | grep -q devctl; then say "  PASS  runtime does not map the line's shared block; $owner"
     else say "  FAIL  runtime maps the shared block ($maps) or owns no outputs ($owner)"; FAIL=1; fi
+    # The runtime runs as runtime_user (line.conf), not root; /dev/plc is 0660 for its group.
+    ids=$(r "p=\$(pidin -f an | awk '/bin\/plc_main/ {print \$1; exit}'); pidin -p \$p -F '%U %W' | awk 'NR == 2 {print \$1, \$2}'; ls -l /dev/plc | awk '{print \$1, \$4}'" | tr '\n' ' ')
+    read -r ruid reuid dmode dgrp <<< "$ids"
+    if [ "$SUP" = 1 ] && [ "${ruid:-0}" != 0 ] && [ "${reuid:-0}" != 0 ] && [ "${dmode:-}" = crw-rw---- ]; then say "  PASS  runtime runs as uid $ruid (euid $reuid), not root; /dev/plc $dmode group $dgrp"
+    elif [ "$SUP" = 1 ]; then say "  FAIL  runtime uid/euid ${ruid:-?}/${reuid:-?} or /dev/plc ${dmode:-?} ${dgrp:-?}"; FAIL=1; fi
 fi
 
 echo

@@ -17,7 +17,8 @@
  * lineplant writes the plant fields and, from the runtime's devctl messages on
  * /dev/plc, the controller fields; linesup writes the supervisor fields;
  * hmi-server only reads. The block is mode 0600 and the runtime never maps it
- * (unless QNX_IO_DEVCTL=0 brings back the old direct path). */
+ * (unless QNX_IO_DEVCTL=0 brings back the old direct path). The runtime runs as
+ * its own user (runtime_user, default plc); /dev/plc is mode 0660, group plc. */
 #ifndef OPENPLC_QNX_LINE_H
 #define OPENPLC_QNX_LINE_H
 
@@ -70,6 +71,8 @@ struct line_cfg {
     int    resume_auto;             /* after a restart: 0 = hold outputs safe until Start, 1 = resume */
     int    restart_delay_ms;
     int    runtime_priority;        /* SCHED_FIFO priority linesup spawns plc_main at */
+    char   runtime_user[32];        /* the user plc_main runs as ("root" keeps it root); /dev/plc is
+                                     * read-write for this user's group only */
 
     /* plant backend; the environment variable PLANT overrides the file:
      *   sim    the simulated conveyor             plant_pi 0, plant_bench 0
@@ -281,7 +284,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
         .divert_window_mm = 20, .box_len_mm = 40, .belt_len_mm = 530, .box_start_mm = -20, .infeed_mm = 100,
         .gate_swing_ms = 0, .gate_hold_ms = 200, .belt_speed_mm_s = 200, .slow_at_mm = 150,
         .slow_speed_mm_s = 100, .watchdog_ms = 50, .resume_auto = 0, .restart_delay_ms = 1500,
-        .runtime_priority = 20,
+        .runtime_priority = 20, .runtime_user = "plc",
         .plant_pi = 0, .pin_encoder_a = 17, .pin_arrival = 22, .pin_gate_beam = 23, .pin_motor_pwm = 19,
         .pin_motor_dir = 26, .pin_servo = 18, .beam_blocked_level = 0, .motor_onoff = 0, .motor_pwm_hz = 1000,
         .motor_duty_pct = 70, .slow_duty_pct = 35, .servo_pulse = 0, .servo_hz = 50, .servo_home_us = 1000,
@@ -304,6 +307,7 @@ static inline int line_cfg_load(struct line_cfg *c, const char *path)
         else if (!strcmp(k, "watchdog_ms")) c->watchdog_ms = (int)d;
         else if (!strcmp(k, "restart_delay_ms")) c->restart_delay_ms = (int)d;
         else if (!strcmp(k, "runtime_priority")) c->runtime_priority = (int)d;
+        else if (!strcmp(k, "runtime_user")) snprintf(c->runtime_user, sizeof c->runtime_user, "%.31s", v);
         else if (!strcmp(k, "resume_after_restart")) c->resume_auto = !strcmp(v, "auto");
         else if (!strcmp(k, "plant")) {
             if (line_plant_set(c, v) == -1) fprintf(stderr, "config %s: plant = %s (sim, pi or bench)\n", path, v);

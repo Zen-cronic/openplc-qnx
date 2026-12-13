@@ -43,6 +43,7 @@
 #include "pi_io.h"
 #include <signal.h>
 #include <math.h>
+#include <pwd.h>
 struct plc_ocb;
 #define IOFUNC_OCB_T struct plc_ocb
 #include <sys/iofunc.h>   /* after IOFUNC_OCB_T, before dispatch.h: sets RESMGR_OCB_T */
@@ -701,7 +702,20 @@ int main(int argc, char **argv)
     io_funcs.write = io_write;
     io_funcs.devctl = io_devctl;
     io_funcs.close_ocb = io_close;
-    iofunc_attr_init(&attr, S_IFCHR | 0666, NULL, NULL);
+    /* /dev/plc is read-write for root and the runtime's group only (runtime_user in
+     * line.conf). Any other user is refused at open(), before a message reaches us. */
+    iofunc_attr_init(&attr, S_IFCHR | 0660, NULL, NULL);
+    attr.uid = 0;
+    attr.gid = 0;
+    if (strcmp(s->cfg.runtime_user, "root")) {
+        struct passwd *pw = getpwnam(s->cfg.runtime_user);
+        if (!pw) {
+            fprintf(stderr, "lineplant: runtime_user %s: no such user. Create it (qnx/deploy.sh does) "
+                    "or set runtime_user = root in line.conf\n", s->cfg.runtime_user);
+            return 1;
+        }
+        attr.gid = pw->pw_gid;
+    }
     attr.mount = &mountpoint;
     if (resmgr_attach(dpp, &rattr, LINE_DEV, _FTYPE_ANY, 0, &connect_funcs, &io_funcs, &attr) == -1) {
         perror("resmgr_attach " LINE_DEV);
