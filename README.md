@@ -1,5 +1,7 @@
 # Latcho, the OpenPLC runtime on QNX 8.0
 
+Crashed factory software shouldn't keep a belt running. On QNX 8.0, the open-source OpenPLC runtime stays on time under load, and if it crashes, a QNX resource manager stops the belt.
+
 ![A simulated plant floor at night, with Conveyor 1 lit in the middle. Its PLC runtime runs on QNX 8.0: terminate it and the belt stops](docs/img/floor-hero.webp)
 
 I ported the OpenPLC runtime, the open-source PLC software, to QNX 8.0 and run a sorting conveyor with it. A PLC (programmable logic controller) is the computer that runs a machine.
