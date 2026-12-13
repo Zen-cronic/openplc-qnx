@@ -10,7 +10,7 @@ for f in shopfloor.js shopfloor-kit.js shopfloor-machines.js shopfloor-replay.js
          plant3d-feed.js plant3d-words.js plant3d-light.js plant3d-line.js plant3d-machine.js plant3d-palette.js config.js; do
   cp "hmi/$f" "$out/$f"
 done
-cp hmi/recordings/floor-tour.json "$out/recordings/"
+cp hmi/recordings/floor-tour.json hmi/recordings/stations.json "$out/recordings/"
 cp hmi/recordings/third-party/*.json "$out/recordings/third-party/"
 for a in environments/RoomEnvironment.js geometries/RoundedBoxGeometry.js utils/BufferGeometryUtils.js; do
   cp "hmi/vendor/three/addons/$a" "site/vendor/three/addons/$a"

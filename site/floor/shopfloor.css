@@ -31,6 +31,14 @@
 .floor[data-focus]:not([data-focus=""]) .mtag:not([data-open]) { opacity: 0; }
 .floor[data-view="line"] .mtag[data-part="line"] { opacity: 0; }
 
+/* Split the names to either side of the row, keeping the leaders over the posts. */
+.floor[data-station] .source { display: none; }
+.floor:not([data-frame="hero"]) .mtag[data-station]:not([data-open]) { --inset: calc(16 * var(--u)); translate: calc(50% - var(--inset)) 0; }
+.floor:not([data-frame="hero"]) .mtag[data-station]:not([data-open])::after { left: var(--inset); }
+.floor:not([data-frame="hero"]) .mtag:is([data-part="modbus"], [data-part="access"]):not([data-open]) { translate: calc(var(--inset) - 50%) 0; }
+.floor:not([data-frame="hero"]) .mtag:is([data-part="modbus"], [data-part="access"]):not([data-open])::after { left: calc(100% - var(--inset)); }
+.mtag[data-station]:not([data-open]) h2 { font-size: calc(24 * var(--u)); }
+
 /* Credits: which programs run the machines, and that their outputs were recorded */
 .credits { position: absolute; left: calc(56 * var(--u)); bottom: calc(40 * var(--u)); background: var(--panel); border-radius: calc(4 * var(--u)); padding: calc(12 * var(--u)) calc(18 * var(--u)); max-width: calc(1100 * var(--u)); font-size: calc(21 * var(--u)); line-height: 1.35; color: var(--ink); word-spacing: -0.06em; }
 .credits p + p { color: var(--muted); }
@@ -60,6 +68,14 @@
 #plant3d.floor[data-layout="tall"] .mtag[data-open] .mtag-body { font-size: calc(34 * var(--u)); }
 #plant3d.floor[data-layout="tall"] .mtag[data-open] .mtag-values { font-size: calc(36 * var(--u)); }
 #plant3d.floor[data-layout="tall"] .mtag[data-open] .trend { width: 100%; }
+#plant3d.floor[data-layout="tall"][data-station] .mtag[data-open] { top: calc(180 * var(--u)); }
+#plant3d.floor[data-layout="tall"][data-station] .mtag[data-open] .mtag-body { font-size: calc(31 * var(--u)); }
+@media (min-aspect-ratio: 2/3) {
+  #plant3d.floor[data-layout="tall"][data-station] .views button { padding-block: calc(16 * var(--u)); }
+  #plant3d.floor[data-layout="tall"][data-station] .mtag[data-open] { top: calc(130 * var(--u)); }
+  #plant3d.floor[data-layout="tall"][data-station] .mtag[data-open] h2 { font-size: calc(42 * var(--u)); }
+  #plant3d.floor[data-layout="tall"][data-station] .mtag[data-open] .mtag-body { font-size: calc(22 * var(--u)); }
+}
 
 /* What is drawn rather than recorded, and the outputs chart for machines that stand still */
 .mtag .drawn { color: var(--muted); }
@@ -87,3 +103,24 @@
 /* On a page whose headline is about Conveyor 1, its plate leads: the other machines' plates step down in size and ink */
 #plant3d.floor[data-embed] .mtag:not([data-part="line"]):not([data-open]) h2 { font-size: calc(24 * var(--u)); color: var(--muted); padding: calc(6 * var(--u)) calc(10 * var(--u)) calc(7 * var(--u)); }
 #plant3d.floor[data-embed] .mtag[data-part="line"]:not([data-open]) h2 { font-size: calc(40 * var(--u)); font-weight: 700; padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(11 * var(--u)); }
+
+/* The fixed background view keeps the line clear between its name and the station labels. */
+#plant3d[data-frame="hero"] :is(.top, .credits, .mtag:not([data-part="line"]):not([data-station])) { display: none; }
+.station-leaders { position: absolute; inset: 0; width: 100%; height: 100%; stroke: var(--ink); stroke-width: 1px; }
+.station-tags { position: absolute; bottom: 3.5rem; right: max(2.5vw, 38% - 30rem); width: min(60vw, 60rem); display: grid; grid-template-columns: 1.06fr 0.9fr 1.14fr 0.9fr; gap: clamp(6px, 0.7vw, 12px); }
+#plant3d[data-frame="hero"] #mtags .mtag:is([data-station], [data-part="line"]) {
+  display: block; padding: 7px 9px 8px; max-width: none; min-width: 0; background: var(--on-info); color: var(--ink);
+  border: 1px solid var(--ink); border-radius: 0; font: 400 14px/1.23 var(--f-text); text-wrap: balance;
+}
+.station-tags .mtag { position: relative; will-change: auto; }
+.station-tags .mtag::after { display: none; }
+#plant3d[data-frame="hero"] #mtags .mtag h2 { white-space: normal; color: inherit; padding: 0; margin-bottom: 4px; font: 600 clamp(16px, 1.17vw, 19px)/1.06 var(--f-display); }
+#plant3d[data-frame="hero"] #mtags .mtag[data-part="line"] h2 { font-size: clamp(21px, 1.7vw, 28px); font-weight: 700; }
+#plant3d[data-frame="hero"] .mtag[data-part="line"] .mtag-body { display: block; font: inherit; padding: 0; }
+#plant3d[data-frame="hero"] .mtag[data-part="line"]::after { width: 1px; margin-left: 0; }
+@media (max-width: 1080px) {
+  .station-tags { right: 3vw; width: 70vw; }
+}
+@media (max-width: 920px) {
+  .station-tags { width: 94vw; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

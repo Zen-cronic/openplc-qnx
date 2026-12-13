@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The project title is set here and nowhere else on the page. The main heading is #headline. -->
-<title>OpenPLC on QNX</title>
+<title>Latcho, the OpenPLC runtime on QNX 8.0</title>
 <meta name="description" content="OpenPLC Editor projects, compiled by the Editor and running a sorting line on the QNX 8.0 real-time operating system. Terminate the PLC runtime, and the motor stops and the gate closes within one 10 ms scan.">
 <!-- Social preview. Most sites need a full address here, so add the public URL in front once it is chosen. -->
 <meta property="og:image" content="img/preview.png">
@@ -14,8 +14,9 @@
 <link rel="preload" href="fonts/Epilogue-var.woff2" as="font" type="font/woff2" crossorigin media="(min-width: 721px)">
 <link rel="stylesheet" href="styles.css">
 <script>
-// ?hero=center (the default), ?hero=bg or ?hero=ladder picks how the first screen shows the shop floor
-(() => { const r = document.documentElement, h = new URLSearchParams(location.search).get('hero'); r.classList.add('js'); r.dataset.hero = ['bg', 'center', 'ladder'].includes(h) ? h : 'center'; })();
+// The first screen shows the shop floor as its background (bg). ?hero=center and ?hero=ladder keep the two earlier
+// versions for comparison until the palette work lands, then they go.
+(() => { const r = document.documentElement, h = new URLSearchParams(location.search).get('hero'); r.classList.add('js'); r.dataset.hero = ['bg', 'center', 'ladder'].includes(h) ? h : 'bg'; })();
 </script>
 <link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
 <link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-tall-780.webp" fetchpriority="high">
@@ -66,7 +67,7 @@
         <div class="floor-stage" id="floor-stage">
           <picture>
             <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-tall-780.webp">
-            <img class="floor-poster" src="img/floor-wide-1880.webp" srcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" sizes="100vw" width="1880" height="626" fetchpriority="high" alt="A simulated factory floor with eleven machines. Conveyor 1, in the middle, is wired to a controller cabinet.">
+            <img class="floor-poster" src="img/floor-wide-1880.webp" srcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" sizes="100vw" width="1880" height="1003" fetchpriority="high" alt="A simulated factory floor. Conveyor 1, in the middle, is wired to a controller cabinet. In front of it stand four stations: an operator screen over Modbus, a process permissions board, a kernel trace recorder and a soak test board.">
           </picture>
           <button type="button" class="btn btn-line btn-s floor-play" id="floor-play" hidden>Play the 3D floor</button>
           <p class="floor-note" id="floor-note" hidden>This browser can’t draw the 3D floor, so this is a still picture of it.</p>
@@ -80,6 +81,10 @@
       </div>
     </div>
 
+    <section class="sheet floor stations" aria-labelledby="stations-h" hidden>
+      <h2 class="rungs-h" id="stations-h">The four stations at the front</h2>
+      <ol class="rungs" id="stations"></ol>
+    </section>
     <figure class="sheet floor" aria-labelledby="floor-cap">
       <p class="rungs-h">The other ten machines on the floor, and who wrote their programs</p>
       <ol class="rungs" aria-label="Eleven machines and the people who wrote their programs">

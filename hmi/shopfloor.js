@@ -6,16 +6,17 @@
 // ?tour=0 to start on the whole floor without the opening and the tour, ?t=<s> where the conveyor 1 recording starts,
 // ?pixels=<0.6 to 1> to hold the share of pixels drawn instead of lowering it on a slow graphics chip, ?bake=<samples>,<map>
 // for quicker, softer floor shadows, ?embed=1 inside another page (no title plate or credits, the page shows its own).
+// ?stations=0 omits the front row for older films. ?frame=hero fixes the landing page's whole-floor composition.
 // Embedded, the page can send { floor: 'pause' } and { floor: 'play' }, and hears { floor: 'drawn' } after the first frame.
 import { openFeed } from './plant3d-feed.js';
 import { createWords } from './plant3d-words.js';
 import { createFloorScene } from './shopfloor-scene.js';
-import { loadRecording, replayOf } from './shopfloor-replay.js';
+import { loadRecording, loadStations, replayOf } from './shopfloor-replay.js';
 
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(`${location.search.slice(1)}&${location.hash.slice(1)}`);
 const root = $('plant3d');
-const film = q.get('film') === '1', embed = q.get('embed') === '1';
+const film = q.get('film') === '1', embed = q.get('embed') === '1', heroFrame = q.get('frame') === 'hero';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const L0 = window.HMI_CONFIG.layout, PROGRAMS = window.HMI_CONFIG.programs;
 const cfg = {
@@ -35,7 +36,7 @@ const RATE_WORDS = { 0.5: 'half', 0.25: 'a quarter of', 0.2: 'a fifth of' };
 
 // The opening and the tour: the camera rests on each machine, then on conveyor 1 for the rest
 const MOVE_MS = 900, REST_MS = 1300;
-const TOUR = ['garage', 'sorting', 'semaforo', 'packaging', 'tank', 'inspection', 'centrifuge', 'conveyor', 'startup', 'elevator', 'controller', 'line'];
+const TOUR = ['garage', 'sorting', 'semaforo', 'packaging', 'tank', 'inspection', 'centrifuge', 'conveyor', 'startup', 'elevator', 'controller'];
 
 const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, ...(cls ? { className: cls } : {}) });
 
@@ -51,7 +52,7 @@ function showState(s, T) {
   const key = JSON.stringify([words, rung, s.sensors, s.gate.cmd, s.belt.running]);
   if (key === shown) return;
   shown = key; say(words);
-  if (lineTag) { lineTag.querySelector('h2').textContent = `Conveyor 1: ${words.word}`; lineTag.dataset.level = words.level; }
+  if (lineTag && !heroFrame) { lineTag.querySelector('h2').textContent = `Conveyor 1: ${words.word}`; lineTag.dataset.level = words.level; }
   Object.assign(root.dataset, { state: words.moment, gate: s.gate.cmd === 'divert' ? 'open' : 'closed', motor: s.belt.running ? 'on' : 'off' });
   part('v-arrival', s.sensors.arrival, 'Blocked', 'Clear'); part('v-gate', s.gate.cmd === 'divert', 'Open', 'Closed'); part('v-motor', s.belt.running, 'On', 'Off');
   $('rung').dataset.program = rung.program; $('rung').dataset.power = rung.power ? 'on' : 'off'; $('rung-name').textContent = rung.name; $('rung-text').textContent = rung.text;
@@ -112,11 +113,41 @@ function machineTags(scene, recs) {
       ['when', `Outputs recorded on QNX in a separate run from Conveyor 1. ${playLine(r)}`],
       ...(mach.drawn ? [['drawn', mach.drawn]] : []),
       ...(mach.trend ? [['drawn', 'The machine stands still. Its lamps show the outputs.']] : []),
-    ], mach.trend ? trendChart(r, mach.trend) : null);
+    ], mach.trend && !heroFrame ? trendChart(r, mach.trend) : null);
   }
   add('controller', 'Controller', [['who', 'OpenPLC runtime on QNX 8.0, in a virtual machine'], ['when', 'Runs Conveyor 1 only']]);
+  for (const { program, record } of scene.stations) {
+    const lines = record.lines.map(line => ['who', line]);
+    if (record.replay) lines.push(['when', record.replay]);
+    const tag = add(program, record.name, lines);
+    tag.dataset.station = '';
+    if (heroFrame) tag.append(el('p', record.hero, 'mtag-hero'));
+  }
   add('line', 'Conveyor 1', [['who', 'Our sorting line'], ['when', '']]);
   return tags;
+}
+
+// The station names are wider than their models. In the fixed hero give them a row below
+// the equipment, with a fine leader from each base. Measure the row only when it resizes.
+function heroLabels(scene, tags) {
+  const row = el('div', '', 'station-tags'), leaders = document.createElementNS(SVG, 'svg');
+  leaders.setAttribute('class', 'station-leaders'); leaders.setAttribute('aria-hidden', 'true');
+  const plates = scene.stations.map(({ program }) => {
+    const node = tags.get(program), line = document.createElementNS(SVG, 'line');
+    row.append(node); leaders.append(line);
+    return { program, node, line };
+  });
+  $('mtags').append(leaders, row);
+  let width = 0, height = 0;
+  return () => {
+    if (width === innerWidth && height === innerHeight) return;
+    width = innerWidth; height = innerHeight;
+    for (const { program, node, line } of plates) {
+      const p = scene.place(program, true), rect = node.getBoundingClientRect();
+      line.setAttribute('x1', p.x); line.setAttribute('y1', p.y);
+      line.setAttribute('x2', rect.x + rect.width / 2); line.setAttribute('y2', rect.top);
+    }
+  };
 }
 
 // One unit for words: 1/1920 of a 16:9 frame
@@ -138,32 +169,44 @@ async function main() {
   layout(); addEventListener('resize', layout);
   if (film) root.dataset.film = '';
   if (embed) root.dataset.embed = '';
+  if (heroFrame) root.dataset.frame = 'hero';
   const css = getComputedStyle(document.documentElement), token = n => css.getPropertyValue(n).trim();
   const T = { page: token('--page'), panel: token('--panel'), band: token('--band'), onBand: token('--on-band'), ink: token('--ink'), alarm: token('--alarm'), warn: token('--warn'), info: token('--info'), box: token('--box'), lamp: token('--lamp') };
   if (!q.has('replay') && q.get('live') !== '1') q.set('replay', 'floor-tour');
-  let feed, recs = {};
+  let feed, records, recs = {};
   try {
     feed = await openFeed(q, { film, onConfig: c => Object.assign(cfg, c) });
     // A program whose recording is missing leaves its machine off the floor
-    await Promise.all(Object.entries(PROGRAMS_ON_FLOOR).map(async ([id, p]) => { try { recs[id] = replayOf(await loadRecording(id), p); } catch (e) { console.warn(e.message); } }));
+    const loads = Object.entries(PROGRAMS_ON_FLOOR).map(async ([id, p]) => { try { recs[id] = replayOf(await loadRecording(id), p); } catch (e) { console.warn(e.message); } });
+    if (q.get('stations') !== '0') loads.push(loadStations().then(data => { records = data; }).catch(e => console.warn(e.message)));
+    await Promise.all(loads);
   } catch (e) { say({ level: 'none', word: 'Nothing to show', line: `There is ${e.message}.`, steps: [] }); return; }
   $('status-word').closest('.status').dataset.source = feed.recordedAt ? 'recording' : 'live';
   if (feed.recordedAt) $('recording').textContent = 'A recorded run of the controller';
 
   await Promise.all(['600 32px "Barlow Semi Condensed"', '700 96px "Barlow Semi Condensed"', '400 30px "B612"', '700 30px "B612"'].map(f => document.fonts.load(f)));
   let scene = null;
-  try { scene = createFloorScene($('view'), cfg, T, { samples: Number(q.get('samples')) || (film ? 8 : 2), reduced, film, replays: recs, bake: bakeOptions() }); } catch (e) { console.error(e); root.dataset.no3d = ''; $('no3d').hidden = false; return; }
+  try { scene = createFloorScene($('view'), cfg, T, { samples: Number(q.get('samples')) || (film ? 8 : 2), reduced, film, replays: recs, records, heroFrame, bake: bakeOptions() }); } catch (e) { console.error(e); root.dataset.no3d = ''; $('no3d').hidden = false; return; }
   $('view').addEventListener('webglcontextrestored', () => location.reload());
   const tags = machineTags(scene, recs); lineTag = tags.get('line'); shown = '';
+  const linkStations = heroFrame && records ? heroLabels(scene, tags) : null;
+  const stationViews = scene.stations.map(s => s.program);
+  const route = [...TOUR, ...stationViews, 'line'].filter(v => scene.views.includes(v));
   const count = Object.keys(recs).length;
+  const stationCredit = records ? " Four stations at the front show this project's own records: Modbus reads, process permissions, a kernel trace and a soak test." : '';
   $('credits').replaceChildren(
-    el('p', `${count === 10 ? 'Ten' : count} machines replay open-source PLC programs from GitHub. Each card names its author and licence.`),
+    el('p', `${count === 10 ? 'Ten' : count} machines replay open-source PLC programs from GitHub. Each card names its author and licence.${stationCredit}`),
     el('p', `Recorded one after another on the QNX virtual machine and played back in loops. Motion is animated. ${feed.recordedAt ? 'Conveyor 1 replays a separate recorded run of the controller.' : 'The controller runs Conveyor 1 live.'}`));
 
   // Camera: a person's choice ends the tour
   // ?tour=off plays the opening and stays on the whole floor
-  let tour = !['0', 'off'].includes(q.get('tour')) && !reduced, t = tour || q.get('tour') === 'off' ? 0 : 1e6, step = 0, restUntil = scene.buildEnd + 900;
-  const setView = (v, ms) => { scene.setView(v, ms); root.dataset.view = v; root.dataset.focus = v === 'floor' ? '' : v; for (const b of $('views').querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === v)); };
+  let tour = !heroFrame && !['0', 'off'].includes(q.get('tour')) && !reduced, t = tour || q.get('tour') === 'off' ? 0 : 1e6, step = 0, restUntil = scene.buildEnd + 900;
+  const setView = (v, ms) => {
+    if (!scene.views.includes(v) || heroFrame) return;
+    scene.setView(v, ms); root.dataset.view = v; root.dataset.focus = v === 'floor' ? '' : v;
+    root.toggleAttribute('data-station', stationViews.includes(v));
+    for (const b of $('views').querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === v));
+  };
   const tourButton = $('views').querySelector('[data-tour]');
   $('views').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -174,8 +217,8 @@ async function main() {
   if (q.has('view')) { tour = false; tourButton.setAttribute('aria-pressed', 'false'); setView(q.get('view'), 0); }
   function runTour() {
     if (!tour || t < restUntil || !scene.settled) return;
-    if (step >= TOUR.length) { tour = false; tourButton.setAttribute('aria-pressed', 'false'); return; }
-    setView(TOUR[step], MOVE_MS); step += 1; restUntil = t + MOVE_MS + REST_MS;
+    if (step >= route.length) { tour = false; tourButton.setAttribute('aria-pressed', 'false'); return; }
+    setView(route[step], MOVE_MS); step += 1; restUntil = t + MOVE_MS + REST_MS;
   }
 
   const placeTag = (node, p, lead) => {
@@ -196,9 +239,11 @@ async function main() {
     if (v) showState(v.doc, T);
     const moved = scene.draw(v, look, t, dt);
     root.dataset.built = t >= scene.buildEnd ? '1' : '0';
+    if (t >= scene.buildEnd) linkStations?.();
     // Labels
     const focus = scene.settled ? root.dataset.focus : '';
     for (const [key, node] of tags) {
+      if (heroFrame && key !== 'line') continue;
       node.toggleAttribute('data-open', key === focus);
       const mach = scene.machines.find(x => x.program === key);
       if (mach && key === focus) {
@@ -207,7 +252,8 @@ async function main() {
         node.chart?.at(mach.replay.scanAt(t));
       }
       // The open card sits in the top left corner, where conveyor 1's status sits on its own view
-      if (key === focus) { node.style.transform = 'none'; node.style.visibility = 'visible'; } else placeTag(node, scene.place(key), 22 * unit);
+      if (key === focus) { node.style.transform = 'none'; node.style.visibility = 'visible'; }
+      else placeTag(node, scene.place(key), (key === 'access' ? 44 : 22) * unit);
     }
     if (root.dataset.view === 'line') for (const node of partTags) placeTag(node, scene.place(node.dataset.part), LEAD[node.dataset.part] * unit);
     root.dataset.clean = !moved && scene.light.clean ? '1' : '0';

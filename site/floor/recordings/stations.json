@@ -1,0 +1,278 @@
+{
+  "about": "The four stations on the floor that show the larger-user build. Every number and every step here is copied from the evidence file named in its 'source'. Nothing is measured live. After the soak ends (Mon 2026-12-14 09:30 EST), update only the 'soak' block: 'hero', 'status', 'at', the four values, 'lines' if the check changed, and 'source'.",
+  "modbus": {
+    "source": "docs/evidence/modbus-2026-12-12.txt, section 2 (host client qnx/tools/modbus_read.py reading coils 0-1 and discrete inputs 0-2 every 20 ms, 2026-12-12 20:33:30 to 20:33:41 EST); test counts from FACTS F27 and F27a",
+    "name": "Operator screen over Modbus",
+    "hero": "Reads Conveyor 1 over Modbus, a common factory network protocol",
+    "lines": [
+      "Modbus TCP is a common protocol that factory screens use to read a controller. OpenPLC's own Modbus server runs inside the runtime on QNX 8.0, as the runtime's own user.",
+      "A client read the motor, the gate and the two light-beam sensors every 20 ms while the line ran: 541 reads in 12 s, none unanswered.",
+      "Upstream's Modbus tests on QNX: 69 of 73 pass. The 4 failures are 2 tests that upstream keeps in two folders, and by code reading they are not QNX-specific."
+    ],
+    "replay": "The screen replays those reads, recorded in a separate run from Conveyor 1, in a loop of 12 s.",
+    "loop_ms": 12000,
+    "signals": [
+      [
+        "motor",
+        "Motor"
+      ],
+      [
+        "gate",
+        "Gate"
+      ],
+      [
+        "arrival",
+        "Arrival beam"
+      ],
+      [
+        "gate_beam",
+        "Gate beam"
+      ],
+      [
+        "run",
+        "Run"
+      ]
+    ],
+    "start": {
+      "motor": 1,
+      "gate": 1,
+      "arrival": 1,
+      "gate_beam": 0,
+      "run": 1
+    },
+    "steps": [
+      [
+        40,
+        {
+          "gate": 0
+        }
+      ],
+      [
+        195,
+        {
+          "arrival": 0
+        }
+      ],
+      [
+        2255,
+        {
+          "gate": 1,
+          "gate_beam": 1
+        }
+      ],
+      [
+        2277,
+        {
+          "gate_beam": 0
+        }
+      ],
+      [
+        2477,
+        {
+          "gate": 0
+        }
+      ],
+      [
+        2608,
+        {
+          "arrival": 1
+        }
+      ],
+      [
+        2808,
+        {
+          "arrival": 0
+        }
+      ],
+      [
+        4856,
+        {
+          "gate_beam": 1
+        }
+      ],
+      [
+        4879,
+        {
+          "gate": 1,
+          "gate_beam": 0
+        }
+      ],
+      [
+        5077,
+        {
+          "gate": 0
+        }
+      ],
+      [
+        5231,
+        {
+          "arrival": 1
+        }
+      ],
+      [
+        5429,
+        {
+          "arrival": 0
+        }
+      ],
+      [
+        7472,
+        {
+          "gate_beam": 1
+        }
+      ],
+      [
+        7495,
+        {
+          "gate": 1,
+          "gate_beam": 0
+        }
+      ],
+      [
+        7696,
+        {
+          "gate": 0
+        }
+      ],
+      [
+        7831,
+        {
+          "arrival": 1
+        }
+      ],
+      [
+        8032,
+        {
+          "arrival": 0
+        }
+      ],
+      [
+        10093,
+        {
+          "gate": 1,
+          "gate_beam": 1
+        }
+      ],
+      [
+        10118,
+        {
+          "gate_beam": 0
+        }
+      ],
+      [
+        10300,
+        {
+          "gate": 0
+        }
+      ]
+    ],
+    "footer": "541 reads in 12 s, 0 unanswered"
+  },
+  "access": {
+    "source": "docs/evidence/least-privilege-2026-12-12.txt (privcheck and pidin, 2026-12-12 20:11 EST; 13th check 21:33 EST per FACTS F26) and docs/evidence/secpol-2026-12-12.txt (enforced policy on a second QEMU image, 21:07 and 21:33 EST; FACTS F29)",
+    "name": "Process permissions",
+    "hero": "The runtime runs as its own user, not root",
+    "processes": [
+      [
+        "lineplant",
+        "I/O server",
+        "root"
+      ],
+      [
+        "linesup",
+        "supervisor",
+        "root"
+      ],
+      [
+        "plc_main",
+        "OpenPLC runtime",
+        "plc, uid 1100"
+      ],
+      [
+        "hmi-server",
+        "operator screen",
+        "plchmi, uid 1101"
+      ]
+    ],
+    "checks": "13 of 13 privilege checks as expected",
+    "refused": [
+      "priority 100",
+      "setuid(0)",
+      "registering a path",
+      "I/O privileges",
+      "signalling procnto"
+    ],
+    "lines": [
+      "The OpenPLC runtime runs as the user plc. It keeps only priorities 1 to 99 and memory locking, which OpenPLC needs.",
+      "13 of 13 privilege checks behave as expected. The runtime may use priorities 48, 98 and 99. It is refused priority 100, setuid(0), registering a path, I/O privileges and signalling procnto.",
+      "On a second QEMU image the line also runs under an enforced QNX security policy. Each process has its own type and is refused anything it wasn't granted."
+    ]
+  },
+  "trace": {
+    "source": "docs/evidence/trace-termination-2026-12-12.txt, run 20261212-203602 (2026-12-12 20:36 EST, procnto-smp-instr, tracelogger); the 318 messages are both traced runs, FACTS F28",
+    "name": "Kernel trace of one termination",
+    "hero": "Outputs safe 0.179 ms after the runtime was terminated",
+    "events": [
+      [
+        0,
+        "Runtime terminated"
+      ],
+      [
+        38,
+        "Scan and watchdog threads gone"
+      ],
+      [
+        175,
+        "lineplant gets the close"
+      ],
+      [
+        179,
+        "Outputs safe"
+      ],
+      [
+        251,
+        "Simulated belt stops"
+      ],
+      [
+        2283,
+        "Supervisor wakes"
+      ]
+    ],
+    "unit": "µs",
+    "lines": [
+      "QNX's instrumented kernel recorded one termination of the runtime. Times are microseconds after the runtime was terminated.",
+      "The kernel closes the dead runtime's connection to /dev/plc. The process that owns the outputs, lineplant, makes them safe about 2 ms before the supervisor wakes.",
+      "The same trace shows priority inheritance. All 318 of the runtime's I/O messages in two traced runs came from OpenPLC's dispatcher at priority 98, and lineplant served each one at 98."
+    ]
+  },
+  "soak": {
+    "source": "suite hackathons/qnx-2026/state.md, decisions log 2026-12-12 ~23:01 EST (soak on build 86586a7, started 21:36:37 EST); qnx/soak.py describes each check. Replace with docs/evidence/soak-*.txt once it is merged after the soak ends",
+    "name": "Soak test board",
+    "hero": "16 of 16 terminations passed in the soak test",
+    "status": "Running until Mon 14 Dec, 9:30 am EST",
+    "at": "Numbers 1.36 h into the run, Sat 12 Dec",
+    "values": [
+      [
+        "Terminations passed",
+        "16 of 16"
+      ],
+      [
+        "Outputs safe in",
+        "0.120 to 0.236 ms"
+      ],
+      [
+        "Scans, one every 10 ms",
+        "484,082"
+      ],
+      [
+        "Late scans",
+        "0"
+      ]
+    ],
+    "lines": [
+      "A soak test started Sat 12 Dec at 9:36 pm EST with both CPUs of the QNX virtual machine busy. Every 5 minutes it terminates the runtime.",
+      "A termination passes when the outputs go safe, the belt stays stopped until Start, and the line runs again after Start.",
+      "The board shows the last numbers written down, not live ones."
+    ]
+  }
+}

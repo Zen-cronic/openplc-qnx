@@ -8,10 +8,14 @@ const play = document.getElementById('floor-play'), note = document.getElementBy
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const big = matchMedia('(min-width: 721px) and (pointer: fine)');
 // t=28: Conveyor 1's recording reaches the termination about 6 s after the floor appears. As a background it plays at
-// half speed.
-const SRC = `floor/?embed=1&tour=0&t=28&bake=24,2048${hero === 'bg' ? '&rate=0.5' : ''}`;
-// The page shows its own words, so the frame shows only the 3D picture and Conveyor 1's name on it
-const BARE = '#plant3d > :not(#view):not(.no3d):not(#mtags) { display: none !important; } #mtags .mtag:not([data-part="line"]) { display: none !important; } #mtags .mtag[data-part="line"] h2 { background: #0E1116 !important; color: #FFFFFF !important; }';
+// half speed. On a wide screen it holds a fixed view with the four stations named under it (&frame=hero).
+const SRC = `floor/?embed=1&tour=0&t=28&bake=24,2048${hero === 'bg' ? `&rate=0.5${matchMedia('(min-width: 721px)').matches ? '&frame=hero' : ''}` : ''}`;
+// The background keeps the four station plates alongside Conveyor 1. The centred version keeps its single plate.
+const BARE = `
+  #plant3d > :not(#view):not(.no3d):not(#mtags) { display: none !important; }
+  #mtags .mtag:not([data-part="line"])${hero === 'bg' ? ':not([data-station])' : ''} { display: none !important; }
+  #plant3d:not([data-frame="hero"]) #mtags .mtag[data-part="line"] h2 { background: var(--ink); color: var(--on-info); }
+`;
 let frame = null, drawn = false, inView = false;
 
 function webgl() {
@@ -38,8 +42,11 @@ function follow() {
   new MutationObserver(show).observe(w, { childList: true, characterData: true, subtree: true });
   // The label on the floor names the machine only. Its state is beside the floor, in the page's own words.
   const name = () => { const h = d.querySelector('#mtags .mtag[data-part="line"] h2'); if (h && h.textContent !== 'Conveyor 1') h.textContent = 'Conveyor 1'; };
-  new MutationObserver(name).observe(d.getElementById('mtags'), { childList: true, characterData: true, subtree: true });
-  name(); show();
+  if (hero !== 'bg') {
+    new MutationObserver(name).observe(d.getElementById('mtags'), { childList: true, characterData: true, subtree: true });
+    name();
+  }
+  show();
 }
 function load(asked) {
   if (frame) return;
@@ -57,6 +64,8 @@ addEventListener('message', e => {
 });
 
 if (hero !== 'ladder') {
+  const records = () => import('./stations.js').then(m => m.showStations()).catch(e => console.warn(e.message));
+  if (document.readyState === 'complete') records(); else addEventListener('load', records, { once: true });
   new IntersectionObserver(([e]) => { inView = e.isIntersecting; tell(); }, { rootMargin: '100px' }).observe(stage);
   // "Pause all motion" in the footer sets .still on the page
   let paused = root.classList.contains('still');
