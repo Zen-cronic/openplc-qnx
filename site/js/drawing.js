@@ -57,7 +57,7 @@ export function createDrawing(root, line, compact = false) {
   return {
     draw(now, dt, still) {
       slats.setAttribute('transform', `translate(${(line.pos % 25).toFixed(2)} 0)`);
-      if (motorWas !== line.motor) { motorWas = line.motor; motor.setAttribute('fill', line.motor ? 'var(--power)' : 'var(--sheet)'); mText.style.fill = line.motor ? 'var(--white)' : 'var(--ink)'; }
+      if (motorWas !== line.motor) { motorWas = line.motor; motor.setAttribute('fill', line.motor ? 'var(--power)' : 'var(--sheet)'); mText.style.fill = line.motor ? 'var(--on-power)' : 'var(--ink)'; }
       if (gateWas !== line.gate) { gateWas = line.gate; arm.setAttribute('fill', line.gate ? 'var(--power)' : 'var(--sheet)'); }
       const want = line.gate ? 46 : 0, d = 46 * dt / 90;
       angle = still ? want : want > angle ? Math.min(want, angle + d) : Math.max(want, angle - d);

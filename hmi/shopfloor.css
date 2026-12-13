@@ -18,6 +18,23 @@ html[data-palette="b2"] :is(#card, #overview, #record, .top) {
   --f-display: "Saira Semi Condensed", "Barlow Semi Condensed", sans-serif; --f-text: "Literata", "B612", serif; --f-num: "Martian Mono", "B612", monospace;
 }
 
+/* B2: the title plate takes the night ink (its tokens are set on .top, but the words would inherit the day ink from
+   #plant3d), and the machine labels are white sleeves printed in the number face in near-black. The sleeves keep their
+   print in every state except Conveyor 1's stopped and waiting fills, which carry their own words colour. */
+html[data-palette="b2"] #plant3d .top { color: var(--ink); }
+html[data-palette="b2"] .mtag:not([data-open]) .mtag-name { color: var(--on-sleeve); font-family: var(--f-num); font-stretch: 87.5%; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; }
+html[data-palette="b2"] .mtag[data-part="line"]:not([data-open]) .mtag-name { font-weight: 700; }
+html[data-palette="b2"] .mtag[data-part="line"][data-level="alarm"] .mtag-name { background: var(--alarm); color: var(--on-alarm); }
+html[data-palette="b2"] .mtag[data-part="line"][data-level="info"] .mtag-name { background: var(--info); color: var(--on-info); }
+html[data-palette="b2"] .mtag[data-part="line"][data-level="warn"] .mtag-name { background: var(--warn); color: var(--on-warn); }
+html[data-palette="b2"] #plant3d.floor[data-embed] .mtag:not([data-part="line"]):not([data-open]) .mtag-name { color: inherit; }
+html[data-palette="b2"] #plant3d[data-interactive][data-layout="tall"] :is(.machine-tags, .station-tags) .mtag:not([data-open]) .mtag-name { color: var(--on-sleeve); }
+html[data-palette="b2"] .station-leaders { stroke: var(--wire); }
+/* The four station sleeves share one row, and on a phone every label sits in a two-column list, so those keep the
+   narrower display face in sentence case */
+html[data-palette="b2"] :is(.station-tags, #plant3d[data-layout="tall"] .machine-tags, #plant3d[data-layout="tall"] .mtag[data-part="line"]) .mtag:not([data-open]) .mtag-name,
+html[data-palette="b2"] #plant3d[data-layout="tall"] .mtag[data-part="line"]:not([data-open]) .mtag-name { font-family: var(--f-display); font-stretch: normal; text-transform: none; letter-spacing: 0; }
+
 /* Conveyor 1's status says whose it is, and shows when the camera is on the line. */
 .floor .status-of { padding: calc(12 * var(--u)) calc(28 * var(--u)) 0; font: 600 calc(30 * var(--u))/1.1 var(--f-display); color: var(--muted); background: var(--panel); }
 .floor .status h1 { margin-top: calc(10 * var(--u)); }
@@ -152,3 +169,11 @@ html[data-palette="b2"] :is(#card, #overview, #record, .top) {
 @media (max-width: 920px) {
   .station-tags { width: 94vw; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+/* B2 hangs Conveyor 1's sleeve to the right of its wire on the 3D floor. In the phone list it has no wire. */
+html[data-palette="b2"] #plant3d.floor[data-interactive][data-layout="tall"][data-view] .mtag[data-part="line"]:not([data-open]) { translate: none; }
+/* B2 on the landing page's fixed hero view: the controller's sleeve that carries the pool of work light is hidden there,
+   so the pool hangs from the view itself, over Conveyor 1 and the four stations in front of it. */
+html[data-palette="b2"] #plant3d[data-frame="hero"]::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse 36% 50% at 60% 54%, rgb(18 17 16 / 0.04) 42%, rgb(18 17 16 / 0.34) 74%, rgb(18 17 16 / 0.6) 100%); }
+html[data-palette="b2"] #plant3d.floor[data-embed][data-layout="tall"]:not([data-frame="hero"])::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse 48% 34% at 46% 62%, rgb(18 17 16 / 0.04) 40%, rgb(18 17 16 / 0.34) 74%, rgb(18 17 16 / 0.6) 100%); }

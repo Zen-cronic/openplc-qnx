@@ -22,6 +22,7 @@ sed -e 's#"./vendor/three/three.module.js"#"../vendor/three/three.module.js"#' \
     -e '/<script src="mock.js"><\/script>/d' \
     -e 's#<a class="button" href="./">Open the operator screen</a>##' \
     -e 's#The operator screen shows conveyor 1 without it.#The rest of the page works without it.#' \
+    -e 's#<link rel="icon" href="data:,">#<link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="../apple-touch-icon.png">#' \
     hmi/shopfloor.html > "$out/index.html"
 grep -q '../vendor/three/three.module.js' "$out/index.html" || { echo "import map not rewritten" >&2; exit 1; }
 grep -q 'mock.js' "$out/index.html" && { echo "mock.js still loaded" >&2; exit 1; }

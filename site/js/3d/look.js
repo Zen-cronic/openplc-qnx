@@ -104,7 +104,8 @@ export function createView(renderer, env, layer, { half, reach, maps, normalBias
       materials.add(material);
       return material;
     };
-    const kit = makeKit(std, { ...T, lamp: T.power });
+    // The floor's kit also reads these finishes. They are the floor's own values (the #plant3d tokens in shopfloor.css).
+    const kit = makeKit(std, { white: '#FFFFFF', lensOff: '#3A4042', beam: '#F4F6F5', beltLight: 'rgb(255 255 255 / 0.028)', beltDark: 'rgb(0 0 0 / 0.05)', warn: T.yellow, ...T, lamp: T.power });
     const M = makeMaterials(std);
     const signal = color => std(color, 0.3, 0, 0.35, { emissive: color, emissiveIntensity: 0.24 });
 

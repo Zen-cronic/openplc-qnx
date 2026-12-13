@@ -72,7 +72,7 @@
 .tag-3d[data-below]::after { top: auto; bottom: calc(100% + 1px); }
 .tag-3d:empty { display: none; }
 :is([data-3d="line"], [data-3d="bench"]) .tag-3d { padding: 0.25em 0.28em 0.2em; line-height: 1.18; }
-.tag-3d[data-stop] { border: 2px solid var(--red); }
+.tag-3d[data-stop] { border: 2px solid var(--red-line); }
 .tag-3d[data-wait] { border: 2px solid var(--yellow); }
 .tag-3d[data-edge] {
   --edge-x: 50%; --edge-y: 50%;

@@ -14,7 +14,7 @@ function fit(canvas) {
 
 // Every termination is a block. Blocks drop in one after another and stack where their time falls.
 export function createTimes(canvas) {
-  const C = { fg: css('--ink'), dim: css('--muted'), line: css('--rule'), you: css('--power'), red: css('--red'), ink: css('--ink'), ground: css('--sheet'), spare: css('--sheet-2'), onYou: css('--white') };
+  const C = { fg: css('--ink'), dim: css('--muted'), line: css('--rule'), you: css('--power'), red: css('--red'), ink: css('--ink'), ground: css('--sheet'), spare: css('--sheet-2'), onYou: css('--on-power') };
   const N = TERMINATIONS_MS.length, order = TERMINATIONS_MS.map((_, i) => (i * 83) % N);   // drop order: spread over the range
   const rank = []; order.forEach((i, k) => { rank[i] = k; });
   let yours = -1;   // the time the visitor's last termination showed
