@@ -58,7 +58,7 @@ struct plc_ocb {
 };
 
 #define TICK_PRIO 60
-#define RESMGR_PRIO 49    /* above OpenPLC's scan task (48), so a close never waits behind other work */
+#define RESMGR_PRIO 49    /* its own priority; QNX serves each message at the sender's (FACTS F28) */
 #define SPEED_WIN 100   /* ms of encoder history for the speed estimate */
 
 static struct line_state *s;
