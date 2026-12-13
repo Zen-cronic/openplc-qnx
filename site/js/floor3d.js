@@ -11,6 +11,14 @@ const big = matchMedia('(min-width: 721px) and (pointer: fine)');
 const film = new URLSearchParams(location.search).get('film') === '1';
 // On a wide screen the headline covers the left of the floor, so the plant draws its resting view this far right
 const SHIFT = hero === 'bg' ? 0.17 : 0;
+// and the plant fits its resting view into the part of the floor right of the headline's longest line
+function headlineReach() {
+  const text = document.querySelector('.hero-text'), range = document.createRange();
+  if (hero !== 'bg' || !text) return 0;
+  let right = 0;
+  for (const el of text.children) { range.selectNodeContents(el); right = Math.max(right, range.getBoundingClientRect().right); }
+  return Math.max(0, right - stage.getBoundingClientRect().left);
+}
 let plant = null, host = null, asked = false;
 
 function webgl() {
@@ -36,7 +44,7 @@ async function load(byHand) {
   try {
     const { mount } = await import('../plant/plant.js');
     plant = await mount(host, {
-      headline: hero === 'bg' ? false : undefined, status: false, note: false, shift: SHIFT, frame: 'hero', film,
+      headline: hero === 'bg' ? false : undefined, status: false, note: false, shift: SHIFT, clear: headlineReach, frame: 'hero', film,
       still: still(), play: byHand, lineHref: '#line', onC1: follow,
       onReady: () => { stage.dataset.live = ''; },
     });

@@ -318,7 +318,7 @@ export function App({ data, replay, programs, opts }) {
         onPointerMissed={() => { if (selected) { setTouring(false); clear(); } }}>
         <Clock replay={replay} playing={playing} onC1={onC1} />
         <Plant onPick={userPick} />
-        <CameraRig view={view} layout={layout} reduced={reduced} shift={opts.shift ?? 0} frame={opts.frame}
+        <CameraRig view={view} layout={layout} reduced={reduced} shift={opts.shift ?? 0} frame={opts.frame} clear={opts.clear}
           look={look} resetKey={resetKey} zoom={engaged || coarse} apiRef={rig} />
         <Projector tags={tags} leader={leader} cardRef={cardRef} layout={layout} />
       </Canvas>

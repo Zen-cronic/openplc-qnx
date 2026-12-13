@@ -6,15 +6,22 @@ import { OrbitControls } from '@react-three/drei/core/OrbitControls.js';
 import { byId, PLANT } from './layout.js';
 import { world } from './world.js';
 import { ease } from './geo.js';
+import { fitHero, CLEAR } from './hero.js';
 
 export const REST = {
   wide: { pos: [-2.7, 11.2, 19.4], target: [1.3, 0.2, 1.0], fov: 40 },
   tall: { pos: [0.6, 30, 23], target: [0.4, 0, -0.6], fov: 56 },
-  // The landing page's first screen: lower and nearer, so Conveyor 1 and its stations fill the frame beside the headline
+  // The landing page's first screen: the angle only. On a wide screen fitHero sets the distance and the sideways
+  // place from the canvas, so Conveyor 1, its stations and the palletizing robot sit beside the headline.
   hero: { pos: [-2.2, 8.4, 15.6], target: [1.0, 0.3, 2.8], fov: 40 },
   heroTall: { pos: [0.4, 15.5, 16.5], target: [0.2, 0, 2.2], fov: 50 },
 };
-export const restOf = (layout, frame) => (frame === 'hero' ? (layout === 'wide' ? REST.hero : REST.heroTall) : REST[layout]);
+// fit: { w, h, shift, clear } for the landing page's wide view, where clear is the headline's reach into the canvas in pixels
+export function restOf(layout, frame, fit) {
+  if (frame !== 'hero') return REST[layout];
+  if (layout !== 'wide') return REST.heroTall;
+  return fit?.w && fit?.h ? fitHero(REST.hero, fit.w, fit.h, fit.shift, fit.clear ?? CLEAR * fit.w) : REST.hero;
+}
 // The view that frames one machine. The card takes the right side on a wide screen, so the machine sits left of centre.
 export function viewOf(id, layout, camera) {
   const m = byId.get(id);
@@ -44,7 +51,7 @@ function keepInside(pos, target) {
   pos.x = clampV(pos.x, -LIMIT.cam.x, LIMIT.cam.x); pos.z = clampV(pos.z, LIMIT.cam.zMin, LIMIT.cam.zMax); pos.y = Math.max(LIMIT.cam.yMin, pos.y);
 }
 
-export function CameraRig({ view, layout, reduced, onSettle, shift = 0, frame, look, resetKey = 0, zoom = false, apiRef }) {
+export function CameraRig({ view, layout, reduced, onSettle, shift = 0, frame, clear, look, resetKey = 0, zoom = false, apiRef }) {
   const { camera, invalidate, size } = useThree();
   // On the landing page the headline covers the left of the floor, so the resting view is drawn shifted right by
   // this share of the width. With a machine open, the card takes the right side, so the shift eases to two thirds and
@@ -62,10 +69,19 @@ export function CameraRig({ view, layout, reduced, onSettle, shift = 0, frame, l
       if (done !== goal) invalidate();
     }
   });
-  const controls = useRef(), flight = useRef(null);
+  const controls = useRef(), flight = useRef(null), placed = useRef(false);
+  const rest = () => restOf(layout, frame, { w: size.width, h: size.height, shift, clear: clear?.() });
+  const jump = goal => {
+    camera.position.set(...goal.pos); camera.fov = goal.fov; camera.updateProjectionMatrix();
+    controls.current?.target.set(...goal.target); controls.current?.update(); camera.lookAt(...goal.target);
+    flight.current = null; invalidate();
+  };
   useEffect(() => {
-    const goal = view === 'floor' ? restOf(layout, frame) : viewOf(view, layout, camera);
+    const goal = view === 'floor' ? rest() : viewOf(view, layout, camera);
     const from = { pos: camera.position.clone(), target: controls.current?.target.clone() ?? new THREE.Vector3(...goal.target) };
+    // The first view is placed, never flown to, so the floor doesn't move as it appears
+    const first = !placed.current; placed.current = true;
+    if (first) { jump(goal); onSettle?.(); return; }
     if (reduced || !controls.current) {
       camera.position.set(...goal.pos); camera.fov = goal.fov; camera.updateProjectionMatrix();
       controls.current?.target.set(...goal.target); controls.current?.update(); camera.lookAt(...goal.target);
@@ -74,6 +90,11 @@ export function CameraRig({ view, layout, reduced, onSettle, shift = 0, frame, l
     flight.current = { from, to: { pos: new THREE.Vector3(...goal.pos), target: new THREE.Vector3(...goal.target) }, fov0: camera.fov, fov1: goal.fov, t: 0, ms: 950 };
     invalidate();
   }, [view, layout, reduced, resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // When the canvas changes size, the resting view is placed again to fit it, unless the reader has moved the view
+  useEffect(() => {
+    if (!placed.current || view !== 'floor' || frame !== 'hero' || flight.current || world.userMoved) return;
+    jump(rest());
+  }, [size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
   // A short eased move from where the camera is, or a jump under reduced motion
   const moveTo = (pos, target, ms = 280) => {
     keepInside(pos, target);
