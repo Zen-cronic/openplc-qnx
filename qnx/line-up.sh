@@ -7,6 +7,7 @@
 #   PLANT_ONLY=1                       start lineplant alone: no runtime, so jog= and swing= work (calibration)
 #   SUPERVISOR=0                       run plc_main without linesup
 #   QNX_SAFE_ON_CLOSE=0, QNX_IO_DEVCTL=0   passed to the line, as in qnx/demo-sim.sh (default 1 each)
+#   MODBUS=1                           also run OpenPLC's Modbus TCP server (port 5020; qnx/modbus.sh deploy first)
 #   LINEPLANT=<path>                   start this lineplant (in the line's folder) instead of bin/lineplant
 #   PLANT_OVERRIDE=sim|pi|bench        give lineplant PLANT=..., over the target's line.conf
 #                                      (qnx/demo-pi.sh DRY=1 PLANT=bench uses both on the VM)
@@ -37,6 +38,9 @@ start)
     r "test -f programs/libplc_$PROG.so" || { echo "no programs/libplc_$PROG.so on $T: run qnx/deploy.sh first"; exit 1; }
     r "$STOP; rm -f /dev/shmem/openplc_line
 printf 'conveyor,./plugins/libconveyor_plugin.so,1,1,./plugins/conveyor.json,\n' > plugins.conf; echo '{}' > plugins/conveyor.json
+if [ '${MODBUS:-0}' = 1 ]; then sed 's/\"host\": \"[^\"]*\"/\"host\": \"$BIND\"/' config/modbus_slave.json > run/modbus_slave.json
+  printf 'modbus_slave,./core/src/drivers/plugins/python/modbus_slave/simple_modbus.py,1,0,./run/modbus_slave.json,./venvs/modbus_slave\n' >> plugins.conf; fi
+export PYTHONHOME=$D PYTHONDONTWRITEBYTECODE=1
 rm -f build/libplc_*.so; cp programs/libplc_$PROG.so build/
 export LD_LIBRARY_PATH=$D/lib
 export QNX_SAFE_ON_CLOSE=${QNX_SAFE_ON_CLOSE:-1} QNX_IO_DEVCTL=${QNX_IO_DEVCTL:-1}

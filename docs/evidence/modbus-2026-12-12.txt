@@ -1,0 +1,116 @@
+OpenPLC's own Modbus TCP server on QNX 8.0 (QEMU x86_64, spikes VM 192.168.122.118), 2026-12-12, US Eastern (EST)
+What: upstream OpenPLC Runtime v4.4.0's modbus_slave Python plugin (simple_modbus.py, pymodbus 3.11.2),
+loaded by plc_main's embedded Python 3.13 (the SDP's libpython3.13), serving the line's I/O on TCP 5020
+over io-sock, QNX OS 8.0's network stack. The plugin and its tests are upstream's, unchanged. Modbus is not
+new; what is new here is that it runs inside the runtime on QNX.
+What is on the target and where it came from: qnx/python/SOURCE.md (pins and sha256 in
+qnx/python/requirements-target.txt). Nothing installed on the host or written into the SDP.
+How to run: qnx/modbus.sh deploy; qnx/modbus.sh tests; MODBUS=1 qnx/line-up.sh start gate_position;
+qnx/modbus.sh read "" --watch 12
+
+1. Upstream's Modbus pytest on QNX (qnx/modbus.sh tests, 20:31 EST; QNX's python3.13 binary from the SDP,
+   pytest 8.3.5, upstream's pytest.ini; each folder in its own session)
+   == tests/pytest/test_modbus_exposure_fit.py
+   ============================== 26 passed in 0.33s ==============================
+   == tests/pytest/modbus_slave
+   FAILED tests/pytest/modbus_slave/test_openplc_input_registers_datablock.py::test_datablock_invalid_sba
+   FAILED tests/pytest/modbus_slave/test_openplc_input_registers_datablock.py::test_read_zero_length
+   ========================= 2 failed, 16 passed in 0.20s =========================
+   == core/src/drivers/plugins/python/modbus_slave
+   FAILED core/src/drivers/plugins/python/modbus_slave/test_openplc_input_registers_datablock.py::test_datablock_invalid_sba
+   FAILED core/src/drivers/plugins/python/modbus_slave/test_openplc_input_registers_datablock.py::test_read_zero_length
+   ========================= 2 failed, 27 passed in 0.24s =========================
+   Total 69 of 73. The two failures are the same two tests in both copies of the plugin's suite:
+     test_datablock_invalid_sba  expects a "Warning" printed when the runtime args are invalid; none is printed
+     test_read_zero_length       AttributeError: the test's FakeRuntimeArgs has no image_lock, which the plugin
+                                 now takes on every read (the test's mock is older than the code)
+   Upstream's own CI runs tests/pytest but ignores tests/pytest/modbus_slave ("They are red on `development`
+   today: 48 failures and 10 collection errors across tests/pytest/plugins, modbus_master and modbus_slave",
+   .github/workflows/tests.yml at v4.4.0). test_modbus_exposure_fit.py is in the part upstream's CI gates on:
+   26 of 26 on QNX. I have not run these on Linux to compare (no host installs in this packet).
+
+2. The server in the running line (demo-sim with MODBUS=1, 20:32-20:33 EST, on the least-privilege build)
+   plc_main.log:  [MODBUS_SLAVE] Server listening on 192.168.122.118:5020
+   netstat:       tcp4  192.168.122.118.5020  LISTEN     (the VM's own address, as the operator screen)
+   pidin:         plc_main uid 1100 (plc): the server runs inside the non-root runtime; 5020 needs no privilege
+   demo-sim:      ALL BEATS PASS (13 checks, including the termination, the hold until Start and the restart)
+   A host client (qnx/tools/modbus_read.py, standard library, function codes 1 and 2 only, never writes)
+   reading coils 0-1 (motor, gate) and discrete inputs 0-2 (arrival beam, gate beam, run) every 20 ms while
+   boxes were placed, with the operator screen's /api/state beside each change:
+     20:33:30 Modbus TCP 192.168.122.118:5020  motor=1  gate=1  arrival=1  gate_beam=0  run=1
+     20:33:30 +  0.040s  gate 1->0   [line: belt.running=True gate.cmd=home]
+     20:33:30 +  0.195s  arrival 1->0   [line: belt.running=True gate.cmd=home]
+     20:33:32 +  2.255s  gate 0->1, gate_beam 0->1   [line: belt.running=True gate.cmd=divert]
+     20:33:32 +  2.277s  gate_beam 1->0   [line: belt.running=True gate.cmd=divert]
+     20:33:33 +  2.477s  gate 1->0   [line: belt.running=True gate.cmd=home]
+     20:33:33 +  2.608s  arrival 0->1   [line: belt.running=True gate.cmd=home]
+     20:33:33 +  2.808s  arrival 1->0   [line: belt.running=True gate.cmd=home]
+     20:33:35 +  4.856s  gate_beam 0->1   [line: belt.running=True gate.cmd=home]
+     20:33:35 +  4.879s  gate 0->1, gate_beam 1->0   [line: belt.running=True gate.cmd=divert]
+     20:33:35 +  5.077s  gate 1->0   [line: belt.running=True gate.cmd=home]
+     20:33:35 +  5.231s  arrival 0->1   [line: belt.running=True gate.cmd=home]
+     20:33:36 +  5.429s  arrival 1->0   [line: belt.running=True gate.cmd=home]
+     20:33:38 +  7.472s  gate_beam 0->1   [line: belt.running=True gate.cmd=home]
+     20:33:38 +  7.495s  gate 0->1, gate_beam 1->0   [line: belt.running=True gate.cmd=divert]
+     20:33:38 +  7.696s  gate 1->0   [line: belt.running=True gate.cmd=home]
+     20:33:38 +  7.831s  arrival 0->1   [line: belt.running=True gate.cmd=home]
+     20:33:38 +  8.032s  arrival 1->0   [line: belt.running=True gate.cmd=home]
+     20:33:40 + 10.093s  gate 0->1, gate_beam 0->1   [line: belt.running=True gate.cmd=divert]
+     20:33:40 + 10.118s  gate_beam 1->0   [line: belt.running=True gate.cmd=divert]
+     20:33:41 + 10.300s  gate 1->0   [line: belt.running=True gate.cmd=home]
+     541 reads in 12 s, 20 changes seen, 0 reads without an answer
+   The gate coil goes to 1 for about 200 ms on each divert, as gate.cmd on the operator screen does.
+   The plugin reconnects after a termination: OpenPLC restarts it with the runtime (section 4 counts the
+   client's reads without an answer, all during a program restart).
+
+3. Does it slow the scan? Scan timing with the server off and on, polled at several rates
+   qnx/scan-under-load.sh, RUN_S=120, every VM CPU busy (cpuload at SCHED_RR 9), 10 ms scan period.
+   "late" = started more than 1.5 times the period after the one before (the operator screen's count).
+   The laptop under the VM was busy with other work during both sets (host load average in the log).
+
+   Set 2, 20:15-20:31 EST (build/modbus-matrix2.log; the client's reads counted to the end):
+     off            host load 12.62  late scans (more than 1.5x the period after the one before) 0 of 12350; scan period min 7.251 ms, max 12.757 ms, avg 9.999 ms; start latency vs schedule min 0.153 ms, max 2.97 ms; scan work max 0.535 ms
+                    watchdog stops (sup.log 'Scan stalled'): 0
+     on-noclient    host load 8.94   late scans (more than 1.5x the period after the one before) 0 of 12348; scan period min 6.926 ms, max 13.076 ms, avg 10 ms; start latency vs schedule min 0.985 ms, max 4.15 ms; scan work max 0.687 ms
+                    watchdog stops (sup.log 'Scan stalled'): 0
+     on-1000ms      host load 5.65   late scans (more than 1.5x the period after the one before) 0 of 12349; scan period min 7.869 ms, max 12.106 ms, avg 9.999 ms; start latency vs schedule min 0.842 ms, max 3.077 ms; scan work max 0.059 ms
+                    client: 132 reads in 133 s, 0 changes seen, 1 reads without an answer
+                    watchdog stops (sup.log 'Scan stalled'): 0
+     on-100ms       host load 5.33   late scans (more than 1.5x the period after the one before) 2 of 12356; scan period min 3.242 ms, max 16.802 ms, avg 9.999 ms; start latency vs schedule min 0.667 ms, max 7.579 ms; scan work max 0.168 ms
+                    client: 1276 reads in 132 s, 2 changes seen, 2 reads without an answer
+                    watchdog stops (sup.log 'Scan stalled'): 0
+     on-20ms        host load 12.92  late scans (more than 1.5x the period after the one before) 0 of 12351; scan period min 8.91 ms, max 11.087 ms, avg 10 ms; start latency vs schedule min 0.781 ms, max 1.952 ms; scan work max 0.084 ms
+                    client: 6103 reads in 132 s, 2 changes seen, 1 reads without an answer
+                    watchdog stops (sup.log 'Scan stalled'): 0
+     off-again      host load 6.70   late scans (more than 1.5x the period after the one before) 0 of 12347; scan period min 6.675 ms, max 13.328 ms, avg 10 ms; start latency vs schedule min 0.236 ms, max 3.63 ms; scan work max 0.028 ms
+                    watchdog stops (sup.log 'Scan stalled'): 0
+     on-20ms-again  host load 5.52   late scans (more than 1.5x the period after the one before) 0 of 12348; scan period min 8.996 ms, max 11.004 ms, avg 10 ms; start latency vs schedule min 0.346 ms, max 1.415 ms; scan work max 0.095 ms
+                    client: 6216 reads in 132 s, 2 changes seen, 1 reads without an answer
+                    watchdog stops (sup.log 'Scan stalled'): 0
+
+   Set 1, 19:57-20:08 EST (build/modbus-matrix.log; the client's own count was lost, see note):
+     off            late scans (more than 1.5x the period after the one before) 8 of 12370; scan period min 2.236 ms, max 20.775 ms, avg 9.999 ms; start latency vs schedule min 0.89 ms, max 11.844 ms
+     on-noclient    late scans (more than 1.5x the period after the one before) 23 of 12370; scan period min 1.922 ms, max 22.428 ms, avg 9.999 ms; start latency vs schedule min 0.578 ms, max 16.651 ms
+     on-1000ms      late scans (more than 1.5x the period after the one before) 1 of 12351; scan period min 4.948 ms, max 15.24 ms, avg 9.999 ms; start latency vs schedule min 0.818 ms, max 6.133 ms
+     on-100ms       late scans (more than 1.5x the period after the one before) 0 of 12352; scan period min 7.346 ms, max 12.69 ms, avg 10 ms; start latency vs schedule min 0.519 ms, max 3.289 ms
+     on-20ms        late scans (more than 1.5x the period after the one before) 0 of 12347; scan period min 7.986 ms, max 12.021 ms, avg 10 ms; start latency vs schedule min 0.689 ms, max 2.754 ms
+     Host load average 19 to 25 during set 1. Note: in set 1 the client's output was buffered and lost when it
+     was stopped, so its reads are not counted; fixed (modbus_read.py now flushes each line and prints its
+     totals on SIGTERM) before set 2.
+
+   And one earlier run that went badly, 19:51-19:58 EST (build/scan-modbus.console), polled every 20 ms:
+     load (180 s): 733 late of 18,286; scan period 0.022 to 47.217 ms; start latency max 37.955 ms; scan work
+                   max 6.615 ms; OpenPLC's overrun counter 83
+     idle (180 s): the supervisor's watchdog stopped the runtime once ("Scan stalled 57 ms. Runtime stopped",
+                   19:55:38) and the line held until Start, as designed; the client then had 325 reads
+                   without an answer in 420 s
+     Host load was not recorded for that run.
+
+   Reading: in 12 runs over 33 minutes, with and without the server and at every poll rate, late scans were
+   0 to 23 of about 12,350 and did not follow the poll rate (the most, 23, came with the server on and no
+   client at all, as did the worst start latency, 16.7 ms). The 19:51 run is not explained
+   and did not come back. The plugin takes the runtime's buffer mutex for each read and holds it while
+   Python copies the values (simple_modbus.py at v4.4.0, getValues, lines 219-243), so a long Python pause
+   (the GIL, a garbage collection) could hold up a scan; that is my reading of the code, not something I
+   measured. The soak reads the server every 10 s and logs every late scan
+   (qnx/soak.py). On the Pi, with no laptop under it, measure again.

@@ -4,6 +4,7 @@
 #   NO_DEPLOY=1      skip the build and copy (use what is on the target)
 #   BUILD_RUNG=1     rebuild gate_position through the Editor CLI in beat 2
 #   SUPERVISOR=0     run plc_main without linesup (beats 3 and 4 are skipped)
+#   MODBUS=1         also run OpenPLC's Modbus TCP server in the runtime (qnx/modbus.sh deploy first)
 #   KEEP=1           leave the line running at the end (for the HMI)
 #   QNX_IO_DEVCTL=0      the runtime swaps I/O through the shared block, not devctl on /dev/plc
 #   QNX_SAFE_ON_CLOSE=0  lineplant leaves the outputs alone when the runtime's /dev/plc link closes
@@ -94,6 +95,9 @@ DEVCTL=${QNX_IO_DEVCTL:-1}; SAFE_ON_CLOSE=${QNX_SAFE_ON_CLOSE:-1}
 say "I/O through devctl on /dev/plc: QNX_IO_DEVCTL=$DEVCTL; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=$SAFE_ON_CLOSE"
 r "slay -f hmi-server linesup plc_main lineplant 2>/dev/null; sleep 0.5; rm -f /dev/shmem/openplc_line
 printf 'conveyor,./plugins/libconveyor_plugin.so,1,1,./plugins/conveyor.json,\n' > plugins.conf; echo '{}' > plugins/conveyor.json
+if [ '${MODBUS:-0}' = 1 ]; then sed 's/\"host\": \"[^\"]*\"/\"host\": \"$IP\"/' config/modbus_slave.json > run/modbus_slave.json
+  printf 'modbus_slave,./core/src/drivers/plugins/python/modbus_slave/simple_modbus.py,1,0,./run/modbus_slave.json,./venvs/modbus_slave\n' >> plugins.conf; fi
+export PYTHONHOME=/data/plc PYTHONDONTWRITEBYTECODE=1
 rm -f build/libplc_*.so; cp programs/libplc_gate_time.so build/; rm -f plc_main.log plant.log sup.log hmi.log
 export LD_LIBRARY_PATH=/data/plc/lib
 export QNX_IO_DEVCTL=$DEVCTL QNX_SAFE_ON_CLOSE=$SAFE_ON_CLOSE
