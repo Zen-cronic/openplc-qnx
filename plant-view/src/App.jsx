@@ -1,0 +1,317 @@
+// The plant view: one canvas and the DOM around it (headline, tags, card, overview, paper records).
+import * as THREE from 'three';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { MACHINES, byId } from './layout.js';
+import { world } from './world.js';
+import { C } from './mats.js';
+import { Plant } from './Plant.jsx';
+import { CameraRig, restOf } from './Camera.jsx';
+import { buildItems, hoverLine } from './cards.js';
+
+// Conveyor 1, its four stations, the ten recorded machines and the controller, then the whole floor (the floor view's order)
+// Conveyor 1's state in the same words as the page beside it
+const stateWord = ({ level, word }) => (level === 'alarm' ? 'Outputs off' : level === 'info' ? 'Waiting for Start' : level === 'warn' ? word : 'Running');
+const TOUR = ['line', 'modbus', 'access', 'trace', 'soak', 'garage', 'sorting', 'semaforo', 'packaging', 'tank', 'inspection', 'centrifuge', 'conveyor', 'startup', 'elevator', 'controller'];
+const TOUR_MS = 6500;
+const COUNTS = (() => {
+  const machines = MACHINES.filter(m => !m.station && m.id !== 'controller');
+  return { machines: machines.length, recorded: MACHINES.filter(m => m.group === 'recorded').length + 1 };
+})();
+
+// The clock and Conveyor 1's view, advanced once per frame before every part reads them
+function Clock({ replay, playing, onC1 }) {
+  const last = useRef('');
+  useFrame((_, delta) => {
+    world.dt = playing ? Math.min(delta, 0.1) : 0;
+    world.t += world.dt;
+    world.playing = playing;
+    if (replay) world.c1 = replay.at(world.c1Offset + world.t * 1000);
+    // Tell the page when Conveyor 1's motor, gate or state changes, so its own readout can follow
+    const v = world.c1;
+    if (v && onC1) { const s = { motor: !!v.frame[2], gate: !!v.frame[3], level: v.words.level, word: v.words.word }, k = `${s.motor}${s.gate}${s.level}`; if (k !== last.current) { last.current = k; onC1(s); } }
+  }, -1);
+  return null;
+}
+// Tags and the leader line follow their machines on screen. Writes styles directly, no React render.
+function Projector({ tags, leader, cardRef, layout }) {
+  const { camera, size } = useThree();
+  const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    for (const [id, node] of tags.current) {
+      const a = world.anchors.get(id); if (!a || !node) continue;
+      v.copy(a).project(camera);
+      const behind = v.z > 1, x = (v.x * 0.5 + 0.5) * size.width, y = (-v.y * 0.5 + 0.5) * size.height;
+      node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      node.dataset.off = behind || x < -40 || x > size.width + 40 ? '1' : '';
+      const hov = world.hover === id ? '1' : '';
+      if (node.dataset.hover !== hov) node.dataset.hover = hov;
+      if (id === world.selected && leader.current) {
+        const line = leader.current, card = cardRef.current;
+        if (card && layout === 'wide' && !behind) {
+          const r = card.getBoundingClientRect(), host = card.offsetParent.getBoundingClientRect();
+          const cx = Math.min(Math.max(x, r.left - host.left), r.right - host.left), cy = Math.min(Math.max(y, r.top - host.top), r.bottom - host.top);
+          line.setAttribute('x1', x); line.setAttribute('y1', y); line.setAttribute('x2', cx); line.setAttribute('y2', cy);
+          line.style.visibility = 'visible';
+        } else line.style.visibility = 'hidden';
+      }
+    }
+  });
+  return null;
+}
+
+function Pill({ row, pills }) {
+  if (!row.status) return null;
+  return <span className="pl-pill" data-status={row.status}>{pills[row.status]} {row.date}</span>;
+}
+
+function Card({ item, data, onClose, onRecord, zoomed, onZoom, cardRef, c1, lineHref }) {
+  const head = useRef();
+  useEffect(() => { head.current?.focus({ preventScroll: true }); }, [item.id]);
+  const action = item.action === 'github' && item.records?.[0]
+    ? <a className="pl-btn pl-primary" href={data.repo + data.records[item.records[0]].file}>Open the record on GitHub</a>
+    : item.action === 'try' ? <a className="pl-btn pl-primary" href={lineHref}>Terminate the runtime yourself</a> : null;
+  return (
+    <aside className="pl-card" ref={cardRef} aria-labelledby="pl-card-name" data-group={item.group}>
+      <header>
+        <p className="pl-kind">{item.group === 'scenery' ? `Scenery, ${item.kind.toLowerCase()}` : item.kind}</p>
+        <h2 id="pl-card-name" tabIndex={-1} ref={head}>{item.name}</h2>
+        <button type="button" className="pl-btn" onClick={onClose}>Close</button>
+      </header>
+      <div className="pl-body">
+        <p className="pl-verdict">{item.verdict}</p>
+        {item.id === 'line' && <p className="pl-watch">Watch the belt: when the runtime is terminated, the motor stops, the gate closes, and the belt waits until the recorded run presses Start, about 6 s later. The lines beside it keep moving.</p>}
+        {item.id === 'line' && c1}
+        {item.rows.length > 0 && (
+          <details className="pl-more">
+          <summary>Test records</summary>
+          <dl className="pl-rows">
+            {item.rows.map((r, i) => (
+              <div key={i}><dt>{r.category}</dt><dd>{r.result}</dd><Pill row={r} pills={data.pills} /></div>
+            ))}
+          </dl>
+        {item.pending && <p className="pl-pending"><b>{item.pending.title}</b> {item.pending.note}</p>}
+        {(item.records || []).map(id => data.records[id] && (
+          <button key={id} type="button" className="pl-btn pl-record-btn" onClick={() => onRecord(id)}>Read the record: {data.records[id].title.toLowerCase()}</button>
+        ))}
+          </details>
+        )}
+      </div>
+      <footer>
+        {action}
+        <button type="button" className="pl-btn" onClick={onZoom}>{zoomed ? 'Whole floor' : 'Look closer'}</button>
+      </footer>
+    </aside>
+  );
+}
+
+function Overview({ data, items, onPick, onClose }) {
+  const ref = useRef();
+  useEffect(() => { const d = ref.current; d.showModal(); const c = () => onClose(); d.addEventListener('close', c); return () => d.removeEventListener('close', c); }, [onClose]);
+  const severity = ['finding', 'interim', 'passed', 'checked', 'recorded'];
+  const groups = [
+    { title: 'Conveyor 1 and its records', ids: ['line', 'controller', 'soak', 'trace', 'access', 'modbus'] },
+    { title: `Programs by other people, recorded on QNX and replayed. All ten passed the check at every scan, ${data.machine_rows.check_date}.`, chips: false, ids: MACHINES.filter(m => m.group === 'recorded').map(m => m.id) },
+    { title: 'Scenery, moving on a loop with no PLC behind it', ids: MACHINES.filter(m => m.group === 'scenery').map(m => m.id) },
+  ];
+  return (
+    <dialog className="pl-overview" ref={ref} aria-labelledby="pl-ov-h">
+      <header><h2 id="pl-ov-h">All machines</h2><button type="button" className="pl-btn" onClick={() => ref.current.close()}>Close</button></header>
+      <div className="pl-counts">
+        {data.counts.map(c => (
+          <button key={c.item} type="button" className="pl-count" onClick={() => { ref.current.close(); onPick(c.item); }}>
+            <b>{c.value}</b><span>{c.label}</span><Pill row={c} pills={data.pills} />
+          </button>
+        ))}
+      </div>
+      {groups.map(g => (
+        <section key={g.title}>
+          <h3>{g.title}</h3>
+          <div className="pl-tiles">
+            {g.ids.map(id => {
+              const it = items.get(id); if (!it) return null;
+              const status = severity.find(s => it.rows.some(r => r.status === s)), row = status ? it.rows.find(r => r.status === status) : null;
+              return (
+                <button key={id} type="button" className="pl-tile" onClick={() => { ref.current.close(); onPick(id); }}>
+                  <b>{it.name}</b><span>{it.group === 'scenery' ? 'Scenery, no PLC' : it.group === 'recorded' ? it.rows[0]?.result : it.kind}</span>
+                  {row && g.chips !== false && <Pill row={row} pills={data.pills} />}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </dialog>
+  );
+}
+
+function Record({ data, id, onClose }) {
+  const ref = useRef(), r = data.records[id], href = data.repo + r.file;
+  useEffect(() => { const d = ref.current; d.showModal(); const c = () => onClose(); d.addEventListener('close', c); return () => d.removeEventListener('close', c); }, [onClose]);
+  return (
+    <dialog className="pl-record" ref={ref} aria-labelledby="pl-rec-h">
+      <div className="pl-file"><span>{r.file.split('/').at(-1)}</span><a className="pl-btn" href={href}>Open on GitHub</a><button type="button" className="pl-btn" onClick={() => ref.current.close()}>Close</button></div>
+      <article className="pl-paper">
+        <header><h2 id="pl-rec-h">{r.title}</h2><span>{r.id}</span></header>
+        <dl>{r.fields.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <h3>{r.checks_title}</h3>
+        <ul>{r.checks.map(c => <li key={c}><svg viewBox="0 0 20 20" aria-hidden="true"><polyline points="2,10 8,16 18,4" /></svg><span>{c}</span></li>)}</ul>
+        {r.timeline && (<><h3>{r.timeline_title}</h3><table><tbody>{r.timeline.map(([t, e]) => <tr key={t + e}><th>{t}</th><td>{e}</td></tr>)}</tbody></table></>)}
+        <h3>Findings</h3>
+        <div className="pl-findings">{r.findings.map(f => <p key={f}>{f}</p>)}</div>
+      </article>
+    </dialog>
+  );
+}
+
+// Conveyor 1's state in the page's words, from the recording
+function C1State({ replay, playing, still }) {
+  const [s, set] = useState(null);
+  useEffect(() => {
+    let raf, last = '';
+    const tick = () => { const v = world.c1; if (v) { const key = v.words.word + v.words.line + v.diverted; if (key !== last) { last = key; set({ ...v.words, diverted: v.diverted }); } } raf = requestAnimationFrame(tick); };
+    if (playing) tick(); else { const v = world.c1 || replay?.at(world.c1Offset); if (v) set({ ...v.words, diverted: v.diverted }); }
+    return () => cancelAnimationFrame(raf);
+  }, [playing, replay]);
+  if (!s) return null;
+  return (
+    <div className="pl-c1" data-level={s.level} aria-live="polite">
+      <p><b>Conveyor 1: {s.word}</b>{s.line && !still ? ` ${s.line}` : ''}</p>
+      {still && <p className="pl-c1-count">A still picture of the recorded run, {Math.round(world.c1Offset / 1000 + world.t)} s in.</p>}
+      <p className="pl-c1-count">Boxes the gate has sent to the chute so far: <b>{s.diverted}</b></p>
+    </div>
+  );
+}
+
+export function App({ data, replay, programs, opts }) {
+  const root = useRef(), cardRef = useRef(), leader = useRef(), tags = useRef(new Map());
+  const reducedQ = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), []);
+  const [reducedPref, setReduced] = useState(reducedQ.matches);
+  // With reduced motion the plant stays still until the reader asks it to play
+  const [motionAsked, setMotionAsked] = useState(!!opts.play);
+  const reduced = reducedPref && !motionAsked;
+  const [paused, setPaused] = useState(!!opts.still);
+  const [visible, setVisible] = useState(true);
+  const [layout, setLayout] = useState(() => (innerWidth < 720 ? 'tall' : 'wide'));
+  const [selected, setSelected] = useState(null);
+  const [c1, setC1] = useState(null);
+  const onC1 = useCallback(s => { setC1(s); opts.onC1?.(s); }, [opts]);
+  const [view, setView] = useState('floor');
+  const [overview, setOverview] = useState(false);
+  const [record, setRecord] = useState(null);
+  const [touring, setTouring] = useState(!!opts.film);
+  const [opening, setOpening] = useState(null);
+  const [focus, setFocus] = useState(null);
+  const items = useMemo(() => buildItems(data, MACHINES, programs), [data, programs]);
+  const coarse = useMemo(() => matchMedia('(pointer: coarse)').matches, []);
+  const playing = !paused && !reduced && visible;
+  world.selected = selected;
+
+  useEffect(() => { const f = () => setReduced(reducedQ.matches); reducedQ.addEventListener('change', f); return () => reducedQ.removeEventListener('change', f); }, [reducedQ]);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting && !document.hidden), { rootMargin: '80px' });
+    io.observe(root.current);
+    const vis = () => setVisible(!document.hidden && root.current.getBoundingClientRect().bottom > 0);
+    document.addEventListener('visibilitychange', vis);
+    const rs = new ResizeObserver(([e]) => setLayout(e.contentRect.width < 720 ? 'tall' : 'wide'));
+    rs.observe(root.current);
+    return () => { io.disconnect(); rs.disconnect(); document.removeEventListener('visibilitychange', vis); };
+  }, []);
+  useEffect(() => { opts.api.setStill = s => setPaused(!!s); opts.api.select = id => pick(id); }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pick = useCallback((id, { fly = true } = {}) => {
+    if (!items.has(id)) return;
+    setSelected(id);
+    if (fly) setView(id);
+  }, [items]);
+  const clear = useCallback(() => { setSelected(null); setView('floor'); }, []);
+  const userPick = useCallback(id => { setTouring(false); pick(id); }, [pick]);
+  // "Open Conveyor 1": a short card naming what opens, then the flight
+  const openLine = useCallback(() => {
+    setTouring(false);
+    if (reduced) { pick('line'); return; }
+    setOpening('Opening Conveyor 1, a recorded run of the OpenPLC runtime on QNX 8.0');
+    setTimeout(() => { setOpening(null); pick('line'); }, 650);
+  }, [pick, reduced]);
+  useEffect(() => {
+    const key = e => {
+      if (e.key !== 'Escape' || overview || record) return;
+      if (selected) { clear(); setTouring(false); }
+    };
+    addEventListener('keydown', key); return () => removeEventListener('keydown', key);
+  }, [selected, overview, record, clear]);
+  // Tour: Conveyor 1 first, then its records, then the plant. Any click on the floor stops it.
+  useEffect(() => {
+    if (!touring) return;
+    let i = 0; pick(TOUR[0]);
+    const h = setInterval(() => {
+      i += 1;
+      if (i < TOUR.length) pick(TOUR[i]);
+      else { clearInterval(h); clear(); setTouring(false); }
+    }, TOUR_MS);
+    return () => clearInterval(h);
+  }, [touring, pick, clear]);
+
+  const shown = id => {
+    const m = byId.get(id);
+    return id === 'line' || (m.station && layout === 'wide') || id === selected || id === focus;
+  };
+  const item = selected && items.get(selected);
+  return (
+    <div className="pl-root" ref={root} data-layout={layout} data-selected={selected || ''} data-still={playing ? '' : '1'}>
+      <Canvas className="pl-canvas" dpr={[1, 1.5]} frameloop={!visible ? 'never' : playing ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }} flat
+        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        camera={{ position: restOf(layout, opts.frame).pos, fov: restOf(layout, opts.frame).fov, near: 0.5, far: 160 }}
+        onCreated={({ scene, gl }) => { scene.background = new THREE.Color(C.page); scene.fog = new THREE.Fog(C.page, 45, 95); opts.onReady?.(gl); }}
+        onPointerMissed={() => { if (selected) { setTouring(false); clear(); } }}>
+        <Clock replay={replay} playing={playing} onC1={onC1} />
+        <Plant onPick={userPick} />
+        <CameraRig view={view} layout={layout} reduced={reduced} shift={opts.shift ?? 0} frame={opts.frame} />
+        <Projector tags={tags} leader={leader} cardRef={cardRef} layout={layout} />
+      </Canvas>
+
+      <svg className="pl-leader" aria-hidden="true"><line ref={leader} /></svg>
+      <div className="pl-tags" onMouseLeave={() => setFocus(null)}>
+        {MACHINES.map(m => {
+          const it = items.get(m.id); if (!it) return null;
+          return (
+            <button key={m.id} type="button" className="pl-tag" data-group={m.group} data-shown={shown(m.id) ? '1' : ''} data-sel={selected === m.id ? '1' : ''}
+              ref={n => n ? tags.current.set(m.id, n) : tags.current.delete(m.id)}
+              onFocus={() => setFocus(m.id)} onBlur={() => setFocus(null)} onMouseEnter={() => setFocus(m.id)} onClick={() => userPick(m.id)}>
+              <span className="pl-tag-name">{m.tag && !(selected === m.id || focus === m.id) ? m.tag : it.name}</span>
+              {m.id === 'line' && c1 && <span className="pl-tag-state" data-level={c1.level}>{stateWord(c1)}</span>}
+              <span className="pl-tag-line">{hoverLine(m.id, m.group)}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {opts.headline !== false && (
+        <div className="pl-top">
+          <p className="pl-eyebrow">Plant floor, {COUNTS.machines} machines, {COUNTS.recorded} of them replaying QNX recordings</p>
+          <h2 className="pl-h">Click a machine.</h2>
+          <p className="pl-lead">Conveyor 1 replays this project&rsquo;s OpenPLC program, recorded on QNX 8.0. Ten machines replay programs by other people. The rest is scenery with no PLC behind it.</p>
+          <button type="button" className="pl-btn pl-primary pl-open" onClick={openLine}>Open Conveyor 1</button>
+        </div>
+      )}
+      <div className="pl-views" role="group" aria-label="Plant view">
+        <button type="button" className="pl-btn" aria-pressed={view === 'floor' && !selected} onClick={() => { setTouring(false); clear(); }}>Whole floor</button>
+        <button type="button" className="pl-btn" aria-pressed={touring} onClick={() => setTouring(t => !t)}>{touring ? 'Stop tour' : 'Tour'}</button>
+        <button type="button" className="pl-btn" aria-haspopup="dialog" onClick={() => { setTouring(false); setOverview(true); }}>All machines</button>
+        {reducedPref && <button type="button" className="pl-btn" aria-pressed={motionAsked} onClick={() => setMotionAsked(v => !v)}>{motionAsked ? 'Hold still' : 'Play'}</button>}
+      </div>
+      <div className="pl-hint">
+        <p>{coarse ? 'Drag to turn. Tap a machine.' : 'Drag to turn. Click a machine. Esc to go back.'}</p>
+        {opts.note !== false && <p>A replay in your browser, not a live QNX machine.</p>}
+      </div>
+      {opts.status !== false && !selected && <C1State replay={replay} playing={playing} still={!playing} />}
+
+      {item && <Card item={item} data={data} cardRef={cardRef} onClose={() => { setTouring(false); clear(); }} onRecord={setRecord}
+        zoomed={view === selected} onZoom={() => setView(v => (v === selected ? 'floor' : selected))} lineHref={opts.lineHref ?? '#line'}
+        c1={<C1State replay={replay} playing={playing} still={!playing} />} />}
+      {overview && <Overview data={data} items={items} onPick={userPick} onClose={() => setOverview(false)} />}
+      {record && <Record data={data} id={record} onClose={() => setRecord(null)} />}
+      {opening && <div className="pl-opening" role="status"><p>{opening}</p><i /></div>}
+    </div>
+  );
+}
