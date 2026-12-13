@@ -35,6 +35,16 @@ Beyond cars, QNX says it is pursuing robotics and industrial automation ([QNX, 2
 | io-sock | OpenPLC's own Modbus TCP server runs inside the runtime and serves the line over QNX's network stack. Upstream's Modbus tests pass 69 of 73 | `qnx/modbus.sh`, [F27](FACTS.md#the-port) |
 | Kernel event trace (`tracelogger`) | Two terminations as the kernel recorded them: lineplant gets the close 165 to 175 µs after `SignalKill()`, and the supervisor wakes at 2.0 to 2.3 ms | `qnx/trace/capture.sh`, [F28](FACTS.md#qnx-features-used) |
 
+The security calls the code makes:
+
+| Call | What it does here | Where |
+|---|---|---|
+| secpol types | Each process runs as its own type: `plc_main_t`, `lineplant_t`, `linesup_t`, `hmi_server_t`. Enforced on a second QEMU image | `qnx/secpol/line.policy`, [run](docs/evidence/secpol-2026-12-12.txt), [F29](FACTS.md#qnx-features-used) |
+| `secpol_posix_spawnattr_settypeid()` | linesup starts the runtime as `plc_main_t` | `include/runas.h:70-79` |
+| `posix_spawnattr_setcred()` | The runtime starts as user `plc`, not root | `include/runas.h:62`, [F25](FACTS.md#qnx-features-used) |
+| `procmgr_ability()` | The runtime keeps priorities 1 to 99 and memory locking. A test process asking for I/O privileges is refused | `include/runas.h:47`, `qnx/tools/privcheck.c:81`, [F26](FACTS.md#qnx-features-used) |
+| `resmgr_attach()` | lineplant registers `/dev/plc`, read-write for root and the `plc` group only | `plant/lineplant.c:720` |
+
 It runs other people's programs too: 10 of 10 OpenPLC projects published on GitHub ran on QNX with every checked output right at every scan ([F23](FACTS.md#the-port)). The full table, with every number's range, is in [docs/how-it-works.md](docs/how-it-works.md#qnx-features-used-in-full).
 
 ## What you see
