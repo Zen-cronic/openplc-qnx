@@ -1,0 +1,33 @@
+/* The parts far down the page: contributions, setup, footer and the video. Loaded after first paint. */
+/* Video: only when config.js names one */
+.video { padding-block: var(--space); background: var(--panel); }
+.video h2 { margin-bottom: 1.5rem; }
+.video iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; display: block; background: var(--ink); }
+/* Contributions */
+.upstream { background: var(--panel); padding-block: var(--space); }
+.prs { border-top: 8px solid var(--rule-strong); }
+.prs li { border-bottom: 2px solid var(--rule); overflow: hidden; }
+.prs a { display: grid; grid-template-columns: auto minmax(0, 1fr) 15rem; gap: 0.5rem clamp(1.25rem, 3vw, 3rem); align-items: center; padding: 1.25rem 0; text-decoration: none; }
+.prs a:hover { background: var(--panel-2); } .prs a:hover .pr-where { color: var(--info-fill); } .prs a:hover strong { text-decoration: underline; text-decoration-thickness: 2px; }
+.prs a:focus-visible { outline-offset: -3px; }
+.pr-box { position: relative; z-index: 1; width: 4.25rem; height: 4.25rem; display: grid; place-items: center; background: var(--box); border: 3px solid var(--ink); border-radius: 2px; font: 700 1.5rem/1 var(--f-display); }
+.pr-what strong { display: block; font: 700 clamp(1.375rem, 2.1vw, 2.125rem)/1.1 var(--f-display); margin-bottom: 0.3rem; } .pr-where { font-size: var(--small); padding-right: 0.5rem; }
+.tests { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem var(--gap); align-items: center; margin-top: 3rem; }
+.cells { display: grid; grid-template-columns: repeat(25, minmax(0, 1fr)); gap: clamp(2px, 0.4vw, 6px); } .cells i { height: 2.6rem; background: var(--ink); }
+.cells i[data-off] { background: var(--panel-2); }
+/* Run it, and footer */
+.try { background: var(--page); padding-block: calc(var(--space) * 0.8); } .try-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.25rem clamp(2rem, 6vw, 7rem); } .try-text { grid-area: 1 / 2 / 3 / 3; } #plan-try { max-width: 40rem; margin-top: 0.75rem; } .try-acts { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+.foot { background: var(--band); color: var(--on-band); padding-block: 3.5rem 2.5rem; font-size: var(--small); }
+.foot-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 2rem; } .foot h3 { font-size: 1.25rem; margin-bottom: 0.5rem; } .foot li a { display: inline-block; padding: 0.25rem 0; text-decoration: none; } .foot li a:hover { text-decoration: underline; }
+.foot-about p { max-width: 24em; margin-bottom: 1.25rem; font-size: var(--body); }
+.foot-legal { margin-top: 2.5rem; color: var(--on-band-muted); display: grid; gap: 0.4rem; } .foot-legal p { max-width: 70em; }
+
+@media (max-width: 1080px) {
+  .foot-grid { grid-template-columns: 1fr 1fr 1fr; } .foot-about { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .tests, .try-grid { grid-template-columns: minmax(0, 1fr); }
+  .prs a { grid-template-columns: auto minmax(0, 1fr); align-items: start; } .pr-box { width: 3.5rem; height: 3.5rem; font-size: 1.25rem; } .pr-where { grid-column: 2; }
+  .cells i { height: 1.8rem; }
+  .try-text { grid-area: auto; order: 1; } #plan-try { order: 2; margin-top: 1.5rem; } .try-acts .btn { width: 100%; } .foot-grid { grid-template-columns: 1fr 1fr; }
+}

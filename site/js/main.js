@@ -9,6 +9,14 @@ import { createTimes, createScans } from './charts.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement;
 
+// Phone and tablet: the section links open from the Menu button. Escape, a click elsewhere or leaving the band closes it.
+const menu = $('.menu'), band = $('.band');
+const openMenu = v => { menu.setAttribute('aria-expanded', String(v)); band.classList.toggle('open', v); };
+menu.addEventListener('click', () => openMenu(menu.getAttribute('aria-expanded') !== 'true'));
+document.addEventListener('click', e => { if (!menu.contains(e.target)) openMenu(false); });
+document.addEventListener('focusin', e => { if (!band.contains(e.target)) openMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && band.classList.contains('open')) { openMenu(false); menu.focus(); } });
+
 // Video: no id in config.js, no section
 if (SITE.DEMO_VIDEO_YOUTUBE_ID) {
   const v = $('#video'), f = document.createElement('iframe');
@@ -135,10 +143,11 @@ for (const b of $$('[data-range]')) b.addEventListener('click', () => {
 
 // Band: the state word is the line's. While the shop floor fills the screen, the line isn't in view yet, so the word
 // waits, rather than say "Running" over a floor whose Conveyor 1 may be waiting for Start.
-new IntersectionObserver(([e]) => { root.classList.toggle('at-line', e.isIntersecting || e.boundingClientRect.top < 0); }, { rootMargin: '0px 0px -30% 0px' }).observe($('#line'));
+// The watched area reaches far above the screen, so a jump past the line from the Menu still counts.
+new IntersectionObserver(([e]) => { root.classList.toggle('at-line', e.isIntersecting); }, { rootMargin: '100000px 0px -30% 0px' }).observe($('#line'));
 // Its button appears once the line's controls have scrolled up out of view, not while the line is still below: from
 // the floor at the top it would stop a line nobody can see
-new IntersectionObserver(([e]) => { $('.band [data-act="line"]').hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe($('#console .keys'));
+new IntersectionObserver(([e]) => { $('.band [data-act="line"]').hidden = e.isIntersecting; }, { rootMargin: '0px 0px 100000px 0px' }).observe($('#console .keys'));
 const links = $$('.band nav a');
 const spy = new IntersectionObserver(es => { for (const e of es) { const a = links.find(l => l.hash === `#${e.target.id}`); if (e.isIntersecting) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); } }, { rootMargin: '-45% 0px -50%' });
 for (const a of links) spy.observe($(a.hash));
