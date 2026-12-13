@@ -83,13 +83,18 @@ function panel({ model, floor, layer, w, h, T, M, kit, aim, project, onView, pri
   }
 
   function contact(el, x, y, mark, s) {
-    for (const side of [-1, 1]) {
-      put(block(7 * s, 38 * s, 12, 1), M.sensor, x + side * 14 * s, y, 6);
-    }
+    const bars = [-1, 1].map(side => {
+      const bar = mesh(block(7 * s, 38 * s, 12, 1), M.sensor, ladder);
+      bar.position.set(x + side * 14 * s, y, 6);
+      return bar;
+    });
     const bridge = mesh(block(25 * s, 5 * s, 8, 1), power, ladder);
     bridge.position.set(x, y - (mark ? 10 * s : 0), 7);
     if (mark) print(ladder, mark, 15 * s, 19 * s, x, y + 4 * s, 12);
-    updates.push(() => { bridge.visible = on(el); });
+    updates.push(() => {
+      bridge.visible = on(el);
+      for (const bar of bars) bar.material = on(el) ? power : M.sensor;
+    });
   }
 
   function coil(el, row, x, y, mark, s) {

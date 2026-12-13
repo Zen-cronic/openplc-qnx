@@ -70,7 +70,7 @@
 [data-3d="ladder"] .tag-3d { font-size: var(--part-size); padding-inline: 0.3em; }
 @container (max-width: 350px) { [data-3d="ladder"] .tag-3d { padding-inline: 0.15em; } }
 [data-3d="ladder"] .tag-3d[data-value] {
-  font: 400 calc(1.6 * var(--part-size))/1.05 var(--f-d);
+  font: 700 calc(1.25 * var(--part-size))/1.1 var(--f-t);
   white-space: nowrap; padding: 0.14em 0.12em;
 }
 .labels-3d p {
