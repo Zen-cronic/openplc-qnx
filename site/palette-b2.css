@@ -5,8 +5,9 @@
    ?palette=current drops data-palette and shows the earlier light drawing-paper look.
    Red is two colours here: #C8202A as a fill (white words on it pass AA) and #FF8A85 for red lines and marks on the dark
    page, where the darker red is under 3:1. Red words are never drawn on the dark page.
-   img/floor-b2-*.webp are stills of the B2 floor for the first paint. Take them again whenever the floor, its camera or
-   its labels change (site/README.md says how). */
+   img/floor-plant-*.webp are stills of the 3D plant (plant/plant.js) for the first paint, for reduced motion and for
+   browsers without WebGL. Take them again whenever the plant, its camera or its labels change (site/README.md says how).
+   img/floor-b2-*.webp are the earlier floor's stills, which the page no longer shows. */
 
 @font-face { font-family: "Saira Semi Condensed"; src: url("fonts/r2/SairaSemiCondensed-Regular.woff") format("woff"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Saira Semi Condensed"; src: url("fonts/r2/SairaSemiCondensed-Medium.woff") format("woff"); font-weight: 500 700; font-display: swap; }

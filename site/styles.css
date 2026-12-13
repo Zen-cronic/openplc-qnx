@@ -124,6 +124,10 @@ h1 span { display: block; white-space: nowrap; }
 .floor-poster, .floor-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; object-fit: cover; }
 .floor-frame { opacity: 0; transition: opacity 300ms linear; }
 .floor-stage[data-live] .floor-frame { opacity: 1; }
+/* The 3D plant (plant/plant.js) fades in over the still once its first frame is drawn */
+.floor-plant { position: absolute; inset: 0; opacity: 0; transition: opacity 300ms linear; }
+.floor-stage[data-live] .floor-plant { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .floor-plant { transition: none; } }
 .floor-play { position: absolute; left: 1.25rem; bottom: 1.25rem; z-index: 2; background: var(--sheet); }
 .floor-note { position: absolute; left: 1.25rem; bottom: 1.25rem; z-index: 2; background: var(--sheet); padding: 0.4rem 0.6rem; font-size: var(--small); }
 .stage-note { font-size: 0.8125rem; color: var(--muted); }
