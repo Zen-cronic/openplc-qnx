@@ -32,6 +32,22 @@ Everything that moves reads that one line, so terminating it stops the whole pag
 
 The page is drawn as a ladder diagram. Two power rails run down the sides and each section is a numbered rung. Blue means energised, red means Terminate and outputs off, and yellow means waiting for Start. When the runtime is terminated the rails lose power from the top down, and they get it back when the runtime restarts. `js/drawing.js` draws the line from above as a machine drawing, `js/ladder.js` draws the program's rungs, and `js/charts.js` draws the two measured charts. Fonts are Saira Semi Condensed for headings and buttons, Literata for text, Martian Mono for figures, and Barlow and B612 for the words drawn on the 3D machines, all under the Open Font License. The program's rungs stay flat drawings.
 
+## Corner radius
+
+Every rounded corner on the page and on the 3D plant comes from one scale, set in `styles.css` (`:root`). The plant (`plant-view/src/plant.css`) reads the same tokens and keeps the same values for its standalone preview. A shape inside another takes a smaller step than its container. Edges that join (a row of buttons that touch, a phone sheet against the screen's foot) are square.
+
+| Token | Value | Used for |
+|---|---|---|
+| `--radius-xs` | 2px | Marks inside small controls, such as the switch's knob |
+| `--radius-s` | 4px | Chips, status words, tags and labels, small buttons, toggles, section numbers, the rows in the All machines list |
+| `--radius-m` | 8px | Buttons, cards (`.node`), panels, the plant's floor labels and headline panel, the 3D bench frame |
+| `--radius-l` | 12px | Sheets, the footer, dialogs, the plant's side card and phone sheet |
+| `--radius-round` | 50% | Round things only: coil lamps and the coil symbol in the ladder drawings |
+
+Why these steps: 4 px keeps small text-sized parts crisp, 8 px is visibly rounded on a button without making it a pill, and 12 px reads as one softer step up for the largest containers. Each step doubles or adds half, so nested shapes keep an even margin. No glow or shadow comes with the rounding.
+
+Not on the scale: `floor/` is a copy of the operator screen's floor view (`hmi/`), which is filmed and left unchanged, and the landing page no longer loads it. The `rx` values in `js/plan.js` are corners of shapes in the line plan, drawn in millimetres at the drawing's scale, not interface corners.
+
 ## The shop floor
 
 The first screen comes in three versions, picked with `?hero=` in the address. `?hero=bg` is the default.

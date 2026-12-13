@@ -51,8 +51,8 @@ html[data-palette="b2"][data-phase="waiting"] { --state: var(--yellow); --on-sta
 .brand-desc { grid-area: desc; font: 400 0.8125rem/1.1 var(--f-t); color: var(--muted); white-space: nowrap; }
 html:not([data-palette="b2"]) .brand { --brand-sig: var(--red); }
 
-/* Keys: the main action is a light key with a hard lower edge, square corners */
-[data-palette="b2"] .btn { border-radius: 1px; font-family: var(--f-d); font-weight: 500; font-size: 1.0625rem; }
+/* Keys: the main action is a light key with a hard lower edge. Corners come from the radius scale in styles.css. */
+[data-palette="b2"] .btn { font-family: var(--f-d); font-weight: 500; font-size: 1.0625rem; }
 [data-palette="b2"] .btn-s { font-size: 1rem; }
 [data-palette="b2"] .btn-stop:not([aria-disabled="true"]) { background: var(--key); border-color: var(--key); color: var(--on-key); box-shadow: inset 0 -5px 0 var(--key-edge); }
 [data-palette="b2"] .btn-stop:not([aria-disabled="true"]):hover { background: var(--key-hover); border-color: var(--key-hover); }
