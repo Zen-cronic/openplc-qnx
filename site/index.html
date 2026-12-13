@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#383E42">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="palette-r2.css">
 <!-- Contributions, setup and footer styles: not needed for the first screen, so they don't hold up its paint -->
 <link rel="stylesheet" href="later.css" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="later.css"></noscript>
@@ -21,7 +22,10 @@
 <link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-tall-780.webp" fetchpriority="high">
 <script>(function () { var d = document.documentElement, p = new URLSearchParams(location.search).get('palette'); d.classList.add('js');
   /* Palette review (design/palette branch only): ?palette=a|b|c swaps the colour tokens and shows the mark. Remove after the pick. */
-  if (/^[abc]$/.test(p || '')) { d.dataset.palette = p; var i = document.querySelector('link[rel="icon"]'); if (i) i.href = 'img/mark-' + p + '.svg'; } })();</script>
+  if (/^(a|b|c|a2|a3|b2)$/.test(p || '')) { d.dataset.palette = p; var i = document.querySelector('link[rel="icon"]'); if (i) i.href = 'img/mark-' + p + '.svg'; }
+  /* Working product name and descriptor, provisional: change them here and nowhere else. */
+  var PRODUCT = { name: 'Latcho', desc: 'the OpenPLC runtime on QNX 8.0' };
+  document.addEventListener('DOMContentLoaded', function () { document.querySelectorAll('[data-product]').forEach(function (e) { e.textContent = PRODUCT[e.dataset.product]; }); }); })();</script>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/floor.js"></script>
 </head>
@@ -29,8 +33,8 @@
 <a class="skip" href="#main">Skip to the page</a>
 
 <header class="band" id="top">
-  <!-- Working label only: the product name is not picked yet -->
-  <a class="brand" href="#top"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M1 16H7.5M24.5 16H31" stroke="currentColor" stroke-width="3"/><path d="M11 6.5C6.2 10.5 6.2 21.5 11 25.5M21 6.5C25.8 10.5 25.8 21.5 21 25.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/><rect x="12.5" y="12.5" width="7" height="7" fill="var(--brand-sig)"/></svg><span>OpenPLC on QNX</span></a>
+  <!-- Working name, provisional: set in the PRODUCT variable in the head script -->
+  <a class="brand" href="#top"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M1 16H7.5M24.5 16H31" stroke="currentColor" stroke-width="3"/><path d="M11 6.5C6.2 10.5 6.2 21.5 11 25.5M21 6.5C25.8 10.5 25.8 21.5 21 25.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/><rect x="12.5" y="12.5" width="7" height="7" fill="var(--brand-sig)"/></svg><span class="brand-words"><span class="brand-name" data-product="name"></span><span class="brand-desc" data-product="desc"></span></span></a>
   <p class="band-state" id="band-state"><i class="lamp" aria-hidden="true"></i><span data-word>Running</span></p>
   <nav id="sections" aria-label="Sections">
     <a href="#program">Program</a>
@@ -266,9 +270,9 @@
     <p>QNX is a trademark or registered trademark of BlackBerry Limited. This is an independent project. It is not affiliated with or endorsed by BlackBerry, QNX or the OpenPLC project.</p>
   </div>
 </footer>
-<script>/* Palette review switcher (design/palette branch only). Shows with ?palette=current|a|b|c. Remove after the pick. */
-(function () { var u = new URLSearchParams(location.search), q = u.get('palette'); if (!/^(current|a|b|c)$/.test(q || '') || u.has('clean')) return;
-  var P = [['current', 'Current', '#C9CDCA', '#383E42'], ['a', 'A Instrument glass', '#DCEAE7', '#141919'], ['b', 'B Night shift', '#1F1C1A', '#62B6FF'], ['c', 'C Cast petrol', '#004748', '#FFD545']];
+<script>/* Palette review switcher (design/palette branch only). Shows with ?palette=current|a|b|c|a2|a3|b2. Remove after the pick. */
+(function () { var u = new URLSearchParams(location.search), q = u.get('palette'); if (!/^(current|a|b|c|a2|a3|b2)$/.test(q || '') || u.has('clean')) return;
+  var P = [['current', 'Current', '#C9CDCA', '#383E42'], ['a', 'A Instrument glass', '#DCEAE7', '#141919'], ['b', 'B Night shift', '#1F1C1A', '#62B6FF'], ['c', 'C Cast petrol', '#004748', '#FFD545'], ['a2', 'A2 Drawing sheet', '#F1F3F2', '#C4161C'], ['a3', 'A3 Panel grey', '#A0A3A0', '#F2C200'], ['b2', 'B2 Night floor', '#1E1C1B', '#3F86D9']];
   var n = document.createElement('nav'); n.setAttribute('aria-label', 'Palette review'); n.className = 'pal-review';
   n.innerHTML = P.map(function (p) { return '<a href="?palette=' + p[0] + location.hash + '"' + (p[0] === q ? ' aria-current="true"' : '') + '><i style="background:' + p[2] + ';box-shadow:inset -0.6rem 0 0 ' + p[3] + '"></i>' + p[1] + '</a>'; }).join('');
   document.body.appendChild(n); })();</script>

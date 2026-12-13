@@ -10,7 +10,7 @@
   const local = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
   const useMock = q.get('mock') === '1' || (local && q.get('live') !== '1');
   if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
-  if (/^[abc]$/.test(q.get('palette') || '')) document.documentElement.dataset.palette = q.get('palette'); // palette review, design/palette branch only
+  if (/^(a|b|c|a2|a3|b2)$/.test(q.get('palette') || '')) document.documentElement.dataset.palette = q.get('palette'); // palette review, design/palette branch only
   const scanMode = q.get('scan') || CFG.scanDisplay;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SVGNS = 'http://www.w3.org/2000/svg';
