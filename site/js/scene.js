@@ -164,7 +164,7 @@ export function createScene(canvas, tags, line, { still }) {
 
   // Boxes: white on the belt, dark when diverted, yellow when missed, as on the operator screen
   const B = { x: c.box_len_mm, y: 30, z: 38 }, body = rb(B.x, B.y, B.z, 2.2), lid = new THREE.PlaneGeometry(B.x - 5, B.z - 5), side = new THREE.PlaneGeometry(B.x - 6, B.y - 5);
-  const looks = { pending: [T.box, T.ink], passed: [T.box, T.ink], diverted: ['#2C3337', T.box], missed: [T.warn, T.ink] };
+  const onBox = css('--on-box') || T.ink, looks = { pending: [T.box, onBox], passed: [T.box, onBox], diverted: ['#2C3337', T.box], missed: [T.warn, onBox] };
   const boxes = new THREE.Group(), pool = new Map(); scene.add(boxes);
   const face = (n, fg, w, h) => {
     const cv = document.createElement('canvas'); cv.width = w * 5; cv.height = h * 5; const g = cv.getContext('2d'); g.fillStyle = fg; g.font = `700 ${h * (n > 99 ? 3.4 : 5)}px "Barlow Semi Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), cv.width / 2, cv.height * 0.55);
