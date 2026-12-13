@@ -78,7 +78,8 @@ static size_t state_body(char *b, size_t cap)
     if (s->sup_pid > 0 && s->sup_state == SUP_RESTARTING && plc != PLC_RUNNING) plc = PLC_TRANSITIONING;
     char prog[sizeof s->program * 2], last[sizeof s->sup_last * 2], text[LINE_EVLEN * 2];
     esc(s->program, prog, sizeof prog);
-    int supervised = s->sup_pid > 0 && kill(s->sup_pid, 0) == 0;
+    /* hmi-server runs as plchmi, so probing root's linesup gives EPERM: that still means it exists */
+    int supervised = s->sup_pid > 0 && (kill(s->sup_pid, 0) == 0 || errno == EPERM);
     esc(supervised ? s->sup_last : "not supervised", last, sizeof last);
     P("\"plc\":{\"state\":\"%s\",\"program\":\"%s\",\"scan_period_us\":%u,\"last_scan_us\":%u,\"overruns\":%u},",
       plc_state_name(plc), plc == PLC_FAULT ? "" : prog, plc == PLC_RUNNING ? s->scan_period_us : 0,

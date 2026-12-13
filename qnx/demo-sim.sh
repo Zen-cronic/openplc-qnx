@@ -106,6 +106,7 @@ if [ $SUP = 1 ]; then (bin/linesup -l plc_main.log -- bin/plc_main --print-logs 
 else (bin/plc_main --print-logs > plc_main.log 2>&1 &); fi
 (bin/hmi-server -b $IP -p $PORT -r hmi -u ${HMI_USER:-plchmi} > hmi.log 2>&1 &)"
 wait_for '.plc.state == "RUNNING" and .belt.running' 10 || { say "line did not come up"; r "tail -20 plc_main.log"; exit 1; }
+[ "$SUP" = 1 ] && check "the screen sees the supervisor (as plchmi): $(field .supervisor.last_event)" '.supervisor.last_event != "not supervised"'
 say "line up: $(field '"PLC " + .plc.state + ", program " + .plc.program + ", belt " + (.belt.speed_mm_s|tostring) + " mm/s"')"
 if [ "$DEVCTL" != 0 ]; then
     maps=$(r "p=\$(pidin -f an | awk '/bin\/plc_main/ {print \$1; exit}'); pidin -p \$p mem | grep -c openplc_line" || true)
@@ -181,7 +182,7 @@ if [ "$SUP" = 1 ]; then
     # runtime reports RUNNING a few ms before the supervisor sees its first scan
     # and moves from RESTARTING to SAFE_STATE (held until Start), so wait for
     # the held state itself rather than sampling once.
-    expect "runtime restarted, outputs held until Start" '.plc.state == "RUNNING" and (.belt.running | not) and .supervisor.state == "SAFE_STATE"' 10
+    expect "runtime restarted, outputs held until Start" '.plc.state == "RUNNING" and (.belt.running | not) and .supervisor.state == "SAFE_STATE" and (.supervisor.last_event | test("until Start"))' 10
     events_since "$t"
     sleep 1
     check "belt still stopped 1 s later, waiting for Start" '(.belt.running | not) and .supervisor.state == "SAFE_STATE"'
