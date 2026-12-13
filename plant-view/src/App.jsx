@@ -130,10 +130,11 @@ function Overview({ data, items, onPick, onClose }) {
   return (
     <dialog className="pl-overview" ref={ref} aria-labelledby="pl-ov-h">
       <header><h2 id="pl-ov-h">All machines</h2><button type="button" className="pl-btn" onClick={() => ref.current.close()}>Close</button></header>
+      <p className="pl-note">Pick a number or a machine to show it on the floor and open its card, with the dates and records.</p>
       <div className="pl-counts">
         {data.counts.map(c => (
           <button key={c.item} type="button" className="pl-count" onClick={() => pick(c.item)}>
-            <b>{c.value}</b><span>{c.label}</span>
+            <b>{c.value.split(' of ')[0]}{c.value.includes(' of ') && <small> of {c.value.split(' of ')[1]}</small>}</b><span>{c.label}</span>
           </button>
         ))}
       </div>
@@ -152,6 +153,7 @@ function Overview({ data, items, onPick, onClose }) {
             );
           })}
         </ul>
+        <p className="pl-note">Passed: the check is finished and passed. So far: the soak test, which terminates the runtime again and again, is still running. Finding: a problem it found that is still open. Rows without a word are records with nothing to pass or fail.</p>
       </section>
       <section>
         <h3>Programs by other people, recorded on QNX and replayed</h3>
@@ -201,7 +203,7 @@ function C1State({ replay, playing, still }) {
   if (!s) return null;
   return (
     <div className="pl-c1" data-level={s.level} aria-live="polite">
-      <p><b>Conveyor 1: {s.word}</b>{s.line && !still ? ` ${s.line}` : ''}</p>
+      <p><b>Conveyor 1: {s.word}.</b>{s.line && !still ? ` ${s.line}` : ''}</p>
       {still && <p className="pl-c1-count">A still picture of the recorded run, {Math.round(world.c1Offset / 1000 + world.t)} s in.</p>}
       <p className="pl-c1-count">Boxes the gate has sent to the chute so far: <b>{s.diverted}</b></p>
     </div>

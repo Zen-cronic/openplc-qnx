@@ -109,7 +109,7 @@
 .pl-card footer .pl-primary { flex: 1; }
 
 /* Overview and paper records */
-.pl-root dialog { max-width: min(68rem, calc(100vw - 2rem)); max-height: calc(100dvh - 3rem); overflow: auto; padding: 0; border: 1px solid var(--pl-rule-strong); border-radius: var(--pl-r-l); background: var(--pl-panel); color: var(--pl-ink); }
+.pl-root dialog { max-width: min(68rem, calc(100vw - 2rem)); max-height: calc(100dvh - 5rem); margin: auto; overflow: auto; padding: 0; border: 1px solid var(--pl-rule-strong); border-radius: var(--pl-r-l); background: var(--pl-panel); color: var(--pl-ink); }
 /* The scrim: the page colour at 85%, no blur, so the dialog reads on its own */
 .pl-root dialog::backdrop { background: rgb(18 17 16 / 0.85); }
 .pl-overview { padding: 1.25rem 1.5rem 1.5rem !important; }
@@ -117,9 +117,10 @@
 .pl-overview h2 { margin: 0; font: 500 2rem/1 var(--pl-display); }
 .pl-overview h3 { margin: 1.4rem 0 0.6rem; font: 500 1.25rem/1.1 var(--pl-display); }
 .pl-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 1rem; }
-.pl-count { display: grid; gap: 0.35rem; justify-items: start; text-align: left; padding: 0.25rem 1rem 0.5rem; background: none; border: 0; border-left: 1px solid var(--pl-rule); }
+.pl-count { display: grid; gap: 0.35rem; justify-items: start; align-content: start; text-align: left; padding: 0.25rem 1rem 0.5rem; background: none; border: 0; border-left: 1px solid var(--pl-rule); }
 .pl-count:first-child { border-left: 0; padding-left: 0; }
 .pl-count b { font: 600 2.1rem/1 var(--pl-num); font-stretch: 87.5%; }
+.pl-count small { font-size: 0.55em; font-weight: 400; color: var(--pl-muted); }
 .pl-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--pl-rule); }
 .pl-list li { border-bottom: 1px solid var(--pl-rule); }
 .pl-list button { width: 100%; display: grid; grid-template-columns: minmax(10rem, 17rem) minmax(0, 1fr) auto; column-gap: 1.25rem; align-items: baseline;
