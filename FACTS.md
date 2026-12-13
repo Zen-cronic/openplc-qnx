@@ -75,7 +75,7 @@ Every Sim time here comes from QNX 8.0 in a QEMU/KVM virtual machine (2 virtual 
 
 ## On the Raspberry Pi 5
 
-Placeholders for the bench rig (`plant = bench`; README, "On the Raspberry Pi 5"). Each row gets its value from the run named in "How to get it" on the Pi; until then the value is `[HW pending]` and nothing here may be quoted. The Sim rows above are measured again on the Pi and marked HW when they are. Rows that measure the simulated belt say so: the belt runs on the Pi, but it is still the simulation. P3 to P5 and P7 measured a physical belt (encoder counts per turn, mm per count and belt speed, encoder edges at full speed, the paddle's swing time onto the belt) and were dropped on 2026-12-04 with the conveyor build; the IDs are not reused.
+Placeholders for the bench rig (`plant = bench`; [docs/raspberry-pi.md](docs/raspberry-pi.md)). Each row gets its value from the run named in "How to get it" on the Pi; until then the value is `[HW pending]` and nothing here may be quoted. The Sim rows above are measured again on the Pi and marked HW when they are. Rows that measure the simulated belt say so: the belt runs on the Pi, but it is still the simulation. P3 to P5 and P7 measured a physical belt (encoder counts per turn, mm per count and belt speed, encoder edges at full speed, the paddle's swing time onto the belt) and were dropped on 2026-12-04 with the conveyor build; the IDs are not reused.
 
 | ID | Claim, as worded | Value | How to get it | Sim/HW |
 |---|---|---|---|---|
@@ -88,7 +88,7 @@ Placeholders for the bench rig (`plant = bench`; README, "On the Raspberry Pi 5"
 | P11 | What `rpi_gpio` does with the pins when lineplant itself is terminated with SIGKILL | [HW pending] | `KILL_PLANT=1 PLANT=bench qnx/pi-check.sh 8` (is the motor light still lit?) | HW |
 | P12 | F1 and F2 on the simulated belt, run on the Pi: where the timer rung and the encoder rung open the gate, with each box started by a hand through the real arrival beam | [HW pending] | `QNX_BOARD=pi PLANT=bench qnx/demo-pi.sh`, beats 1 and 2 | simulated belt, on the Pi |
 | P13 | F10 on the Pi: late scans with every CPU busy | [HW pending] | `QNX_BOARD=pi qnx/scan-under-load.sh` | HW |
-| P14 | On the logic analyzer, the motor light's pin falls a stated time after linekill's marker pin rises | [HW pending] | README, "Logic analyzer": `bin/linekill -m -g 20000` with the trigger on the marker (GPIO 24) | HW |
+| P14 | On the logic analyzer, the motor light's pin falls a stated time after linekill's marker pin rises | [HW pending] | docs/raspberry-pi.md, "Logic analyzer": `bin/linekill -m -g 20000` with the trigger on the marker (GPIO 24) | HW |
 | P15 | One hand pass through the real arrival beam starts exactly one simulated box | [HW pending] | `QNX_BOARD=pi PLANT=bench qnx/demo-pi.sh` (each box), `PLANT=bench qnx/pi-check.sh` step 7; the screen's `data-boxes-spawned` counter | HW |
 
 ## Runs that failed

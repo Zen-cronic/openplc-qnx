@@ -1,6 +1,6 @@
 #!/bin/bash
 # First-boot smoke test of the Raspberry Pi 5 and its wiring, from this machine.
-# Wire the Pi as in the README's "Bench wiring" table first. Each step says PASS,
+# Wire the Pi as in the "Bench wiring" table in docs/raspberry-pi.md first. Each step says PASS,
 # FAIL or SKIP; anything that moves asks first.
 #
 # PLANT=bench (the bench rig: the belt simulated, the LED, servo and beams real):
@@ -80,13 +80,13 @@ step1() {
     if ! out=$(r 'echo "$(uname -s) $(uname -p)"; id -u; pidin -f an | grep -c -E "bin/(lineplant|plc_main|linesup)"; true' 2>&1); then
         fail "no SSH to $T: $out"
         note "Is the Pi on the network (ping $QNX_TARGET_IP)? Is your key in ~$QNX_TARGET_USER/.ssh/authorized_keys on it?"
-        note "(QNX_PI_HOST / QNX_PI_USER in qnx/local.env; README, \"On the Raspberry Pi 5\")"
+        note "(QNX_PI_HOST / QNX_PI_USER in qnx/local.env; docs/raspberry-pi.md)"
         exit 1
     fi
     UNAME=$(echo "$out" | sed -n 1p); UID_T=$(echo "$out" | sed -n 2p); RUNNING=$(echo "$out" | sed -n 3p)
     case $UNAME in "QNX aarch64"*) pass "QNX on aarch64 ($UNAME), logged in as $QNX_TARGET_USER (uid $UID_T)" ;;
         *) fail "expected QNX aarch64, got: $UNAME"; exit 1 ;; esac
-    [ "$UID_T" = 0 ] || note "not root: steps 2 to 6 may still work; step 7 needs root (README, \"On the Raspberry Pi 5\")"
+    [ "$UID_T" = 0 ] || note "not root: steps 2 to 6 may still work; step 7 needs root (docs/raspberry-pi.md)"
     if [ "${RUNNING:-0}" != 0 ]; then
         note "the line is running; steps 2 to 6 need the pins to themselves"
         if confirm "Stop the line now?"; then "$ROOT/qnx/line-up.sh" stop </dev/null; else exit 1; fi
@@ -207,7 +207,7 @@ encoder_now() { dev | sed -n 's/^encoder *\([0-9]*\).*/\1/p'; }
 step7() {
     [ $BENCH = 1 ] && { step7_bench; return; }
     echo "== 7  kill: the runtime dies; lineplant's close path writes the pins safe"
-    if [ "${UID_T:-}" != 0 ]; then fail "kill: needs root on the Pi (QNX_PI_USER=root; README, \"On the Raspberry Pi 5\")"; return; fi
+    if [ "${UID_T:-}" != 0 ]; then fail "kill: needs root on the Pi (QNX_PI_USER=root; docs/raspberry-pi.md)"; return; fi
     if ! r "test -x $D/bin/lineplant && grep -q '^plant = pi' $D/config/line.conf"; then
         note "the line is not deployed for the Pi yet"
         confirm "Build and deploy it now (QNX_BOARD=pi qnx/deploy.sh)?" || { fail "kill: not deployed"; return; }
@@ -252,7 +252,7 @@ kill_ok() {
 
 step7_bench() {
     echo "== 7  kill (bench): the runtime dies while the gate is out; the close path writes the LED off and the servo closed"
-    if [ "${UID_T:-}" != 0 ]; then fail "kill: needs root on the Pi (QNX_PI_USER=root; README, \"On the Raspberry Pi 5\")"; return; fi
+    if [ "${UID_T:-}" != 0 ]; then fail "kill: needs root on the Pi (QNX_PI_USER=root; docs/raspberry-pi.md)"; return; fi
     if ! r "test -x $D/bin/lineplant && grep -q '^plant = bench' $D/config/line.conf"; then
         note "the line is not deployed for the bench rig yet"
         confirm "Build and deploy it now (QNX_BOARD=pi PLANT=bench qnx/deploy.sh)?" || { fail "kill: not deployed"; return; }
