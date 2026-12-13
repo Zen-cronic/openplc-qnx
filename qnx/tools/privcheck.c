@@ -13,6 +13,14 @@
  *             (ThreadCtl); signalling procnto (pid 1,
  *             asked with the null signal, so nothing is sent);
  *             writing /etc/passwd
+ *
+ *   privcheck --open <path> allowed|refused
+ *                           one check, as whatever user and security type it was started
+ *                           with: open <path> read-write. Under the security policy
+ *                           qnx/privilege-check.sh starts it as root with on -T <type>, so
+ *                           file modes let it through and only the policy can refuse it:
+ *                           "refused" passes on EPERM only (ENOENT, the line not running,
+ *                           and EACCES, a file mode, fail)
  * Exit status 0 when every check comes out as expected. */
 #include "runas.h"
 #include <fcntl.h>
@@ -51,6 +59,18 @@ static int try_open(const char *path, int flags)
     if (fd == -1) return errno;
     close(fd);
     return 0;
+}
+
+static int open_check(const char *path, int want_ok)
+{
+    char what[96];
+    snprintf(what, sizeof what, "open %s read-write (uid %d)", path, (int)geteuid());
+    int e = try_open(path, O_RDWR);
+    int pass = want_ok ? e == 0 : e == EPERM;
+    printf("  %s  %-48s %s%s%s\n", pass ? "PASS" : "FAIL", what, e ? "refused: " : "allowed",
+           e ? strerror(e) : "", pass ? "" : want_ok ? "  (should be allowed)"
+           : e ? "  (should be refused by the policy: EPERM)" : "  (should be refused by the policy)");
+    return pass ? 0 : 1;
 }
 
 static int child(void)
@@ -93,6 +113,7 @@ static int child(void)
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "--child")) return child();
+    if (argc == 4 && !strcmp(argv[1], "--open")) return open_check(argv[2], !strcmp(argv[3], "allowed"));
     const char *user = "plc";
     for (int i = 1; i + 1 < argc; i++) if (!strcmp(argv[i], "-u")) user = argv[i + 1];
     if (geteuid() != 0) { fprintf(stderr, "privcheck: run it as root; it starts itself as %s\n", user); return 2; }
