@@ -94,3 +94,13 @@ privcheck: SOME CHECKS FAILED
 [20:10:58 + 23.89s]   PASS  supervisor OK, belt running, restarts 1
 [20:11:00 + 26.34s]   PASS  box 6 diverted after the restart
 [20:11:00 + 26.35s] ALL BEATS PASS
+
+Addendum, 2026-12-12 21:33 EST: privcheck gained a 13th check, ThreadCtl(_NTO_TCTL_IO_LEVEL)
+(take I/O privileges), because under a security policy procmgr_ability() returns 0 without
+granting anything (docs/evidence/secpol-2026-12-12.txt). Stock image, line running:
+  PASS  procmgr_ability: allow itself IO                 refused: Operation not permitted
+  PASS  ThreadCtl: take I/O privileges                   refused: Operation not permitted
+  privcheck: every check as expected (13 of 13), exit 0
+Same session: hmi-server as plchmi always reported "not supervised" (kill(pid, 0) on root's
+linesup gives EPERM); fixed in 35e8738. demo-sim now checks the screen sees the supervisor and
+the restart beat says "until Start": ALL BEATS PASS 16 of 16 at 21:32 EST.

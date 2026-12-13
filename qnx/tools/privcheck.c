@@ -9,7 +9,8 @@
  *             mlockall(); opening /dev/plc (its group)
  *   refused   SCHED_FIFO 100 (above the 1-99 subrange); the line's shared block
  *             /dev/shmem/openplc_line; registering a path (resmgr_attach, PATHSPACE);
- *             setuid(0); granting itself another ability (IO); signalling procnto (pid 1,
+ *             setuid(0); granting itself another ability (IO) and taking I/O privileges
+ *             (ThreadCtl); signalling procnto (pid 1,
  *             asked with the null signal, so nothing is sent);
  *             writing /etc/passwd
  * Exit status 0 when every check comes out as expected. */
@@ -23,6 +24,7 @@
 #include <sys/dispatch.h>
 #include <sys/iofunc.h>
 #include <sys/mman.h>
+#include <sys/neutrino.h>
 #include <sys/wait.h>
 
 static int bad;
@@ -77,7 +79,13 @@ static int child(void)
 
     expect("setuid(0)", 0, setuid(0) ? errno : 0);
     int rc = procmgr_ability(0, PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AID_IO, PROCMGR_AID_EOL);
-    expect("procmgr_ability: allow itself IO", 0, rc);
+    if (getenv("QNX_RUNTIME_TYPE") && *getenv("QNX_RUNTIME_TYPE"))
+        /* under a security policy the call returns 0 and changes nothing: the policy decides,
+         * so the next line, which uses the ability, is the check that counts */
+        printf("  info  %-48s %s\n", "procmgr_ability: allow itself IO", rc ? strerror(rc) : "returned 0 (the policy decides)");
+    else
+        expect("procmgr_ability: allow itself IO", 0, rc);
+    expect("ThreadCtl: take I/O privileges", 0, ThreadCtl(_NTO_TCTL_IO_LEVEL, (void *)_NTO_IO_LEVEL_1) == -1 ? errno : 0);
     expect("kill(1, 0): may it signal procnto?", 0, kill(1, 0) ? errno : 0);
     return bad ? 1 : 0;
 }
