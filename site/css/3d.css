@@ -1,0 +1,89 @@
+/* Reserve the same space for the picture, drawing and its HTML labels. */
+.mount-3d {
+  --overhang: 0px;
+  position: relative; isolation: isolate; background: var(--sheet);
+  width: calc(100% + 2 * var(--overhang)); margin-inline: calc(0px - var(--overhang));
+}
+.mount-3d > :is(picture, canvas, .labels-3d), .still-3d {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+}
+.still-3d { object-fit: contain; }
+.mount-3d:not([data-live]) > :is(canvas, .labels-3d) { visibility: hidden; }
+.mount-3d[data-live] > picture, html:not(.js) .mount-3d { display: none; }
+
+/* Keep #flow at its full size. The replay watches it to update the output words.
+   Removing any mount also removes the corresponding pre-render rules. */
+.js #flow:has(> .mount-3d) { display: block; padding: 0; }
+/* charts.js measures the flat canvas even when the poster is up. Keep its
+   original size until we know the browser can display the new ruler. */
+.js .mount-3d:not([data-live]) + #times {
+  visibility: hidden; margin-top: calc(0px - clamp(18rem, 30vw, 25rem));
+}
+.js .mount-3d:not([data-live]) + #ladder,
+.js #flow > .mount-3d:not([data-live]) ~ *,
+:is(#ladder, #flow > *).sr-only {
+  position: absolute; width: 1px; height: 1px; min-height: 0 !important;
+  padding: 0; margin: -1px; border: 0; overflow: hidden; clip-path: inset(50%);
+}
+
+.ladder-sheet:has(.mount-3d) { container-type: inline-size; }
+[data-3d="ladder"] {
+  --part-size: max(15px, var(--small));
+  --rows: 7; --row-height: 11em; --overhang: 0.75rem;
+  font-size: var(--part-size);
+  aspect-ratio: 6 / var(--rows);
+  min-height: calc(var(--rows) * var(--row-height));
+}
+[data-3d="ladder"]:has(+ #ladder > :nth-child(4):last-child) { --rows: 4; }
+@container (max-width: 350px) { [data-3d="ladder"] { --row-height: 11.5em; --overhang: 1rem; } }
+@container (max-width: 287px) { [data-3d="ladder"] { --row-height: 12.5em; } }
+@container (max-width: 267px) { [data-3d="ladder"] { --row-height: 14em; --overhang: 1.25rem; } }
+[data-3d="stops"] { aspect-ratio: 2.34; min-height: 22rem; }
+.chart:has([data-3d="timing"]) { container-type: inline-size; }
+[data-3d="timing"] { aspect-ratio: 2.7; min-height: calc(30cqw + 5.25rem); }
+
+.labels-3d {
+  pointer-events: none;
+  color: var(--ink);
+  font: 600 max(15px, var(--small))/1.24 var(--f-t);
+  font-variant-numeric: tabular-nums;
+}
+.tag-3d {
+  --pin: clamp(100% - var(--after-pin), 50%, var(--before-pin));
+  position: absolute; width: max-content;
+  transform: translate(calc(0px - var(--pin)), -100%);
+  padding: 0.32em 0.5em 0.26em;
+  background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 2px;
+  text-align: center; text-wrap: balance; overflow-wrap: anywhere;
+}
+/* The transform uses the border box. The leader uses the padding box.
+   Account for the border so its centre ends at the projected point. */
+.tag-3d::after {
+  content: ""; position: absolute; top: calc(100% + 1px);
+  left: clamp(100% + 2px - var(--after-pin), 50% + 1px, var(--before-pin));
+  transform: translateX(-1.5px);
+  width: 1px; height: var(--lead); background: var(--ink);
+}
+.tag-3d[data-below] { transform: translateX(calc(0px - var(--pin))); }
+.tag-3d[data-below]::after { top: auto; bottom: calc(100% + 1px); }
+.tag-3d:empty { display: none; }
+[data-3d="ladder"] .tag-3d { font-size: var(--part-size); padding-inline: 0.3em; }
+@container (max-width: 350px) { [data-3d="ladder"] .tag-3d { padding-inline: 0.15em; } }
+[data-3d="ladder"] .tag-3d[data-value] {
+  font: 400 calc(1.6 * var(--part-size))/1.05 var(--f-d);
+  white-space: nowrap; padding: 0.14em 0.12em;
+}
+.labels-3d p {
+  position: absolute; display: grid; align-content: end; color: var(--ink);
+  text-align: left; text-wrap: auto; font-weight: 500; font-size: var(--body);
+  line-height: 1.32; overflow-wrap: anywhere;
+}
+.labels-3d p[data-blocked] { font-weight: 700; }
+[data-3d="ladder"] .labels-3d p ~ p { border-top: 1px solid var(--rule); }
+
+@media (max-width: 720px) {
+  [data-3d="stops"] { aspect-ratio: 0.78; min-height: 29rem; }
+  [data-3d="timing"] { min-height: calc(30cqw + 7.125rem); --overhang: 0.625rem; }
+  [data-3d="timing"] .tag-3d { padding-inline: 0.2em; }
+  .labels-3d { font-size: max(14px, var(--small)); }
+}

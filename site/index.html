@@ -13,14 +13,19 @@
 <link rel="preload" href="fonts/LeagueGothic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/Epilogue-var.woff2" as="font" type="font/woff2" crossorigin media="(min-width: 721px)">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="css/3d.css">
 <script>
 // ?hero=center (the default), ?hero=bg or ?hero=ladder picks how the first screen shows the shop floor
 (() => { const r = document.documentElement, h = new URLSearchParams(location.search).get('hero'); r.classList.add('js'); r.dataset.hero = ['bg', 'center', 'ladder'].includes(h) ? h : 'center'; })();
 </script>
 <link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
 <link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-tall-780.webp" fetchpriority="high">
+<script type="importmap">
+{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}
+</script>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/floor3d.js"></script>
+<script type="module" src="js/3d/mount.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -157,6 +162,12 @@
       </div>
       <div class="sheet ladder-sheet">
         <div class="ladder-top"><h3>The program’s rungs</h3><p>Blue means on. Worked out by this page, not recorded.</p></div>
+        <div class="mount-3d" data-3d="ladder">
+          <picture>
+            <source media="(max-width: 720px)" srcset="img/3d/ladder-tall.webp">
+            <img class="still-3d" loading="lazy" decoding="async" src="img/3d/ladder-wide.webp" alt="">
+          </picture>
+        </div>
         <ol class="ladder" id="ladder"></ol>
       </div>
     </div>
@@ -169,6 +180,12 @@
       <p>The runtime, the supervisor and the resource manager that owns the outputs are separate QNX processes. The runtime reaches the motor and gate only through the device <code>/dev/plc</code>. When the runtime is terminated, the QNX kernel closes that connection, and the resource manager stops the motor and closes the gate.</p>
     </div>
     <div class="wiring sheet" id="flow">
+      <div class="mount-3d" data-3d="stops">
+        <picture>
+          <source media="(max-width: 720px)" srcset="img/3d/stops-tall.webp">
+          <img class="still-3d" loading="lazy" decoding="async" src="img/3d/stops-wide.webp" alt="">
+        </picture>
+      </div>
       <div class="node" data-node="sup"><h3>Supervisor</h3><p data-say="sup">Watching the runtime</p></div>
       <div class="wire wire-sup" aria-hidden="true"></div>
       <div class="node" data-node="run"><h3>PLC runtime</h3><p data-say="run">Running the ladder program</p></div>
@@ -202,6 +219,12 @@
       <div class="seg seg-b" role="group" aria-label="Time shown">
         <button type="button" data-range="scan" aria-pressed="true">The whole 10 ms scan</button>
         <button type="button" data-range="detail" aria-pressed="false">The first 0.5 ms</button>
+      </div>
+      <div class="mount-3d" data-3d="timing">
+        <picture>
+          <source media="(max-width: 720px)" srcset="img/3d/timing-tall.webp">
+          <img class="still-3d" loading="lazy" decoding="async" src="img/3d/timing-wide.webp" alt="">
+        </picture>
       </div>
       <canvas id="times" role="img" aria-label="Chart of 205 terminations by time to outputs off. 150 took 0.2 ms or less, 201 took under 0.5 ms, and four took between 2.1 and 4.1 ms. One scan is 10 ms."></canvas>
     </div>
