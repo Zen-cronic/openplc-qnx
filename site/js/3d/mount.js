@@ -1,5 +1,8 @@
 // Keep the renderer and all of its dependencies out of the initial module graph.
 function start() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('[data-3d="line"], [data-3d="bench"]').forEach(mount => mount.remove());
+  }
   const mounts = document.querySelectorAll('[data-3d]');
   if (!window.IntersectionObserver || !window.ResizeObserver) {
     mounts.forEach(mount => mount.remove());

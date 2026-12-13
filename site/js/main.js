@@ -194,3 +194,4 @@ addEventListener('resize', () => { times?.layout(); scans?.layout(); if (line.pr
 showPhase(); setStill(still); if (still) pose();
 requestAnimationFrame(frame);
 document.fonts.ready.then(() => { times?.layout(); scans?.layout(); poke(); });
+export { line };

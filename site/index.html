@@ -116,7 +116,15 @@
       <p>A terminated runtime can’t stop the belt itself. The QNX kernel closes its connection to the outputs, so the motor stops and the gate closes within 10&nbsp;ms. Both stay off until someone presses Start, in case a person is clearing a jam.</p>
     </div>
     <div class="line-grid">
-      <figure class="sheet drawing"><div class="draw" id="draw"></div></figure>
+      <figure class="sheet drawing">
+        <div class="mount-3d" data-3d="line">
+          <picture>
+            <source media="(max-width: 720px)" srcset="img/3d/line-tall.webp">
+            <img class="still-3d" loading="lazy" decoding="async" src="img/3d/line-wide.webp" alt="">
+          </picture>
+        </div>
+        <div class="draw" id="draw"></div>
+      </figure>
       <div class="console" id="console">
         <div class="plate">
           <p class="plate-word" data-word>Running</p>
@@ -154,6 +162,12 @@
             <label><input type="radio" name="program" value="gate_time"><span>Timer</span></label>
           </fieldset>
           <label class="switch"><input type="checkbox" id="slow"><i aria-hidden="true"></i><span>Slow the belt halfway</span></label>
+        </div>
+        <div class="mount-3d" data-3d="bench">
+          <picture>
+            <source media="(max-width: 720px)" srcset="img/3d/bench-tall.webp">
+            <img class="still-3d" loading="lazy" decoding="async" src="img/3d/bench-wide.webp" alt="">
+          </picture>
         </div>
         <div class="sheet draw-s" id="draw-program"></div>
         <p class="verdict" id="verdict" aria-live="off"></p>

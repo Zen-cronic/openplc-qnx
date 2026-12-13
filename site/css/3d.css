@@ -26,6 +26,22 @@
   padding: 0; margin: -1px; border: 0; overflow: hidden; clip-path: inset(50%);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .js .drawing:has(> [data-3d="line"]) { padding: 0; }
+  .js .mount-3d:not([data-live]) + #draw,
+  .js .mount-3d:not([data-live]) + #draw-program,
+  :is(#draw, #draw-program).sr-only {
+    position: absolute; width: 1px; height: 1px; min-height: 0 !important;
+    padding: 0; margin: -1px; border: 0; overflow: hidden; clip-path: inset(50%);
+  }
+}
+[data-3d="line"] { aspect-ratio: 2; min-height: 26.5rem; }
+.bench-line:has([data-3d="bench"]) { container-type: inline-size; }
+[data-3d="bench"] {
+  aspect-ratio: 1.48; min-height: max(23rem, 50cqw + 11.5rem);
+  border: 2px solid var(--ink);
+}
+
 .ladder-sheet:has(.mount-3d) { container-type: inline-size; }
 [data-3d="ladder"] {
   --part-size: max(15px, var(--small));
@@ -67,6 +83,40 @@
 .tag-3d[data-below] { transform: translateX(calc(0px - var(--pin))); }
 .tag-3d[data-below]::after { top: auto; bottom: calc(100% + 1px); }
 .tag-3d:empty { display: none; }
+:is([data-3d="line"], [data-3d="bench"]) .tag-3d { padding: 0.25em 0.28em 0.2em; line-height: 1.18; }
+.tag-3d[data-stop] { border: 2px solid var(--red); }
+.tag-3d[data-wait] { border: 2px solid var(--yellow); }
+.tag-3d[data-edge] {
+  --edge-x: 50%; --edge-y: 50%;
+  transform: translate(calc(0px - var(--edge-x)), calc(0px - var(--edge-y)));
+}
+.tag-3d[data-edge="top"] { --edge-y: 0%; }
+.tag-3d[data-edge="bottom"] { --edge-y: 100%; }
+.tag-3d[data-edge="left"] { --edge-x: 0%; }
+.tag-3d[data-edge="right"] { --edge-x: 100%; }
+.tag-3d[data-edge="bottom-right"] { --edge-x: 100%; --edge-y: 100%; }
+.tag-3d[data-edge="top-left"] { --edge-x: 0%; --edge-y: 0%; }
+.tag-3d[data-edge]::after {
+  left: var(--edge-x); top: var(--edge-y); width: var(--lead); height: 1px;
+  transform-origin: left center; transform: translateY(-50%) rotate(var(--angle));
+}
+/* Keep the two tips legible as the leaders cross from paper onto the belt. */
+.tag-3d[data-miss]::before, .tag-3d[data-miss]::after {
+  outline: 1px solid var(--sheet); margin-top: -1px;
+}
+.tag-3d[data-miss][data-edge="top-left"] { --tip-adjust: -1px; }
+.tag-3d[data-miss]::after { margin-left: var(--tip-adjust, 0px); }
+.tag-3d[data-miss]::before {
+  content: ""; position: absolute; z-index: 1;
+  left: calc(var(--edge-x) + var(--tip-adjust, 0px) + var(--tip-x)); top: var(--tip-y);
+  width: 4px; height: 4px; transform: translate(-50%, -50%);
+  background: var(--ink); border-radius: 50%;
+}
+.labels-3d .tag-3d[data-dim] {
+  transform: translate(-50%, -50%); padding: 0; border: 0; background: none;
+  color: var(--ink); font: 400 1.4em/1 var(--f-d); white-space: nowrap;
+}
+.tag-3d[data-dim]::after { content: none; }
 [data-3d="ladder"] .tag-3d { font-size: var(--part-size); padding-inline: 0.3em; }
 @container (max-width: 350px) { [data-3d="ladder"] .tag-3d { padding-inline: 0.15em; } }
 [data-3d="ladder"] .tag-3d[data-value] {
@@ -82,8 +132,17 @@
 [data-3d="ladder"] .labels-3d p ~ p { border-top: 1px solid var(--rule); }
 
 @media (max-width: 720px) {
+  [data-3d="line"] { aspect-ratio: 0.75; min-height: 30.75rem; }
+  [data-3d="line"] .tag-3d[data-dim] { transform: translate(calc(-100% - 0.35em), -50%); }
   [data-3d="stops"] { aspect-ratio: 0.78; min-height: 29rem; }
   [data-3d="timing"] { min-height: calc(30cqw + 7.125rem); --overhang: 0.625rem; }
   [data-3d="timing"] .tag-3d { padding-inline: 0.2em; }
   .labels-3d { font-size: max(14px, var(--small)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Keep a measurable box for the stage to detect a live preference change. */
+  .mount-3d:is([data-3d="line"], [data-3d="bench"]) {
+    visibility: hidden; position: absolute; overflow: hidden;
+    width: 1px; height: 1px; min-height: 0; border: 0;
+  }
 }
