@@ -1,6 +1,6 @@
 #!/bin/bash
 # The long soak (qnx/soak.py has the details), detached from this terminal.
-#   qnx/soak.sh start --end-by <epoch> [--kill-every 5] [--modbus-every 10] [--plms]
+#   qnx/soak.sh start --end-by <epoch> [--kill-every 5] [--modbus-every 10]
 #   qnx/soak.sh resume       continue build/soak/current after a crash or a reboot
 #   qnx/soak.sh status       is it running, its last lines, the summary so far
 #   qnx/soak.sh stop         ask it to end now (it writes its summary first)

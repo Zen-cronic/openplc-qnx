@@ -3,8 +3,7 @@
 every few minutes. Host side, standard library only; it drives the target over ssh and reads
 the HMI backend's /api/state and OpenPLC's Modbus server.
 
-  qnx/soak.sh start [--hours H] [--end-by EPOCH] [--kill-every MIN] [--modbus-every S] [--plms]
-                              (--plms: when the line has to be started, QPLMS starts it, qnx/plms/plms.sh)
+  qnx/soak.sh start [--hours H] [--end-by EPOCH] [--kill-every MIN] [--modbus-every S]
   qnx/soak.sh resume          continue the run in build/soak/current (after a crash or reboot)
   qnx/soak.sh summary [file]  totals from a run's log (also written when the run ends)
 
@@ -110,8 +109,7 @@ class Soak:
         if out.strip() != "4":
             self.ev("line_restarted_by_soak", found=out.strip())
             mb = "MODBUS=1 " if self.cfg["modbus_every"] else ""
-            up = "qnx/plms/plms.sh" if self.cfg.get("plms") else "qnx/line-up.sh"
-            subprocess.run(["bash", "-c", f"{mb}{ROOT}/{up} start gate_position"], capture_output=True, timeout=60)
+            subprocess.run(["bash", "-c", f"{mb}{ROOT}/qnx/line-up.sh start gate_position"], capture_output=True, timeout=60)
             time.sleep(3)
         rc, out = self.tg.sh("pidin -f an | grep -q bin/cpuload || (bin/cpuload 9 0 86400 > cpuload.log 2>&1 &); "
                              "sleep 0.3; pidin -f an | grep -c bin/cpuload")
@@ -310,7 +308,7 @@ def main(argv):
         opt = lambda k, d: float(a[a.index(k) + 1]) if k in a else d
         hours = opt("--hours", 24)
         cfg = {"end_by": opt("--end-by", time.time() + hours * 3600), "kill_every": opt("--kill-every", 5),
-               "modbus_every": opt("--modbus-every", 10), "plms": "--plms" in a, "started": time.time()}
+               "modbus_every": opt("--modbus-every", 10), "started": time.time()}
         run_dir = os.path.join(SOAK, time.strftime("%Y%m%d-%H%M"))
         os.makedirs(run_dir, exist_ok=True)
         json.dump(cfg, open(os.path.join(run_dir, "config.json"), "w"))
@@ -330,8 +328,7 @@ def main(argv):
     signal.signal(signal.SIGTERM, on_sig)
     signal.signal(signal.SIGINT, on_sig)
     s.ev("resume" if argv[1] == "resume" else "start", end_by=time.strftime("%Y-%m-%d %H:%M %Z", time.localtime(cfg["end_by"])),
-         kill_every_min=cfg["kill_every"], modbus_every_s=cfg["modbus_every"], plms=cfg.get("plms", False),
-         pid=os.getpid())
+         kill_every_min=cfg["kill_every"], modbus_every_s=cfg["modbus_every"], pid=os.getpid())
     s.run()
     text = summary(os.path.join(run_dir, "soak.jsonl"))
     open(os.path.join(run_dir, "summary.txt"), "w").write(text + "\n")
