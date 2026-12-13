@@ -17,7 +17,7 @@
  * is seen out. With no gate out in the -g time, or a gate closed again before -G,
  * it kills nothing. -m (Pi build only) raises the marker pin, pin_marker in
  * line.conf, just before the kill and lowers it at the end: a logic analyzer
- * triggered on it shows the kill and the pin edges on one time base (README,
+ * triggered on it shows the kill and the pin edges on one time base (docs/raspberry-pi.md,
  * "Logic analyzer").
  * Timings are our own QEMU or Pi numbers, for internal use. */
 #include "line.h"

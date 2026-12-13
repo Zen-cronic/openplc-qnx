@@ -19,7 +19,7 @@ For a machine builder or controls integrator deciding whether to try it. Every m
 ## I/O and fieldbus
 
 - **Simulated I/O today.** On the VM, `lineplant` also simulates the conveyor: an arrival beam, an encoder, a motor and a divert gate. The runtime exchanges inputs and outputs with it in two QNX messages per scan ([F21](../FACTS.md#qnx-features-used)).
-- **Real pins next, on the Pi 5.** The bench version of `lineplant` drives the Pi's GPIO through QNX's own GPIO driver: a light standing in for the motor, a gate servo and two break-beams, while the belt stays simulated. It is written and builds, and has not run on a Pi yet. The wiring is in the README, under [Bench wiring](../README.md#bench-wiring). Other I/O means another `lineplant` backend, with `plant/pi_io.c` as the example.
+- **Real pins next, on the Pi 5.** The bench version of `lineplant` drives the Pi's GPIO through QNX's own GPIO driver: a light standing in for the motor, a gate servo and two break-beams, while the belt stays simulated. It is written and builds, and has not run on a Pi yet. The wiring is in [Bench wiring](raspberry-pi.md#bench-wiring). Other I/O means another `lineplant` backend, with `plant/pi_io.c` as the example.
 - **Scan.** Every 10 ms ([F8](../FACTS.md#real-time)). With every CPU busy for 10 minutes, 0 of 60,347 scans started more than 15 ms after the one before, and the time between scan starts stayed 9.66 to 10.38 ms ([F10](../FACTS.md#real-time)).
 - **Modbus TCP, tested read-only so far.** OpenPLC's own Modbus server runs inside the runtime over QNX's network stack. A client polled the motor, the gate and both beams for 12 s: 541 reads, every one answered ([F27](../FACTS.md#the-port)). I have not tested writes. OpenPLC's own Modbus tests pass 69 of 73. The 4 failures are the same 2 tests, kept in two folders, and those 2 fail the same way on upstream's own development branch ([F27a](../FACTS.md#the-port)).
 - **Not there.** OpenPLC's web server and upload page, and EtherCAT. Programs are compiled on your computer and copied over.
@@ -53,7 +53,7 @@ For a machine builder or controls integrator deciding whether to try it. Every m
 
 ## Try it in about an hour
 
-You need a Linux computer with KVM and a free [QNX Everywhere](https://qnx.software/en/developers/get-started/qnx-everywhere) licence, which covers learning, evaluation and prototyping. The five steps are in the README, under [Run it yourself](../README.md#run-it-yourself). `qnx/demo-sim.sh` runs the line and ends with `ALL BEATS PASS`.
+You need a Linux computer with KVM and a free [QNX Everywhere](https://qnx.software/en/developers/get-started/qnx-everywhere) licence, which covers learning, evaluation and prototyping. The steps are in [Run Latcho yourself](run.md). `qnx/demo-sim.sh` runs the line and ends with `ALL BEATS PASS`.
 
 Shipping a product on QNX needs a commercial licence. QNX Launchpad offers commercial SDP 8.0 to qualifying companies with up to $10 million in annual revenue ([QNX, 2026-10-14](https://qnx.software/en/press-release/2026/qnx-launchpad-introduced-to-help-startups-build-and-scale-mission-critical-products)).
 
