@@ -1,1 +1,10 @@
-{}
+{
+  "allow": [
+    {
+      "rule": "middle-dot",
+      "file": "site/plant/plant.js",
+      "match": "0-9\\\\u00B7\\\\u0300",
+      "reason": "Built plant bundle (from plant-view/). The match is the XML name character class inside the bundled React DOM library, not text on screen. The plant's own sources are linted in plant-view/."
+    }
+  ]
+}

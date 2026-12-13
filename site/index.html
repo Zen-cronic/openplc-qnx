@@ -31,8 +31,8 @@
     if (other) document.querySelectorAll('#floor-stage [srcset], #floor-stage img').forEach((e) => { for (const a of ['srcset', 'src']) if (e.getAttribute(a)) e.setAttribute(a, e.getAttribute(a).replace(/floor-b2-/g, 'floor-')); });
   }); })();
 </script>
-<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-b2-wide-1200.webp 1200w, img/floor-b2-wide-1880.webp 1880w, img/floor-b2-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
-<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-b2-tall-780.webp" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-plant-wide-1200.webp 1200w, img/floor-plant-wide-1880.webp 1880w, img/floor-plant-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-plant-tall-780.webp" fetchpriority="high">
 <script type="importmap">
 {"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}
 </script>
@@ -83,8 +83,8 @@
       <div class="stage-wrap">
         <div class="floor-stage" id="floor-stage">
           <picture>
-            <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-b2-tall-780.webp">
-            <img class="floor-poster" src="img/floor-b2-wide-1880.webp" srcset="img/floor-b2-wide-1200.webp 1200w, img/floor-b2-wide-1880.webp 1880w, img/floor-b2-wide-2880.webp 2880w" sizes="100vw" width="1880" height="1003" fetchpriority="high" alt="A simulated factory floor. Conveyor 1, in the middle, is wired to a controller cabinet. In front of it stand four stations: an operator screen over Modbus, a process permissions board, a kernel trace recorder and a soak test board.">
+            <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-plant-tall-780.webp">
+            <img class="floor-poster" src="img/floor-plant-wide-1880.webp" srcset="img/floor-plant-wide-1200.webp 1200w, img/floor-plant-wide-1880.webp 1880w, img/floor-plant-wide-2880.webp 2880w" sizes="100vw" width="1880" height="1003" fetchpriority="high" alt="A 3D factory floor, drawn in the browser. Conveyor 1, in the middle, has stopped with its outputs off, and its controller cabinet stands behind it. In front are four stations: Modbus reads, permissions, kernel trace and soak test. Other conveyor lines, cabinets and storage racks fill the rest of the hall.">
           </picture>
           <button type="button" class="btn btn-line btn-s floor-play" id="floor-play" hidden>Play the 3D floor</button>
           <p class="floor-note" id="floor-note" hidden>This browser can’t draw the 3D floor, so this is a still picture of it.</p>
