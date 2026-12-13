@@ -113,7 +113,7 @@ export function createTimes(canvas) {
 // none is yellow. Marks sit on whole device pixels, so the field stays even.
 const SCANS = 60347, BANDS = 5, WRITE_MS = 5200;
 export function createScans(canvas) {
-  const C = { mark: css('--rule-strong'), head: css('--power'), text: css('--ink') };
+  const C = { mark: css('--ink'), head: css('--power'), text: css('--ink') };
   let g, d, cols, p, m, left, per, high, gap, written = 0, t0 = null, finished = false, width = 0;
   const top = b => b * (high + gap);
   function layout() {

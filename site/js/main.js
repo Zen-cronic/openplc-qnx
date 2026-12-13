@@ -70,10 +70,10 @@ function showPhase() {
   root.dataset.phase = p;
   for (const n of $$('[data-word]')) n.textContent = word(p);
   sayLine(say1(p));
-  for (const b of $$('[data-act="terminate"]')) { b.textContent = p === 'safe' ? 'Restarting' : 'Terminate the runtime'; enable(b, p === 'running'); }
+  for (const b of $$('[data-act="terminate"]')) { enable(b, p === 'running'); }
   for (const b of $$('[data-act="start"]')) enable(b, p === 'waiting');
   for (const b of $$('[data-act="line"]')) {
-    b.textContent = p === 'running' ? 'Terminate the runtime' : p === 'safe' ? 'Restarting' : 'Start';
+    b.textContent = p === 'waiting' ? 'Start' : 'Terminate the runtime';
     b.dataset.does = p === 'waiting' ? 'start' : 'stop'; enable(b, p !== 'safe');
   }
   for (const [k, [look, text]] of Object.entries(FLOW[p])) { $(`[data-node="${k}"]`).dataset.look = look; say(k, text); }
