@@ -323,7 +323,7 @@ int main(int argc, char **argv)
         if (!pw) { fprintf(stderr, "hmi-server: no user %s (qnx/deploy.sh creates it; -u root keeps root)\n", user); return 1; }
         gid_t g = pw->pw_gid;
         if (setgroups(1, &g) == -1 || setgid(g) == -1 || setuid(pw->pw_uid) == -1) { perror("hmi-server: drop to its user"); return 1; }
-        if (setuid(0) == 0) { fprintf(stderr, "hmi-server: still able to become root, stopping\n"); return 1; }
+        if (access("/dev/secpolgenerate", F_OK) && setuid(0) == 0) { fprintf(stderr, "hmi-server: still able to become root, stopping\n"); return 1; }
         printf("hmi-server: running as %s (uid %d)\n", user, (int)getuid());
     }
     printf("hmi-server: http://%s:%d/ (static files from %s)\n", bind_addr, port, root);

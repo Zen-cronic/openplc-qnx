@@ -6,6 +6,7 @@
 #   SUPERVISOR=0     run plc_main without linesup (beats 3 and 4 are skipped)
 #   MODBUS=1         also run OpenPLC's Modbus TCP server in the runtime (qnx/modbus.sh deploy first)
 #   KEEP=1           leave the line running at the end (for the HMI)
+#   QNX_SECPOL=1     on an image with a QNX security policy: start each process as its own security type
 #   QNX_IO_DEVCTL=0      the runtime swaps I/O through the shared block, not devctl on /dev/plc
 #   QNX_SAFE_ON_CLOSE=0  lineplant leaves the outputs alone when the runtime's /dev/plc link closes
 #                        (then only the supervisor makes them safe, after waitpid)
@@ -91,20 +92,23 @@ events_since() { state | jq -r --argjson t "$1" '.events[] | select(.t_ms > $t) 
 
 say "start the line: lineplant, linesup (SUPERVISOR=${SUPERVISOR:-1}), plc_main with gate_time, hmi-server on $IP:$PORT"
 SUP=${SUPERVISOR:-1}
+TP=; TS=; TH=; RT=; HK=
+# under the policy root's SIGTERM to hmi-server is refused (docs/evidence/secpol-2026-12-12.txt): SIGKILL it
+if [ "${QNX_SECPOL:-0}" = 1 ]; then TP='on -T lineplant_t '; TS='on -T linesup_t '; TH='on -T hmi_server_t '; RT=plc_main_t; HK='slay -f -s KILL hmi-server 2>/dev/null; '; say "security types: lineplant_t, linesup_t, plc_main_t, hmi_server_t"; fi
 DEVCTL=${QNX_IO_DEVCTL:-1}; SAFE_ON_CLOSE=${QNX_SAFE_ON_CLOSE:-1}
 say "I/O through devctl on /dev/plc: QNX_IO_DEVCTL=$DEVCTL; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=$SAFE_ON_CLOSE"
-r "slay -f hmi-server linesup plc_main lineplant 2>/dev/null; sleep 0.5; rm -f /dev/shmem/openplc_line
+r "${HK}slay -f hmi-server linesup plc_main lineplant 2>/dev/null; sleep 0.5; rm -f /dev/shmem/openplc_line
 printf 'conveyor,./plugins/libconveyor_plugin.so,1,1,./plugins/conveyor.json,\n' > plugins.conf; echo '{}' > plugins/conveyor.json
 if [ '${MODBUS:-0}' = 1 ]; then sed 's/\"host\": \"[^\"]*\"/\"host\": \"$IP\"/' config/modbus_slave.json > run/modbus_slave.json
   printf 'modbus_slave,./core/src/drivers/plugins/python/modbus_slave/simple_modbus.py,1,0,./run/modbus_slave.json,./venvs/modbus_slave\n' >> plugins.conf; fi
 export PYTHONHOME=/data/plc PYTHONDONTWRITEBYTECODE=1
 rm -f build/libplc_*.so; cp programs/libplc_gate_time.so build/; rm -f plc_main.log plant.log sup.log hmi.log
 export LD_LIBRARY_PATH=/data/plc/lib
-export QNX_IO_DEVCTL=$DEVCTL QNX_SAFE_ON_CLOSE=$SAFE_ON_CLOSE
-(bin/lineplant -c config/line.conf > plant.log 2>&1 &); sleep 0.3
-if [ $SUP = 1 ]; then (bin/linesup -l plc_main.log -- bin/plc_main --print-logs > sup.log 2>&1 &)
+export QNX_IO_DEVCTL=$DEVCTL QNX_SAFE_ON_CLOSE=$SAFE_ON_CLOSE QNX_RUNTIME_TYPE=$RT
+($TP bin/lineplant -c config/line.conf > plant.log 2>&1 &); sleep 0.3
+if [ $SUP = 1 ]; then ($TS bin/linesup -l plc_main.log -- bin/plc_main --print-logs > sup.log 2>&1 &)
 else (bin/plc_main --print-logs > plc_main.log 2>&1 &); fi
-(bin/hmi-server -b $IP -p $PORT -r hmi -u ${HMI_USER:-plchmi} > hmi.log 2>&1 &)"
+($TH bin/hmi-server -b $IP -p $PORT -r hmi -u ${HMI_USER:-plchmi} > hmi.log 2>&1 &)"
 wait_for '.plc.state == "RUNNING" and .belt.running' 10 || { say "line did not come up"; r "tail -20 plc_main.log"; exit 1; }
 [ "$SUP" = 1 ] && check "the screen sees the supervisor (as plchmi): $(field .supervisor.last_event)" '.supervisor.last_event != "not supervised"'
 say "line up: $(field '"PLC " + .plc.state + ", program " + .plc.program + ", belt " + (.belt.speed_mm_s|tostring) + " mm/s"')"
@@ -196,7 +200,7 @@ if [ "$SUP" = 1 ]; then
 fi
 
 echo
-[ -n "${KEEP:-}" ] || r "slay -f hmi-server linesup plc_main lineplant 2>/dev/null" || true
+[ -n "${KEEP:-}" ] || r "${HK:-}slay -f hmi-server linesup plc_main lineplant 2>/dev/null" || true
 say "$("$ROOT/qnx/upstream-tests.sh")"
 if [ $FAIL = 0 ]; then say "ALL BEATS PASS"; else say "SOME BEATS FAILED"; fi
 [ -n "${KEEP:-}" ] && say "line left running; HMI at http://$IP:$PORT/"

@@ -8,6 +8,8 @@
 #   SUPERVISOR=0                       run plc_main without linesup
 #   QNX_SAFE_ON_CLOSE=0, QNX_IO_DEVCTL=0   passed to the line, as in qnx/demo-sim.sh (default 1 each)
 #   MODBUS=1                           also run OpenPLC's Modbus TCP server (port 5020; qnx/modbus.sh deploy first)
+#   QNX_SECPOL=1                       on an image with a QNX security policy: start each process as its own
+#                                      security type (lineplant_t, linesup_t, hmi_server_t; plc_main_t via linesup)
 #   LINEPLANT=<path>                   start this lineplant (in the line's folder) instead of bin/lineplant
 #   PLANT_OVERRIDE=sim|pi|bench        give lineplant PLANT=..., over the target's line.conf
 #                                      (qnx/demo-pi.sh DRY=1 PLANT=bench uses both on the VM)
@@ -23,6 +25,8 @@ D=$QNX_TARGET_DIR
 PORT=${HMI_PORT:-8080}
 LP=${LINEPLANT:-bin/lineplant}
 PENV=${PLANT_OVERRIDE:+PLANT=$PLANT_OVERRIDE }
+TP=; TS=; TH=; RT=
+if [ "${QNX_SECPOL:-0}" = 1 ]; then TP='on -T lineplant_t '; TS='on -T linesup_t '; TH='on -T hmi_server_t '; RT=plc_main_t; fi
 if [ "$QNX_BOARD" = pi ]; then BIND=${HMI_BIND:-0.0.0.0}; else BIND=${HMI_BIND:-$QNX_TARGET_IP}; fi
 r() { ssh -n "${SSH_OPTS[@]}" "$T" "cd $D && $*"; }
 STOP='slay -f -s KILL linesup hmi-server 2>/dev/null; slay -f -s KILL plc_main 2>/dev/null; slay -f -s TERM lineplant 2>/dev/null; sleep 0.5'
@@ -43,14 +47,14 @@ if [ '${MODBUS:-0}' = 1 ]; then sed 's/\"host\": \"[^\"]*\"/\"host\": \"$BIND\"/
 export PYTHONHOME=$D PYTHONDONTWRITEBYTECODE=1
 rm -f build/libplc_*.so; cp programs/libplc_$PROG.so build/
 export LD_LIBRARY_PATH=$D/lib
-export QNX_SAFE_ON_CLOSE=${QNX_SAFE_ON_CLOSE:-1} QNX_IO_DEVCTL=${QNX_IO_DEVCTL:-1}
-($PENV$LP -c config/line.conf > plant.log 2>&1 &); sleep 0.5
+export QNX_SAFE_ON_CLOSE=${QNX_SAFE_ON_CLOSE:-1} QNX_IO_DEVCTL=${QNX_IO_DEVCTL:-1} QNX_RUNTIME_TYPE=$RT
+($PENV$TP$LP -c config/line.conf > plant.log 2>&1 &); sleep 0.5
 pidin -f an | grep -q -E '(bin|benchtest)/lineplant' || { echo 'lineplant did not start:'; cat plant.log; exit 1; }
 if [ -z '${PLANT_ONLY:-}' ]; then
-  if [ '${SUPERVISOR:-1}' = 1 ]; then (bin/linesup -l plc_main.log -- bin/plc_main --print-logs > sup.log 2>&1 &)
+  if [ '${SUPERVISOR:-1}' = 1 ]; then ($TS bin/linesup -l plc_main.log -- bin/plc_main --print-logs > sup.log 2>&1 &)
   else (bin/plc_main --print-logs > plc_main.log 2>&1 &); fi
 fi
-(bin/hmi-server -b $BIND -p $PORT -r hmi -u ${HMI_USER:-plchmi} > hmi.log 2>&1 &); sleep 0.3
+($TH bin/hmi-server -b $BIND -p $PORT -r hmi -u ${HMI_USER:-plchmi} > hmi.log 2>&1 &); sleep 0.3
 grep '^plant' /dev/plc"
     if [ -n "${PLANT_ONLY:-}" ]; then echo "lineplant alone on $T (no runtime: jog= and swing= work)"
     else echo "line up on $T with $PROG; operator screen at http://$QNX_TARGET_IP:$PORT/"; fi ;;

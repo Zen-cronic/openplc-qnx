@@ -14,11 +14,14 @@
 #ifndef OPENPLC_QNX_RUNAS_H
 #define OPENPLC_QNX_RUNAS_H
 
+#include <dlfcn.h>
 #include <errno.h>
 #include <grp.h>
 #include <pwd.h>
 #include <spawn.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/procmgr.h>
 #include <unistd.h>
@@ -50,12 +53,30 @@ static inline int runas_prepare(gid_t gid)
         PROCMGR_AID_EOL);
 }
 
+static inline void runas_settype(posix_spawnattr_t *sa);
+
 static inline void runas_spawnattr(posix_spawnattr_t *sa, uid_t uid, gid_t gid)
 {
     uint32_t xf = 0;
     posix_spawnattr_getxflags(sa, &xf);
     posix_spawnattr_setcred(sa, uid, gid);
     posix_spawnattr_setxflags(sa, xf | POSIX_SPAWN_SETCRED);
+    runas_settype(sa);
+}
+
+/* On an image with a QNX security policy (secpol): QNX_RUNTIME_TYPE=plc_main_t makes the child
+ * start as that security type, so the policy, not the parent, decides its abilities. libsecpol
+ * is loaded only then, so images without it are untouched. Unset (the default): nothing. */
+static inline void runas_settype(posix_spawnattr_t *sa)
+{
+    const char *ty = getenv("QNX_RUNTIME_TYPE");
+    if (!ty || !*ty) return;
+    void *h = dlopen("libsecpol.so.1", RTLD_NOW);
+    int (*set)(void *, posix_spawnattr_t *, const char *, unsigned) =
+        h ? (int (*)(void *, posix_spawnattr_t *, const char *, unsigned))dlsym(h, "secpol_posix_spawnattr_settypeid") : NULL;
+    int rc = set ? set(NULL, sa, ty, 1 /* SECPOL_TYPE_NAME */) : -1;
+    fprintf(stderr, "runas: security type %s for the child: %s\n", ty,
+            rc == 0 ? "set" : set ? strerror(errno) : "libsecpol.so.1 not found");
 }
 
 #endif
