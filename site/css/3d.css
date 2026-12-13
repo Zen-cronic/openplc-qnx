@@ -1,0 +1,129 @@
+/* Reserve the same space for the picture, drawing and its HTML labels. */
+.mount-3d {
+  --overhang: 0px;
+  position: relative; isolation: isolate; background: var(--sheet);
+  width: calc(100% + 2 * var(--overhang)); margin-inline: calc(0px - var(--overhang));
+}
+.mount-3d > :is(picture, canvas, .labels-3d), .still-3d {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+}
+.still-3d { object-fit: contain; }
+.mount-3d:not([data-live]) > :is(canvas, .labels-3d) { visibility: hidden; }
+.mount-3d[data-live] > picture, html:not(.js) .mount-3d { display: none; }
+
+/* Keep #flow at its full size. The replay watches it to update the output words.
+   Removing any mount also removes the corresponding pre-render rules. */
+.js #flow:has(> .mount-3d) { display: block; padding: 0; }
+/* charts.js measures the flat canvas even when the poster is up. Keep its
+   original size until we know the browser can display the new ruler. */
+.js .mount-3d:not([data-live]) + #times {
+  visibility: hidden; margin-top: calc(0px - clamp(18rem, 30vw, 25rem));
+}
+.js .mount-3d:not([data-live]) + #ladder,
+.js #flow > .mount-3d:not([data-live]) ~ *,
+:is(#ladder, #flow > *).sr-only {
+  position: absolute; width: 1px; height: 1px; min-height: 0 !important;
+  padding: 0; margin: -1px; border: 0; overflow: hidden; clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .js .drawing:has(> [data-3d="line"]) { padding: 0; }
+  .js .mount-3d:not([data-live]) + #draw,
+  .js .mount-3d:not([data-live]) + #draw-program,
+  :is(#draw, #draw-program).sr-only {
+    position: absolute; width: 1px; height: 1px; min-height: 0 !important;
+    padding: 0; margin: -1px; border: 0; overflow: hidden; clip-path: inset(50%);
+  }
+}
+[data-3d="line"] { aspect-ratio: 2; min-height: 26.5rem; }
+.bench-line:has([data-3d="bench"]) { container-type: inline-size; }
+[data-3d="bench"] {
+  aspect-ratio: 1.48; min-height: max(23rem, 50cqw + 11.5rem);
+  border: 2px solid var(--ink);
+}
+
+[data-3d="stops"] { aspect-ratio: 2.34; min-height: 22rem; }
+.chart:has([data-3d="timing"]) { container-type: inline-size; }
+[data-3d="timing"] { aspect-ratio: 2.7; min-height: calc(30cqw + 5.25rem); }
+
+.labels-3d {
+  pointer-events: none;
+  color: var(--ink);
+  font: 600 max(15px, var(--small))/1.24 var(--f-t);
+  font-variant-numeric: tabular-nums;
+}
+.tag-3d {
+  --pin: clamp(100% - var(--after-pin), 50%, var(--before-pin));
+  position: absolute; width: max-content;
+  transform: translate(calc(0px - var(--pin)), -100%);
+  padding: 0.32em 0.5em 0.26em;
+  background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: 2px;
+  text-align: center; text-wrap: balance; overflow-wrap: anywhere;
+}
+/* The transform uses the border box. The leader uses the padding box.
+   Account for the border so its centre ends at the projected point. */
+.tag-3d::after {
+  content: ""; position: absolute; top: calc(100% + 1px);
+  left: clamp(100% + 2px - var(--after-pin), 50% + 1px, var(--before-pin));
+  transform: translateX(-1.5px);
+  width: 1px; height: var(--lead); background: var(--ink);
+}
+.tag-3d[data-below] { transform: translateX(calc(0px - var(--pin))); }
+.tag-3d[data-below]::after { top: auto; bottom: calc(100% + 1px); }
+.tag-3d:empty { display: none; }
+:is([data-3d="line"], [data-3d="bench"]) .tag-3d { padding: 0.25em 0.28em 0.2em; line-height: 1.18; }
+.tag-3d[data-stop] { border: 2px solid var(--red); }
+.tag-3d[data-wait] { border: 2px solid var(--yellow); }
+.tag-3d[data-edge] {
+  --edge-x: 50%; --edge-y: 50%;
+  transform: translate(calc(0px - var(--edge-x)), calc(0px - var(--edge-y)));
+}
+.tag-3d[data-edge="top"] { --edge-y: 0%; }
+.tag-3d[data-edge="bottom"] { --edge-y: 100%; }
+.tag-3d[data-edge="left"] { --edge-x: 0%; }
+.tag-3d[data-edge="right"] { --edge-x: 100%; }
+.tag-3d[data-edge="bottom-right"] { --edge-x: 100%; --edge-y: 100%; }
+.tag-3d[data-edge="top-left"] { --edge-x: 0%; --edge-y: 0%; }
+.tag-3d[data-edge]::after {
+  left: var(--edge-x); top: var(--edge-y); width: var(--lead); height: 1px;
+  transform-origin: left center; transform: translateY(-50%) rotate(var(--angle));
+}
+/* Keep the two tips legible as the leaders cross from paper onto the belt. */
+.tag-3d[data-miss]::before, .tag-3d[data-miss]::after {
+  outline: 1px solid var(--sheet); margin-top: -1px;
+}
+.tag-3d[data-miss][data-edge="top-left"] { --tip-adjust: -1px; }
+.tag-3d[data-miss]::after { margin-left: var(--tip-adjust, 0px); }
+.tag-3d[data-miss]::before {
+  content: ""; position: absolute; z-index: 1;
+  left: calc(var(--edge-x) + var(--tip-adjust, 0px) + var(--tip-x)); top: var(--tip-y);
+  width: 4px; height: 4px; transform: translate(-50%, -50%);
+  background: var(--ink); border-radius: 50%;
+}
+.labels-3d .tag-3d[data-dim] {
+  transform: translate(-50%, -50%); padding: 0; border: 0; background: none;
+  color: var(--ink); font: 400 1.4em/1 var(--f-d); white-space: nowrap;
+}
+.tag-3d[data-dim]::after { content: none; }
+.labels-3d p {
+  position: absolute; display: grid; align-content: end; color: var(--ink);
+  text-align: left; text-wrap: auto; font-weight: 500; font-size: var(--body);
+  line-height: 1.32; overflow-wrap: anywhere;
+}
+.labels-3d p[data-blocked] { font-weight: 700; }
+
+@media (max-width: 720px) {
+  [data-3d="line"] { aspect-ratio: 0.75; min-height: 30.75rem; }
+  [data-3d="line"] .tag-3d[data-dim] { transform: translate(calc(-100% - 0.35em), -50%); }
+  [data-3d="stops"] { aspect-ratio: 0.78; min-height: 29rem; }
+  [data-3d="timing"] { min-height: calc(30cqw + 7.125rem); --overhang: 0.625rem; }
+  [data-3d="timing"] .tag-3d { padding-inline: 0.2em; }
+  .labels-3d { font-size: max(14px, var(--small)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Keep a measurable box for the stage to detect a live preference change. */
+  .mount-3d:is([data-3d="line"], [data-3d="bench"]) {
+    visibility: hidden; position: absolute; overflow: hidden;
+    width: 1px; height: 1px; min-height: 0; border: 0;
+  }
+}
