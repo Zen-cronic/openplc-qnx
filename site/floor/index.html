@@ -7,6 +7,8 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="plant3d.css">
 <link rel="stylesheet" href="shopfloor.css">
+<!-- Palette: ?palette=b2, or inside the landing page, the page's own (B2 Night floor by default). Nothing otherwise. -->
+<script>(function () { var p = new URLSearchParams(location.search).get('palette'); try { if (!p && parent !== window && parent.location.origin === location.origin) p = parent.document.documentElement.dataset.palette; } catch (e) {} if (p === 'b2') document.documentElement.dataset.palette = p; })();</script>
 <script type="importmap">
 { "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
 </script>

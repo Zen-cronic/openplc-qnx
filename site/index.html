@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-phase="running">
+<html lang="en" data-phase="running" data-palette="b2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,18 +8,31 @@
 <meta name="description" content="OpenPLC Editor projects, compiled by the Editor and running a sorting line on the QNX 8.0 real-time operating system. Terminate the PLC runtime, and the motor stops and the gate closes within one 10 ms scan.">
 <!-- Social preview. Most sites need a full address here, so add the public URL in front once it is chosen. -->
 <meta property="og:image" content="img/preview.png">
-<meta name="theme-color" content="#383E42">
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#121110">
+<link rel="icon" href="img/mark-b2.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="palette-r2.css">
+<link rel="stylesheet" href="palette-b2.css">
 <!-- Contributions, setup and footer styles: not needed for the first screen, so they don't hold up its paint -->
 <link rel="stylesheet" href="later.css" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="later.css"></noscript>
-<link rel="preload" href="fonts/BarlowSemiCondensed-Bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="fonts/B612-Regular.ttf" as="font" type="font/ttf" crossorigin media="(min-width: 721px)">
-<link rel="preload" href="fonts/BarlowSemiCondensed-SemiBold.ttf" as="font" type="font/ttf" crossorigin media="(min-width: 1081px)">
-<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" imagesizes="(max-height: 800px) and (min-width: 1081px) 100vw, 116vw" fetchpriority="high">
-<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-tall-780.webp" fetchpriority="high">
-<script>document.documentElement.classList.add('js');</script>
+<link rel="preload" href="fonts/r2/SairaSemiCondensed-Medium.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/r2/Literata.woff" as="font" type="font/woff" crossorigin media="(min-width: 721px)">
+<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-b2-wide-1200.webp 1200w, img/floor-b2-wide-1880.webp 1880w, img/floor-b2-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-b2-tall-780.webp" fetchpriority="high">
+<script>(function () { var d = document.documentElement, p = new URLSearchParams(location.search).get('palette'); d.classList.add('js');
+  /* B2 Night floor is the default (data-palette="b2" above). For review, ?palette=current shows the earlier cabinet look and
+     ?palette=a|b|c|a2|a3 the other options, each with its own mark. They keep the earlier floor stills, which aren't dimmed. */
+  var icon = function (h) { var i = document.querySelector('link[rel="icon"]'); if (i) i.href = h; };
+  if (p === 'current') { delete d.dataset.palette; icon('img/icon.svg'); }
+  else if (/^(a|b|c|a2|a3)$/.test(p || '')) { d.dataset.palette = p; icon('img/mark-' + p + '.svg'); }
+  var other = d.dataset.palette !== 'b2';
+  /* Working product name and descriptor, provisional: change them here and nowhere else. */
+  var PRODUCT = { name: 'Latcho', desc: 'the OpenPLC runtime on QNX 8.0' };
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-product]').forEach(function (e) { e.textContent = PRODUCT[e.dataset.product]; });
+    if (other) document.querySelectorAll('#floor-stage [srcset]').forEach(function (e) { e.srcset = e.srcset.replace(/floor-b2-/g, 'floor-'); });
+  }); })();</script>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/floor.js"></script>
 </head>
@@ -27,6 +40,8 @@
 <a class="skip" href="#main">Skip to the page</a>
 
 <header class="band" id="top">
+  <!-- Working name, provisional: set in the PRODUCT variable in the head script -->
+  <a class="brand" href="#top"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M1 16H7.5M24.5 16H31" stroke="currentColor" stroke-width="3"/><path d="M11 6.5C6.2 10.5 6.2 21.5 11 25.5M21 6.5C25.8 10.5 25.8 21.5 21 25.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/><rect x="12.5" y="12.5" width="7" height="7" fill="var(--brand-sig)"/></svg><span class="brand-words"><span class="brand-name" data-product="name"></span><span class="brand-desc" data-product="desc"></span></span></a>
   <p class="band-state" id="band-state"><i class="lamp" aria-hidden="true"></i><span data-word>Running</span></p>
   <nav id="sections" aria-label="Sections">
     <a href="#program">Program</a>
@@ -49,8 +64,8 @@
     </div>
     <div class="floor-stage" id="floor-stage">
       <picture>
-        <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-tall-780.webp">
-        <img class="floor-poster" id="floor-poster" src="img/floor-wide-1880.webp" srcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" sizes="(max-height: 800px) and (min-width: 1081px) 100vw, 116vw" width="1880" height="626" fetchpriority="high" alt="A simulated factory floor with eleven machines. Conveyor 1, in the middle, is wired to a controller cabinet.">
+        <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-b2-tall-780.webp">
+        <img class="floor-poster" id="floor-poster" src="img/floor-b2-wide-1880.webp" srcset="img/floor-b2-wide-1200.webp 1200w, img/floor-b2-wide-1880.webp 1880w, img/floor-b2-wide-2880.webp 2880w" sizes="100vw" width="1880" height="680" fetchpriority="high" alt="A simulated factory floor with eleven machines. Conveyor 1, in the middle, is wired to a controller cabinet.">
       </picture>
       <button type="button" class="btn btn-small btn-light floor-play" id="floor-play" hidden>Play the 3D floor</button>
       <p class="floor-note" id="floor-note" hidden>This browser can’t draw the 3D floor, so this is a still picture of it.</p>
@@ -258,9 +273,15 @@
     <div><h3>Contributed to</h3><ul><li><a href="https://github.com/Autonomy-Logic/openplc-runtime">OpenPLC runtime</a></li><li><a href="https://github.com/qnx-ports/build-files">QNX ports, build files</a></li></ul></div>
   </div>
   <div class="wrap foot-legal">
-    <p>© 2026 Kaung Zin Hein. Built with three.js (<a href="vendor/three/LICENSE">MIT licence</a>), Barlow (<a href="fonts/OFL-Barlow.txt">Open Font License</a>) and B612 (<a href="fonts/OFL-B612.txt">Open Font License</a>).</p>
+    <p>© 2026 Kaung Zin Hein. Built with three.js (<a href="vendor/three/LICENSE">MIT licence</a>) and the fonts <a href="fonts/r2/OFL-SairaSemiCondensed.txt">Saira Semi Condensed</a>, <a href="fonts/r2/OFL-Literata.txt">Literata</a>, <a href="fonts/r2/OFL-MartianMono.txt">Martian Mono</a>, <a href="fonts/OFL-Barlow.txt">Barlow</a> and <a href="fonts/OFL-B612.txt">B612</a>, each under the Open Font License.</p>
     <p>QNX is a trademark or registered trademark of BlackBerry Limited. This is an independent project. It is not affiliated with or endorsed by BlackBerry, QNX or the OpenPLC project.</p>
   </div>
 </footer>
+<script>/* Palette review switcher (design/palette branch only). Shows with ?palette=current|a|b|c|a2|a3|b2. Remove after the pick. */
+(function () { var u = new URLSearchParams(location.search), q = u.get('palette'); if (!/^(current|a|b|c|a2|a3|b2)$/.test(q || '') || u.has('clean')) return;
+  var P = [['current', 'Current', '#C9CDCA', '#383E42'], ['a', 'A Instrument glass', '#DCEAE7', '#141919'], ['b', 'B Night shift', '#1F1C1A', '#62B6FF'], ['c', 'C Cast petrol', '#004748', '#FFD545'], ['a2', 'A2 Drawing sheet', '#F1F3F2', '#C4161C'], ['a3', 'A3 Panel grey', '#A0A3A0', '#F2C200'], ['b2', 'B2 Night floor', '#1E1C1B', '#3F86D9']];
+  var n = document.createElement('nav'); n.setAttribute('aria-label', 'Palette review'); n.className = 'pal-review';
+  n.innerHTML = P.map(function (p) { return '<a href="?palette=' + p[0] + location.hash + '"' + (p[0] === q ? ' aria-current="true"' : '') + '><i style="background:' + p[2] + ';box-shadow:inset -0.6rem 0 0 ' + p[3] + '"></i>' + p[1] + '</a>'; }).join('');
+  document.body.appendChild(n); })();</script>
 </body>
 </html>

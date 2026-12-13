@@ -31,7 +31,7 @@ export function createPlan(root, line, compact = false) {
   const gate = el(svg, 'g'); el(gate, 'rect', { x: 0, y: -4, width: 100, height: 11, rx: 2, fill: 'var(--box)', stroke: 'var(--ink)', 'stroke-width': 2.5 }); el(gate, 'circle', { r: 10, fill: 'var(--ink)' });
   const pool = new Map();
   let angle = 0;
-  const LOOK = { pending: ['--box', '--ink'], passed: ['--box', '--ink'], diverted: ['--ink', '--box'], missed: ['--warn-fill', '--ink'] };
+  const LOOK = { pending: ['--box', '--on-box'], passed: ['--box', '--on-box'], diverted: ['--ink', '--on-ink'], missed: ['--warn-fill', '--on-box'] };
   return {
     draw(now, dt, still) {
       marks.setAttribute('transform', `translate(${(line.pos % 50).toFixed(2)} 0)`);

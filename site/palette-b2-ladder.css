@@ -1,0 +1,13 @@
+/* B2 Night floor for the ladder-diagram version of this page (design/floor-expand, design/3d-components), which names its
+   colours --bg, --sheet, --power, --red and --yellow. Not linked on this branch. When merging: link palette-b2.css, then
+   this file, after styles.css, and keep data-palette="b2" on <html>. palette-b2.css already sets every token that page
+   and its 3D components read (--bg, --sheet, --sheet-2, --ink, --muted, --rule, --rule-strong, --power, --red, --yellow,
+   --white, --f-d, --f-t). This file adds the state band's text colours, because B2's blue and yellow need dark words. */
+html[data-palette="b2"] { --state: var(--power); --on-state: #121110; }
+html[data-palette="b2"][data-phase="safe"] { --state: var(--red); --on-state: #FFFFFF; }
+html[data-palette="b2"][data-phase="waiting"] { --state: var(--yellow); --on-state: #121110; }
+/* That page's hard-coded hovers, in B2's values */
+html[data-palette="b2"] .btn-stop:hover { background: #A8181F; border-color: #A8181F; }
+html[data-palette="b2"] .btn-ink { background: #ECE7E0; color: #121110; } html[data-palette="b2"] .btn-ink:hover { background: #FFFFFF; }
+/* Red as a line or mark on the dark page is under 3:1 (2.99 on --bg, 2.65 on --sheet). Draw red lines in the lighter mark red. */
+html[data-palette="b2"] { --red-mark: #FF8A85; }
