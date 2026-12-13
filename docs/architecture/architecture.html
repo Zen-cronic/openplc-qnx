@@ -52,6 +52,7 @@
   .card::after { content: ""; position: absolute; left: 50%; top: 100%; width: calc(var(--u) * 3); height: var(--lead); margin-left: calc(var(--u) * -1.5); background: var(--wire); }
   .card.red { background: var(--red); color: var(--on-red); }
   .card.red::after { background: var(--red-line); }
+  .card.sans b { font: 500 calc(var(--u) * 24)/1.1 var(--f-d); font-stretch: normal; }
   .card.flat::after { display: none; }
   .card.below { transform: translate(-50%, 0); } .card.mid { transform: translate(-50%, -50%); } .card.side { transform: translate(0, -50%); }
   .card.plain { background: none; color: var(--ink); padding: 0; } .card.plain span { font: 500 calc(var(--u) * 19)/1.15 var(--f-d); }
@@ -196,12 +197,12 @@ wire([[lineplant.x + 70, cabFront + 10], [lineplant.x + 70, frontZ], [lineplant.
 // 1: the Editor's program goes to plc_main
 at(wire([[EX + 230, EZ - 40], [plcMain.x - 70, EZ - 40], [plcMain.x - 70, edgeZ - 6], [plcMain.x - 70, cabFront + 10]], C.wire), 1);
 // 2: inputs and outputs every scan, plc_main to lineplant
-at(wire([[plcMain.x + 60, frontZ - 40], [lineplant.x - 60, frontZ - 40]], C.wire), 2);
+at(wire([[plcMain.x + 60, frontZ - 110], [lineplant.x - 60, frontZ - 110]], C.wire), 2);
 // 3: terminated: down from plc_main, along the kernel, up into lineplant
-at(wire([[plcMain.x + 20, cabFront + 10], [plcMain.x + 20, frontZ + 50], [lineplant.x - 20, frontZ + 50], [lineplant.x - 20, cabFront + 10]], C.redLine, 44), 3);
+at(wire([[plcMain.x + 20, cabFront + 10], [plcMain.x + 20, frontZ + 60], [lineplant.x - 20, frontZ + 60], [lineplant.x - 20, cabFront + 10]], C.redLine, 44), 3);
 // 4: linesup restarts plc_main, and the operator screen's Start goes to lineplant
-at(wire([[linesup.x + 70, frontZ - 40], [plcMain.x - 120, frontZ - 40]], C.wire), 4);
-at(wire([[SX - 70, SZ + 40], [SX - 70, frontZ - 160], [lineplant.x + 150, frontZ - 160], [lineplant.x + 150, cabFront - 40]], C.wire), 4);
+at(wire([[linesup.x + 70, frontZ - 110], [plcMain.x - 120, frontZ - 110]], C.wire), 4);
+at(wire([[SX - 70, SZ + 40], [SX - 70, edgeZ + 60], [lineplant.x + 150, edgeZ + 60], [lineplant.x + 150, edgeZ - 6], [lineplant.x + 150, cabFront + 10]], C.wire), 4);
 
 // Light: one soft lamp over the line, a dim ceiling, and the floor fading into the night
 scene.add(new THREE.HemisphereLight('#FFFFFF', '#3A3835', 1.1));
@@ -230,28 +231,30 @@ function card(point, title, line, { lead = 36, red = false, n = 0, flat = false,
   if (n) d.dataset.step = n;
   labels.append(d); return d;
 }
+// Put a step marker 14 px left of a label, level with it
+function beside(base, d) { const b = base.getBoundingClientRect(), st = stage.getBoundingClientRect(); d.style.left = `${b.left - st.left - 14 * u - 16 * u}px`; d.style.top = `${b.top - st.top + b.height / 2}px`; return d; }
 // Put a label 14 px above another one, centred on it
 function above(base, d) { const b = base.getBoundingClientRect(), st = stage.getBoundingClientRect(); d.style.transform = 'translate(-50%, -100%)'; d.style.left = `${b.left - st.left + b.width / 2}px`; d.style.top = `${b.top - st.top - 14 * u}px`; return d; }
 function tag(point, n, dx = 0, dy = 0) {
   const [x, y] = px(point), d = document.createElement('div');
-  d.className = `tag${n === 3 ? ' red' : ''}`; d.textContent = n; d.style.left = `${x + dx * u}px`; d.style.top = `${y + dy * u}px`; d.dataset.step = n; labels.append(d);
+  d.className = `tag${n === 3 ? ' red' : ''}`; d.textContent = n; d.style.left = `${x + dx * u}px`; d.style.top = `${y + dy * u}px`; d.dataset.step = n; labels.append(d); return d;
 }
-card(new THREE.Vector3(EX + 170, EY + 260, EZ - 80), 'OpenPLC Editor', 'Compiles the ladder program', { lead: 26 });
-card(linesup.top, 'linesup', ['The supervisor.', 'Restarts the runtime'], { lead: 26 });
+card(new THREE.Vector3(EX + 170, EY + 260, EZ - 80), 'OpenPLC Editor', 'Compiles the ladder program', { lead: 26, cls: 'sans' });
+card(linesup.top, 'linesup', ['The supervisor that', 'restarts the runtime'], { lead: 26 });
 const plcCard = card(plcMain.top, 'plc_main', 'The OpenPLC runtime', { lead: 26 });
-card(lineplant.top, 'lineplant', ['Resource manager on /dev/plc.', 'Owns the motor and gate'], { lead: 26 });
-card(new THREE.Vector3(SX, SY + 270, SZ + 30), 'Operator screen', ['In your browser.', 'Has the Start key'], { lead: 26 });
+card(lineplant.top, 'lineplant', ['Resource manager on /dev/plc', 'that owns the motor and gate'], { lead: 26 });
+card(new THREE.Vector3(SX, SY + 270, SZ + 30), 'Operator screen', ['In your browser, with', 'the Start key'], { lead: 26, cls: 'sans' });
 card(toWorld(120, 0, machine.floorArea.z1 + 10), null, 'The simulated conveyor', { lead: -12, flat: true, cls: 'below' });
 card(new THREE.Vector3(PX0 + 60, PH * 0.5, edgeZ), null, 'QNX 8.0 microkernel', { flat: true, lead: 0, cls: 'plain side' });
-card(new THREE.Vector3((plcMain.x + lineplant.x) / 2, PH, frontZ - 40), null, 'I/O every 10 ms', { lead: 34, n: 2 });
-above(plcCard, card(plcMain.top, 'terminated', null, { lead: 0, red: true, flat: true, n: 3 }));
-card(new THREE.Vector3((plcMain.x + lineplant.x) / 2 - 60, PH * 0.5, edgeZ), null, 'the kernel closes its connection', { red: true, flat: true, lead: 0, cls: 'mid', n: 3 });
-card(new THREE.Vector3(f1.x + 175, 1, (f0.z + f1.z) / 2 + 60), null, ['outputs off 0.15 ms later,', 'median, simulated line'], { red: true, flat: true, lead: 0, cls: 'side', n: 3 });
-tag(new THREE.Vector3(-1500, 1, EZ - 40), 1, 0, -32);
-tag(new THREE.Vector3(plcMain.x + 60, PH, frontZ - 40), 2, 30, -40);
-tag(new THREE.Vector3(plcMain.x + 20, PH, frontZ + 50), 3, -34, 12);
-tag(new THREE.Vector3((linesup.x + plcMain.x) / 2, PH, frontZ - 40), 4, 0, -30);
-card(new THREE.Vector3(SX - 70, 1, frontZ + 200), null, 'Start', { flat: true, lead: 0, cls: 'mid' }).dataset.step = 4;
+card(new THREE.Vector3((plcMain.x + lineplant.x) / 2, PH, frontZ - 110), null, 'I/O every 10 ms', { lead: 34, n: 2 });
+const termCard = above(plcCard, card(plcMain.top, 'Terminated', null, { lead: 0, red: true, flat: true, cls: 'sans', n: 3 }));
+card(new THREE.Vector3((plcMain.x + lineplant.x) / 2 - 60, PH * 0.5, edgeZ), null, ["The kernel closes plc_main's", 'connection to /dev/plc'], { red: true, flat: true, lead: 0, cls: 'mid', n: 3 });
+card(new THREE.Vector3(f1.x + 260, 1, (f0.z + f1.z) / 2 + 60), null, ['lineplant turns the outputs off', '0.15 ms after the terminate,', 'the median on the simulated line'], { red: true, flat: true, lead: 0, cls: 'side', n: 3 });
+tag(new THREE.Vector3(EX + 230, 1, EZ - 40), 1, 34, -30);
+tag(new THREE.Vector3(plcMain.x + 300, PH, frontZ - 110), 2, 0, -34);
+beside(termCard, tag(new THREE.Vector3(), 3));
+tag(new THREE.Vector3(linesup.x + 300, PH, frontZ - 110), 4, 0, -34);
+card(new THREE.Vector3(SX - 70, 1, (SZ + edgeZ) / 2 + 60), null, 'Start, sent to lineplant', { flat: true, lead: 0, cls: 'mid' }).dataset.step = 4;
 
 const STEPS = [
   'The OpenPLC Editor compiles the ladder program for QNX.',
