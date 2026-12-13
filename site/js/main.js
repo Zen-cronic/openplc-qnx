@@ -1,8 +1,10 @@
-// Runs the page: one line (js/line.js), one animation loop, and every section drawn from that line.
+// Runs the page: one replayed line (js/line.js), one animation loop, and every part of the page drawn from that line.
+// The ten other machines on the first screen replay their own recordings (js/floor.js).
 import { SITE } from '../config.js';
 import { TERMINATIONS_MS } from '../data/terminations.js';
 import { Line, loadRecording, RECORDED_FALLBACK } from './line.js';
-import { createPlan } from './plan.js';
+import { createDrawing } from './drawing.js';
+import { createFloor } from './floor.js';
 import { createLadder } from './ladder.js';
 import { createTimes, createScans } from './charts.js';
 
@@ -12,30 +14,46 @@ const root = document.documentElement;
 // Video: no id in config.js, no section
 if (SITE.DEMO_VIDEO_YOUTUBE_ID) {
   const v = $('#video'), f = document.createElement('iframe');
-  v.innerHTML = '<div class="wrap"><h2 id="video-h">Watch the demo</h2></div>';
+  v.className = 'sec'; v.innerHTML = '<div class="head"><h2 id="video-h">Watch the demo</h2></div>';
   Object.assign(f, { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(SITE.DEMO_VIDEO_YOUTUBE_ID)}`, title: 'Demo video', allowFullscreen: true, loading: 'lazy' });
-  v.firstChild.append(f); v.hidden = false;
+  f.style.cssText = 'width:100%;aspect-ratio:16/9;border:2px solid var(--ink)'; v.append(f); v.hidden = false;
 }
+
+// Phone menu
+const menu = $('#menu'), nav = $('#nav');
+menu.addEventListener('click', () => { const open = !nav.classList.contains('open'); nav.classList.toggle('open', open); menu.setAttribute('aria-expanded', String(open)); });
+nav.addEventListener('click', e => { if (e.target.closest('a')) { nav.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { nav.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); menu.focus(); } });
 
 const line = new Line(await loadRecording().catch(() => RECORDED_FALLBACK));
 const prefers = matchMedia('(prefers-reduced-motion: reduce)');
-let still = prefers.matches, wake = 0, scene = null, sceneFailed = false, started = false;
+let still = prefers.matches, wake = 0;
 const poke = (ms = 1500) => { wake = performance.now() + ms; };
 
-const plan = createPlan($('#plan'), line), ladder = createLadder($('#ladder'), line);
-const times = createTimes($('#times')), scans = createScans($('#scans'));
-const small = [['flow', createPlan($('#plan-flow'), line, true)], ['try', createPlan($('#plan-try'), line, true)]];
-let heroPlan = null;
+const heroBelt = createDrawing($('#c1-belt'), line, true);
+heroBelt.draw(performance.now(), 0, true);
+// Everything below the first screen is built afterwards, one piece per task, so no single task holds up the page.
+// Each piece is drawn once when built, so a part that starts off screen is never seen half built.
+let drawing = null, progDrawing = null, plantDrawing = null, ladder = null, times = null, scans = null;
+const later = [
+  () => { drawing = createDrawing($('#draw'), line); drawing.draw(performance.now(), 0, true); },
+  () => { progDrawing = createDrawing($('#draw-program'), line, true); progDrawing.draw(performance.now(), 0, true); },
+  () => { plantDrawing = createDrawing($('#draw-plant'), line, true); plantDrawing.draw(performance.now(), 0, true); },
+  () => { ladder = createLadder($('#ladder'), line); ladder.draw(); },
+  () => { times = createTimes($('#times')); },
+  () => { scans = createScans($('#scans')); },
+];
+const idle = window.requestIdleCallback || (f => setTimeout(f, 1));
+const buildNext = () => { const f = later.shift(); if (!f) return; f(); poke(); idle(buildNext, { timeout: 400 }); };
+const startBuild = () => setTimeout(() => idle(buildNext, { timeout: 400 }), 0);
+if (document.readyState === 'complete') startBuild(); else addEventListener('load', startBuild, { once: true });
+let floor = null;
+createFloor($('.rungs')).then(f => { floor = f; poke(); });
 
-// Which sections are on screen. Anything off screen isn't drawn.
+// Which parts are on screen. Anything off screen isn't drawn.
 const vis = {};
 const watch = (key, el, margin = '80px') => new IntersectionObserver(es => { vis[key] = es[es.length - 1].isIntersecting; if (vis[key]) poke(); }, { rootMargin: margin }).observe(el);
-watch('hero', $('#stage')); watch('times', $('#times'), '-12% 0px'); watch('bench', $('.bench')); watch('flow', $('#flow')); watch('try', $('#plan-try')); watch('scans', $('#scans'), '-10% 0px');
-const strips = $$('[data-strip]').map((el, i) => {
-  const belt = document.createElement('div'); belt.className = 'strip-belt'; el.append(belt);
-  const boxes = [0, 1, 2, 3].map(k => { const b = document.createElement('i'); b.className = 'strip-box'; el.append(b); return b; });
-  watch(`strip${i}`, el); return { belt, boxes, el };
-});
+watch('hero', $('.floor')); watch('draw', $('#draw')); watch('bench', $('.bench')); watch('flow', $('#flow')); watch('times', $('#times'), '-12% 0px'); watch('scans', $('#scans'), '-10% 0px');
 
 // State: the words, colours and buttons that follow the line
 const word = p => SITE.STATES[p][0], say1 = p => SITE.STATES[p][1];
@@ -45,23 +63,21 @@ const FLOW = {
   waiting: { sup: ['', 'Watching the runtime'], run: ['', 'Running the program again'], dev: ['wait', 'Keeps the outputs off until Start'] },
 };
 const say = (k, t) => { const n = $(`[data-say="${k}"]`); if (n.textContent !== t) n.textContent = t; };
+const sayLine = t => { for (const n of $$('[data-line]')) if (n.textContent !== t) n.textContent = t; };
 const enable = (b, v) => b.setAttribute('aria-disabled', String(!v));
 function showPhase() {
   const p = line.phase;
   root.dataset.phase = p;
-  const shown = p === 'running' && !started ? 'starting' : p;   // while the machine is still being put together
-  root.classList.toggle('starting', shown === 'starting');
-  for (const n of $$('[data-word]')) n.textContent = word(shown);
-  $('#plate-line').textContent = say1(shown);
-  $('[data-act="terminate"]').textContent = p === 'safe' ? 'Restarting' : 'Terminate the runtime';
-  enable($('[data-act="terminate"]'), p === 'running'); enable($('[data-act="start"]'), p === 'waiting');
+  for (const n of $$('[data-word]')) n.textContent = word(p);
+  sayLine(say1(p));
+  for (const b of $$('[data-act="terminate"]')) { b.textContent = p === 'safe' ? 'Restarting' : 'Terminate the runtime'; enable(b, p === 'running'); }
+  for (const b of $$('[data-act="start"]')) enable(b, p === 'waiting');
   for (const b of $$('[data-act="line"]')) {
-    const small = b.classList.contains('btn-small');
-    b.textContent = p === 'running' ? (small ? 'Terminate' : 'Terminate the runtime') : p === 'safe' ? 'Restarting' : 'Start';
+    b.textContent = p === 'running' ? 'Terminate the runtime' : p === 'safe' ? 'Restarting' : 'Start';
     b.dataset.does = p === 'waiting' ? 'start' : 'stop'; enable(b, p !== 'safe');
   }
   for (const [k, [look, text]] of Object.entries(FLOW[p])) { $(`[data-node="${k}"]`).dataset.look = look; say(k, text); }
-  scene?.invalidate(); poke();
+  poke();
 }
 const step = n => { for (const li of $$('#steps li')) li.toggleAttribute('data-done', +li.dataset.step <= n); };
 
@@ -73,12 +89,13 @@ function terminate() {
   let i; do i = Math.floor(Math.random() * TERMINATIONS_MS.length); while (i === last);
   last = i;
   const ms = TERMINATIONS_MS[i];
-  times.mark(i);
-  $('#ruler-text').innerHTML = `<b>${ms.toFixed(3)} ms</b><span>Outputs off. Picked at random from 205 measured times.</span>`;
+  times?.mark(i);
+  $('#ruler-text').innerHTML = `<b>${ms.toFixed(3)} ms</b><span>Outputs off. One of the 205 measured times, picked at random.</span>`;
   mark.style.left = `${ms * 10}%`;
   for (const a of mark.getAnimations()) a.cancel();
   mark.style.opacity = 1;
   if (!still) mark.animate([{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 110, easing: 'ease-in' });
+  sayLine(`${say1('safe')} ${ms.toFixed(3)} ms after terminate, in one of the 205 measured runs.`);
   step(1); setTimeout(() => line.phase === 'safe' && step(2), still ? 0 : 320);
 }
 const start = () => { if (line.start()) step(4); };
@@ -90,7 +107,7 @@ document.addEventListener('click', e => {
 });
 // In the still version nothing moves after Start, so the box is put back where the slider says and the restarted
 // program sees it arrive. Otherwise the ladder would show an empty queue with the box sitting at the gate.
-line.addEventListener('phase', () => { showPhase(); if (line.phase === 'waiting') step(3); if (still && line.phase === 'running') pose(); });
+line.addEventListener('phase', () => { const p = line.phase, kept = p === 'safe' ? $('[data-line]').textContent : null; showPhase(); if (kept) sayLine(kept); if (p === 'waiting') step(3); if (still && p === 'running') pose(); });
 
 // The last box, in words
 const verdict = $('#verdict');
@@ -100,10 +117,10 @@ line.addEventListener('box', ({ detail: b }) => {
   else if (b.result === 'missed') setVerdict('missed', `Box ${b.id} missed. The gate opened ${-b.offset} mm early.`);
   else {
     setVerdict('note', `Box ${b.id} passed. The restarted program never saw it arrive.`);
-    if (line.phase === 'running') $('#plate-line').textContent = `Box ${b.id} goes past the gate. The restarted program never saw it arrive.`;
+    if (line.phase === 'running') sayLine(`Box ${b.id} goes past the gate. The restarted program never saw it arrive.`);
     return;
   }
-  if (line.phase === 'running') $('#plate-line').textContent = say1('running');
+  if (line.phase === 'running') sayLine(say1('running'));
 });
 line.addEventListener('program', () => {
   if (!still && line.nextProgram) setVerdict('note', 'The program changes after this box.');
@@ -116,13 +133,13 @@ $('#slow').addEventListener('change', e => { line.setSlow(e.target.checked); if 
 
 // Still version: for reduced motion, or when the visitor pauses the page. A slider moves the box instead.
 const scrub = $('#scrub-in');
-function pose() { if (line.phase !== 'running') return; setVerdict('', ''); line.poseAt(+scrub.value); scene?.invalidate(); poke(); }
+function pose() { if (line.phase !== 'running') return; setVerdict('', ''); line.poseAt(+scrub.value); poke(); }
 scrub.addEventListener('input', pose);
 function setStill(v) {
   still = v; root.classList.toggle('still', v);
   $('#scrub').hidden = !v;
   const b = $('#motion'); b.textContent = v ? 'Play all motion' : 'Pause all motion'; b.setAttribute('aria-pressed', String(v));
-  scene?.setStill(v); if (!v) line.resume(); poke();
+  if (!v) line.resume(); poke();
 }
 $('#motion').addEventListener('click', () => setStill(!still));
 prefers.addEventListener('change', () => setStill(prefers.matches));
@@ -130,27 +147,13 @@ prefers.addEventListener('change', () => setStill(prefers.matches));
 // Timing chart range
 for (const b of $$('[data-range]')) b.addEventListener('click', () => {
   for (const o of $$('[data-range]')) o.setAttribute('aria-pressed', String(o === b));
-  times.setRange(b.dataset.range, performance.now(), still); poke();
+  times?.setRange(b.dataset.range, performance.now(), still); poke();
 });
 
-// Band: the state word is the line's. While the shop floor fills the screen, the line isn't in view yet, so the word
-// waits, rather than say "Running" over a floor whose Conveyor 1 may be waiting for Start.
-new IntersectionObserver(([e]) => { root.classList.toggle('at-line', e.isIntersecting || e.boundingClientRect.top < 0); }, { rootMargin: '0px 0px -30% 0px' }).observe($('#line'));
-// Its button appears once the line's controls have scrolled up out of view, not while the line is still below: from
-// the floor at the top it would stop a line nobody can see
-new IntersectionObserver(([e]) => { $('.band [data-act="line"]').hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe($('#console .keys'));
-const links = $$('.band nav a');
-const spy = new IntersectionObserver(es => { for (const e of es) { const a = links.find(l => l.hash === `#${e.target.id}`); if (e.isIntersecting) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); } }, { rootMargin: '-45% 0px -50%' });
+// Section links: mark the one in view
+const links = $$('.top nav a');
+const spy = new IntersectionObserver(es => { for (const e of es) { const a = links.find(l => l.hash === `#${e.target.id}`); if (!a) continue; if (e.isIntersecting) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); } }, { rootMargin: '-45% 0px -50%' });
 for (const a of links) spy.observe($(a.hash));
-
-// Contributions: each numbered box rides in from the left at one speed and stops. Then the 25 tests fill in, one by one.
-const cells = $('#cells'); for (let i = 0; i < 25; i++) cells.append(document.createElement('i'));
-const once = (el, fn) => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); if (!still && line.moving) fn(); } }, { rootMargin: '0px 0px -12%' }); o.observe(el); };
-for (const b of $$('.pr-box')) once(b.closest('li'), () => {
-  const i = [...$('#prs').children].indexOf(b.closest('li')), d = b.offsetWidth + 4;
-  b.animate([{ transform: `translateX(${-d}px)` }, { transform: 'none' }], { duration: d * 5, delay: i * 160, fill: 'backwards', easing: 'linear' });
-});
-once(cells, () => [...cells.children].forEach((c, i) => c.animate([{ background: 'var(--panel-2)' }, { background: 'var(--panel-2)' }], { duration: 60 + i * 55 })));
 
 // The messages between the runtime and /dev/plc: one second on screen for each 10 ms scan
 const wIn = $('.w-in'), wOut = $('.w-out');
@@ -163,53 +166,29 @@ function drawFlow(dt) {
   wIn.style.setProperty('--p', (1 - k).toFixed(3)); wOut.style.setProperty('--p', k.toFixed(3));
   say('motor', line.motor ? 'On' : 'Off'); say('gate', line.gate ? 'Open' : 'Closed');
 }
-function drawStrip({ belt, boxes, el }) {
-  const s = line.pos * 1.2, w = el.clientWidth, n = w < 720 ? 2 : 4, span = w + 120;
-  belt.style.transform = `translateX(${(s % 60).toFixed(1)}px)`;
-  boxes.forEach((b, i) => { b.hidden = i >= n; b.style.transform = `translateX(${((s + i * span / n + i * i * 23) % span - 60).toFixed(1)}px)`; });
-}
+// Conveyor 1's coils on the first screen
+const c1 = { motor: $('[data-c1="motor"]'), gate: $('[data-c1="gate"]') };
+function drawC1() { c1.motor.toggleAttribute('data-on', line.motor); c1.gate.toggleAttribute('data-on', line.gate); }
 
 // The loop
-const perf = { n: 0, ms: 0 };
-let prev = performance.now(), gateWas = null;
+let prev = performance.now(), floorAt = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = now - prev, dt = Math.min(raw, 50); prev = now;
-  if (!started && (sceneFailed || still || scene?.assembled || vis.hero === false)) { started = true; showPhase(); }
-  if (started && (!still || line.phase === 'safe')) line.step(dt);
+  if (!still || line.phase === 'safe') line.step(dt);
   const active = line.moving && !still || now < wake || line.phase === 'safe';
-  if (started) scene?.skipBuild();
-  if (vis.hero && scene) {
-    if (scene.draw(now, dt) && raw < 250) { perf.n += 1; perf.ms += raw; }
-    if (scene.assembled) root.classList.add('built');
-    if (perf.n >= 90) { if (perf.ms / perf.n > 21) scene.easeOff(); perf.n = perf.ms = 0; }
+  if (vis.hero) {
+    if (active) { heroBelt.draw(now, dt, still); drawC1(); }
+    if (floor && (still || now - floorAt > 50)) { floorAt = now; floor.draw(now, still); }
   }
-  if (gateWas !== line.gate) $('#stage').dataset.gate = (gateWas = line.gate) ? 'open' : 'closed';
-  if (vis.hero && heroPlan && active) heroPlan.draw(now, dt, still);
-  if (vis.times) times.draw(now, still);
-  if (vis.scans) scans.draw(now, still);
-  if (vis.bench && active) { plan.draw(now, dt, still); ladder.draw(); }
-  if (active) for (const [k, p] of small) if (vis[k]) p.draw(now, dt, still);
+  if (vis.draw && active) drawing?.draw(now, dt, still);
+  if (vis.bench && active) { progDrawing?.draw(now, dt, still); ladder?.draw(); }
+  if (vis.times) times?.draw(now, still);
+  if (vis.scans) scans?.draw(now, still);
   if (vis.flow && (active || line.scanning)) drawFlow(dt);
-  if (active) strips.forEach((s, i) => vis[`strip${i}`] && drawStrip(s));
+  if (vis.flow && active) plantDrawing?.draw(now, dt, still);
 }
-addEventListener('resize', () => { scene?.resize(); times.layout(); scans.layout(); if (line.program === 'gate_position') ladder.relax(); poke(); });
+addEventListener('resize', () => { times?.layout(); scans?.layout(); if (line.program === 'gate_position') ladder?.relax(); poke(); });
 showPhase(); setStill(still); if (still) pose();
 requestAnimationFrame(frame);
-
-// The 3D line loads after the words are on screen. Without WebGL, the flat drawing takes its place.
-await document.fonts.load('700 20px "Barlow Semi Condensed"').catch(() => {});
-document.fonts.load('15px "B612"').then(() => { times.layout(); poke(); }).catch(() => {});
-// The line sits below the shop floor, so its 3D (and three.js) loads after the page has loaded, once the line comes
-// within half a screen of view
-if (document.readyState !== 'complete') await new Promise(go => addEventListener('load', go, { once: true }));
-await new Promise(go => { const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); go(); } }, { rootMargin: '50% 0px' }); o.observe($('#stage')); });
-try {
-  const { createScene } = await import('./scene.js');
-  scene = createScene($('#gl'), $$('.tag'), line, { still });
-  scene.resize(); root.classList.add('ready');
-  new ResizeObserver(() => scene.resize()).observe($('#stage'));
-} catch (e) {
-  scene = null; sceneFailed = true; $('#gl').hidden = $('#tags').hidden = true; $('#plan-hero').hidden = false;
-  heroPlan = createPlan($('#plan-hero'), line); poke();
-}
+document.fonts.ready.then(() => { times?.layout(); scans?.layout(); poke(); });

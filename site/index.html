@@ -8,243 +8,238 @@
 <meta name="description" content="OpenPLC Editor projects, compiled by the Editor and running a sorting line on the QNX 8.0 real-time operating system. Terminate the PLC runtime, and the motor stops and the gate closes within one 10 ms scan.">
 <!-- Social preview. Most sites need a full address here, so add the public URL in front once it is chosen. -->
 <meta property="og:image" content="img/preview.png">
-<meta name="theme-color" content="#383E42">
+<meta name="theme-color" content="#F4F6F8">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/BarlowSemiCondensed-Bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" imagesizes="(max-height: 800px) and (min-width: 1081px) 100vw, 116vw" fetchpriority="high">
-<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-tall-780.webp" fetchpriority="high">
+<link rel="preload" href="fonts/LeagueGothic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Epilogue-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
 <script type="module" src="js/main.js"></script>
-<script type="module" src="js/floor.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
 
-<header class="band" id="top">
-  <p class="band-state" id="band-state"><i class="lamp" aria-hidden="true"></i><span data-word>Running</span></p>
-  <nav aria-label="Sections">
-    <a href="#program">Program</a>
-    <a href="#processes">How it stops</a>
-    <a href="#timing">Timing</a>
-    <a href="#load">Under load</a>
-    <a href="#contributions">Contributions</a>
-  </nav>
-  <div class="band-actions">
-    <button type="button" class="btn btn-small btn-band" data-act="line" hidden>Terminate</button>
-    <a class="btn btn-small btn-light" href="https://github.com/Zen-cronic/openplc-qnx">Source code</a>
+<header class="top" id="top">
+  <div class="top-in">
+    <!-- Room for the product name, once it is chosen -->
+    <div class="name-slot"></div>
+    <nav aria-label="Sections" id="nav">
+      <a href="#line">The line</a>
+      <a href="#program">Program</a>
+      <a href="#processes">How it stops</a>
+      <a href="#timing">Timing</a>
+      <a href="#load">Under load</a>
+      <a href="#contributions">Contributions</a>
+    </nav>
+    <div class="top-acts">
+      <a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx">Source code</a>
+      <button type="button" class="btn btn-line btn-s menu" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+    </div>
   </div>
 </header>
 
-<main id="main">
-  <section class="hero lead" id="floor" aria-labelledby="headline">
+<main id="main" class="frame">
+  <div class="rails" aria-hidden="true"><i></i><i></i></div>
+  <section class="sec hero" id="floor" aria-labelledby="headline">
+    <span class="no" aria-hidden="true">1</span>
     <div class="hero-text">
-      <h1 id="headline"><span>Terminate the PLC runtime.</span> <span>The belt stops.</span></h1>
-    </div>
-    <div class="floor-stage" id="floor-stage">
-      <picture>
-        <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-tall-780.webp">
-        <img class="floor-poster" id="floor-poster" src="img/floor-wide-1880.webp" srcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" sizes="(max-height: 800px) and (min-width: 1081px) 100vw, 116vw" width="1880" height="626" fetchpriority="high" alt="A simulated factory floor with eleven machines. Conveyor 1, in the middle, is wired to a controller cabinet.">
-      </picture>
-      <button type="button" class="btn btn-small btn-light floor-play" id="floor-play" hidden>Play the 3D floor</button>
-      <p class="floor-note" id="floor-note" hidden>This browser can’t draw the 3D floor, so this is a still picture of it.</p>
-    </div>
-    <div class="floor-cap">
-      <p class="floor-lead">A PLC is the controller that runs a machine, and the runtime is its software. Every machine on this floor replays outputs recorded from OpenPLC, ported to QNX&nbsp;8.0. Watch Conveyor&nbsp;1: its runtime is terminated, the motor stops and the gate closes, and it waits for Start.</p>
-      <div class="floor-act">
-        <a class="btn btn-stop" href="#line">Terminate the runtime yourself</a>
-        <p class="fine">A replay of recordings, not connected to a QNX machine. Motion is animated.</p>
-      </div>
-    </div>
-    <details class="floor-who">
-      <summary>Who wrote the programs on this floor</summary>
-      <div>
-        <p>Conveyor&nbsp;1 runs this project’s own program. The other ten machines run open-source PLC programs from GitHub, written by other people. Their outputs were recorded one after another on the QNX virtual machine, in a separate run from Conveyor&nbsp;1, and play in loops.</p>
-        <ul class="who-list">
-          <li><b>Box packaging</b><span>nishitojha, MIT licence</span></li>
-          <li><b>Sorting conveyor</b><span>Dhruv Patel, MIT licence</span></li>
-          <li><b>Roll-up door</b><span>Jeanne McClure, MIT licence</span></li>
-          <li><b>Crossing light</b><span>JW Control, MIT licence</span></li>
-          <li><b>Tank</b><span>MH.Lu, MIT licence</span></li>
-          <li><b>Inspection station</b><span>Victor Emma-Wele, MIT licence</span></li>
-          <li><b>Centrifuge</b><span>Chu Trung Anh, Apache-2.0 licence</span></li>
-          <li><b>Belt with start warning</b><span>Gattex11, MIT licence</span></li>
-          <li><b>Pump pair</b><span>Basil Saad Alqahtani, MIT licence</span></li>
-          <li><b>Goods lift</b><span>lfoliveira08, MIT licence</span></li>
-        </ul>
-      </div>
-    </details>
-  </section>
-
-  <section class="hero run" id="line" aria-labelledby="line-h">
-    <div class="hero-text">
-      <h2 id="line-h">Terminate the runtime yourself</h2>
-      <div class="hero-copy">
-        <p>This is OpenPLC, ported to QNX&nbsp;8.0, a real&#8209;time operating system. It runs OpenPLC Editor projects.</p>
-        <p>A terminated runtime can’t stop the belt itself. The QNX kernel closes its connection to the outputs, so the motor stops and the gate closes within 10&nbsp;ms. Both stay that way until someone presses Start, in case a person is clearing a jam.</p>
-      </div>
-    </div>
-    <div class="stage" id="stage">
-      <noscript><img class="poster" src="img/line.webp" alt="A conveyor with an arrival beam, a gate that pushes boxes into a bin, and a motor light."></noscript>
-      <canvas id="gl" role="img" aria-label="A conveyor with an arrival beam, a gate that pushes boxes into a bin, and a motor light."></canvas>
-      <div class="plan plan-hero" id="plan-hero" hidden></div>
-      <div class="tags" id="tags" aria-hidden="true">
-        <span class="tag" data-side="up" data-anchor="arrival"><b>Arrival beam</b></span>
-        <span class="tag" data-side="up" data-anchor="gate"><b>Gate</b></span>
-        <span class="tag" data-side="up" data-anchor="lamp"><b>Motor light</b></span>
-      </div>
-    </div>
-    <div class="console" id="console">
-      <div class="plate">
-        <p class="plate-word" data-word>Running</p>
-        <p class="plate-line" id="plate-line" aria-live="polite">The gate opens when a box reaches it.</p>
-      </div>
+      <h1 id="headline"><span>Terminate the</span> <span>PLC runtime.</span> <span>The belt stops.</span></h1>
+      <p class="lead">A PLC is the controller that runs a machine, and the runtime is its software. This is OpenPLC, ported to QNX&nbsp;8.0. Terminate Conveyor&nbsp;1’s runtime, and its motor and gate go off within one 10&nbsp;ms scan.</p>
       <div class="keys">
         <button type="button" class="btn btn-stop" data-act="terminate">Terminate the runtime</button>
-        <button type="button" class="btn btn-start" data-act="start" aria-disabled="true">Start</button>
+        <button type="button" class="btn btn-line" data-act="start" aria-disabled="true">Start</button>
       </div>
-      <div class="ruler" id="ruler">
-        <p id="ruler-text">One scan takes 10 ms. Terminate the runtime to time the stop.</p>
-        <div class="ruler-track" aria-hidden="true"><i class="ruler-mark"></i></div>
-        <div class="ruler-ends" aria-hidden="true"><span>0 ms</span><span>10 ms</span></div>
+      <p class="say" aria-live="polite"><b data-word>Running</b> <span data-line>The belt carries each box to the gate.</span></p>
+    </div>
+
+    <figure class="sheet floor" aria-labelledby="floor-cap">
+      <ol class="rungs" aria-label="Eleven machines and the people who wrote their programs">
+        <li class="m c1" id="c1">
+          <p class="m-name">Conveyor&nbsp;1<small>This project’s own program</small></p>
+          <div class="c1-belt" id="c1-belt" aria-hidden="true"></div>
+          <span class="coils" aria-hidden="true"><span class="coil" data-c1="motor"><i></i>Motor</span><span class="coil" data-c1="gate"><i></i>Gate</span></span>
+          <span class="tag" data-word>Running</span>
+        </li>
+        <li class="m" data-prog="packaging"><p class="m-name">Box packaging<small>nishitojha, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="Motor_1"><i></i>Belt</span><span class="coil" data-out="Linear_actuator"><i></i>Pusher</span><span class="coil" data-out="Filling_Process"><i></i>Filling</span><span class="coil" data-out="LED"><i></i>Lamp</span></span></li>
+        <li class="m" data-prog="sorting"><p class="m-name">Sorting conveyor<small>Dhruv Patel, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="CONV_MOTOR_1"><i></i>Belts</span><span class="coil" data-out="REJECT_SOL"><i></i>Reject</span><span class="coil" data-out="FAULT_LAMP"><i></i>Fault lamp</span></span></li>
+        <li class="m" data-prog="garage"><p class="m-name">Roll-up door<small>Jeanne McClure, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="motor_up"><i></i>Up</span><span class="coil" data-out="motor_down"><i></i>Down</span><span class="coil" data-out="open_lamp"><i></i>Open lamp</span><span class="coil" data-out="shut_lamp"><i></i>Shut lamp</span></span></li>
+        <li class="m" data-prog="semaforo"><p class="m-name">Crossing light<small>JW Control, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="H1"><i></i>Red</span><span class="coil" data-out="H2"><i></i>Yellow</span><span class="coil" data-out="H3"><i></i>Green</span><span class="coil" data-out="H4"><i></i>Walk</span></span></li>
+        <li class="m" data-prog="tank"><p class="m-name">Tank<small>MH.Lu, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="blk" data-num="level_hmi">Level <b>0</b></span><span class="coil" data-out="pump_out"><i></i>Pump</span></span></li>
+        <li class="m" data-prog="inspection"><p class="m-name">Inspection station<small>Victor Emma-Wele, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="green_out"><i></i>Pass lamp</span><span class="coil" data-out="red_out"><i></i>Fail lamp</span></span></li>
+        <li class="m" data-prog="centrifuge"><p class="m-name">Centrifuge<small>Chu Trung Anh, Apache-2.0 licence</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="bCentrifugeStatus"><i></i>Status lamp</span></span></li>
+        <li class="m" data-prog="conveyor"><p class="m-name">Belt with start warning<small>Gattex11, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="Warning_Horn"><i></i>Horn</span><span class="coil" data-out="Motor"><i></i>Motor</span><span class="coil" data-out="Run_Lamp"><i></i>Run lamp</span></span></li>
+        <li class="m" data-prog="startup"><p class="m-name">Pump pair<small>Basil Saad Alqahtani, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="Motor_1"><i></i>Pump 1</span><span class="coil" data-out="Motor_2"><i></i>Pump 2</span></span></li>
+        <li class="m" data-prog="elevator"><p class="m-name">Goods lift<small>lfoliveira08, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="blk" data-num="PUB_CURRENT_FLOOR">Floor <b>0</b></span><span class="coil" data-out="CALL_FLOOR_1"><i></i>Call 1</span><span class="coil" data-out="CALL_FLOOR_2"><i></i>Call 2</span><span class="coil" data-out="CALL_FLOOR_3"><i></i>Call 3</span></span></li>
+      </ol>
+      <figcaption id="floor-cap">Each rung is one machine, and a filled circle is an output that’s on. Every output replays a recording from OpenPLC on a QNX&nbsp;8.0 virtual machine, so this isn’t connected to a QNX machine. Conveyor&nbsp;1 runs this project’s program. The other ten run open-source programs from GitHub by the people named, recorded in a separate run and played in loops.</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec" id="line" aria-labelledby="line-h">
+    <span class="no" aria-hidden="true">2</span>
+    <div class="head">
+      <h2 id="line-h">Stop the line and time it</h2>
+      <p>A terminated runtime can’t stop the belt itself. The QNX kernel closes its connection to the outputs, so the motor stops and the gate closes within 10&nbsp;ms. Both stay off until someone presses Start, in case a person is clearing a jam.</p>
+    </div>
+    <div class="line-grid">
+      <figure class="sheet drawing"><div class="draw" id="draw"></div></figure>
+      <div class="console" id="console">
+        <div class="plate">
+          <p class="plate-word" data-word>Running</p>
+          <p class="plate-line" data-line>The belt carries each box to the gate.</p>
+        </div>
+        <div class="keys">
+          <button type="button" class="btn btn-stop" data-act="terminate">Terminate the runtime</button>
+          <button type="button" class="btn btn-line" data-act="start" aria-disabled="true">Start</button>
+        </div>
+        <div class="ruler" id="ruler">
+          <p id="ruler-text">One scan takes 10&nbsp;ms. Terminate the runtime to time the stop.</p>
+          <div class="ruler-track" aria-hidden="true"><i class="ruler-mark"></i></div>
+          <div class="ruler-ends" aria-hidden="true"><span>0 ms</span><span>5 ms</span><span>10 ms</span></div>
+        </div>
       </div>
     </div>
-    <p class="replay-note">This is a replay in your browser, not a live QNX machine. Its speeds and times were recorded on a QNX 8.0 virtual machine running a simulated line.</p>
-    <noscript><p class="replay-note">The moving line and the charts need JavaScript. The words and the measured figures are all here without it.</p></noscript>
-
+    <p class="fine">This is a replay in your browser, not a live QNX machine. The belt’s motion is animated from speeds and times recorded on a QNX&nbsp;8.0 virtual machine running a simulated line.</p>
+    <noscript><p class="fine">The moving line and the charts need JavaScript. The words and the measured figures are all here without it.</p></noscript>
   </section>
 
   <section class="video" id="video" hidden aria-labelledby="video-h"></section>
 
-  <section class="program" id="program" aria-labelledby="program-h">
-    <div class="wrap">
-      <div class="head">
-        <h2 id="program-h">An OpenPLC Editor project decides when the gate opens</h2>
-        <p>The project is compiled by the Editor and runs on QNX 8.0. Each rule in it is called a rung, and all of them run every 10&nbsp;ms. Choose the timer and slow the belt to see a box missed.</p>
+  <section class="sec" id="program" aria-labelledby="program-h">
+    <span class="no" aria-hidden="true">3</span>
+    <div class="head">
+      <h2 id="program-h">An OpenPLC Editor project decides when the gate opens</h2>
+      <p>The Editor compiles the project, and it runs on QNX&nbsp;8.0. Each rule in it is called a rung, and every rung runs every 10&nbsp;ms. Choose the timer and slow the belt to see a box missed.</p>
+    </div>
+    <div class="bench">
+      <div class="bench-line">
+        <div class="controls">
+          <fieldset class="seg">
+            <legend>Open the gate by</legend>
+            <label><input type="radio" name="program" value="gate_position" checked><span>Belt distance</span></label>
+            <label><input type="radio" name="program" value="gate_time"><span>Timer</span></label>
+          </fieldset>
+          <label class="switch"><input type="checkbox" id="slow"><i aria-hidden="true"></i><span>Slow the belt halfway</span></label>
+        </div>
+        <div class="sheet draw-s" id="draw-program"></div>
+        <p class="verdict" id="verdict" aria-live="off"></p>
+        <label class="scrub" id="scrub" hidden><span>Move the box along the belt</span><input type="range" min="-20" max="330" step="2" value="304" id="scrub-in"></label>
+        <p class="fine">In the recorded runs the timer rung opened the gate 74 to 75&nbsp;mm early on the slowed belt and missed the box. The distance rung opened it within 2&nbsp;mm, for 10 boxes over 5 runs. Changing the program pauses the scan for about 0.6&nbsp;s, and the belt keeps moving.</p>
       </div>
-      <div class="bench">
-        <div class="bench-line">
-          <div class="controls">
-            <fieldset class="seg">
-              <legend>Open the gate by</legend>
-              <label><input type="radio" name="program" value="gate_position" checked><span>Belt distance</span></label>
-              <label><input type="radio" name="program" value="gate_time"><span>Timer</span></label>
-            </fieldset>
-            <label class="switch"><input type="checkbox" id="slow"><i aria-hidden="true"></i><span>Slow the belt halfway</span></label>
-          </div>
-          <div class="plan" id="plan"></div>
-          <p class="verdict" id="verdict" aria-live="off"></p>
-          <label class="scrub" id="scrub" hidden><span>Move the box along the belt</span><input type="range" min="-20" max="330" step="2" value="304" id="scrub-in"></label>
-          <p class="fine fine-ink">In the recorded runs the timer rung opened the gate 74 to 75 mm early on the slowed belt and missed the box. The distance rung opened it within 2 mm, for 10 boxes over 5 runs. Changing the program pauses the scan for about 0.6 s, and the belt keeps moving.</p>
-        </div>
-        <div>
-          <div class="ladder-top"><h3>How the rungs work</h3><p>Dark means on. Worked out by this page, not recorded.</p></div>
-          <ol class="ladder" id="ladder"></ol>
-        </div>
+      <div class="sheet ladder-sheet">
+        <div class="ladder-top"><h3>The program’s rungs</h3><p>Blue means on. Worked out by this page, not recorded.</p></div>
+        <ol class="ladder" id="ladder"></ol>
       </div>
     </div>
   </section>
 
-  <section class="processes" id="processes" aria-labelledby="processes-h">
-    <div class="wrap">
-      <div class="head">
-        <h2 id="processes-h">The outputs go off without the runtime’s help</h2>
-        <p>The runtime, the supervisor and the resource manager that owns the outputs are separate QNX processes. The runtime reaches the motor and gate only through the device <code>/dev/plc</code>. When the runtime is terminated, the QNX kernel closes that connection, and the resource manager stops the motor and closes the gate.</p>
-      </div>
-      <div class="flow-act"><button type="button" class="btn btn-stop" data-act="line">Terminate the runtime</button><p class="fine">Every 10 ms the runtime reads the inputs and sends back the outputs. The messages are drawn 100 times slower.</p></div>
-      <div class="flow" id="flow">
-        <div class="node node-sup" data-node="sup"><h3>Supervisor</h3><p data-say="sup">Watching the runtime</p></div>
-        <div class="wire wire-sup" data-wire="sup" aria-hidden="true"></div>
-        <div class="node node-run" data-node="run"><h3>PLC runtime</h3><p data-say="run">Running the ladder program</p></div>
-        <div class="wire wire-io" data-wire="io" aria-hidden="true"><span class="w w-in"><em>Inputs</em><i></i></span><span class="w w-out"><em>Outputs</em><i></i></span><span class="cut">Connection closed</span></div>
-        <div class="node node-dev" data-node="dev"><h3>Resource manager</h3><p data-say="dev">Controls the motor and gate</p><p><code>/dev/plc</code></p></div>
-        <div class="wire wire-plant" data-wire="plant" aria-hidden="true"><span class="w"></span></div>
-        <div class="node node-plant" data-node="plant"><h3>Simulated conveyor</h3><div class="plan" id="plan-flow"></div><dl><div><dt>Motor</dt><dd data-say="motor">On</dd></div><div><dt>Gate</dt><dd data-say="gate">Closed</dd></div></dl></div>
-      </div>
-      <ol class="steps" id="steps">
-        <li data-step="1"><b>0 ms</b><span>The runtime is terminated. It gets no chance to clean up.</span></li>
-        <li data-step="2"><b>0.151 ms, median</b><span>Its connection closes. The resource manager stops the motor and closes the gate.</span></li>
-        <li data-step="3"><b>About 1.7 s</b><span>The supervisor has restarted the runtime. The outputs stay off.</span></li>
-        <li data-step="4"><b>When you’re ready</b><span>A person presses Start, and the belt runs again.</span></li>
-      </ol>
-      <p class="fine">This is software only. It isn’t a safety function and nothing here is certified. On a real machine the emergency stop stays in hardware.</p>
+  <section class="sec" id="processes" aria-labelledby="processes-h">
+    <span class="no" aria-hidden="true">4</span>
+    <div class="head">
+      <h2 id="processes-h">The outputs go off without the runtime’s help</h2>
+      <p>The runtime, the supervisor and the resource manager that owns the outputs are separate QNX processes. The runtime reaches the motor and gate only through the device <code>/dev/plc</code>. When the runtime is terminated, the QNX kernel closes that connection, and the resource manager stops the motor and closes the gate.</p>
     </div>
+    <div class="wiring sheet" id="flow">
+      <div class="node" data-node="sup"><h3>Supervisor</h3><p data-say="sup">Watching the runtime</p></div>
+      <div class="wire wire-sup" aria-hidden="true"></div>
+      <div class="node" data-node="run"><h3>PLC runtime</h3><p data-say="run">Running the ladder program</p></div>
+      <div class="wire wire-io" aria-hidden="true"><span class="w w-in"><em>Inputs</em><i></i></span><span class="w w-out"><em>Outputs</em><i></i></span><span class="cut">Connection closed</span></div>
+      <div class="node" data-node="dev"><h3>Resource manager</h3><p data-say="dev">Controls the motor and gate</p><p class="path"><code>/dev/plc</code></p></div>
+      <div class="wire wire-plant" aria-hidden="true"></div>
+      <div class="node node-plant" data-node="plant"><h3>Simulated conveyor</h3><div class="draw-p" id="draw-plant"></div><dl><div><dt>Motor</dt><dd data-say="motor">On</dd></div><div><dt>Gate</dt><dd data-say="gate">Closed</dd></div></dl></div>
+    </div>
+    <div class="flow-act"><button type="button" class="btn btn-stop" data-act="line">Terminate the runtime</button><p class="fine">Every 10&nbsp;ms the runtime reads the inputs and sends back the outputs. The messages are drawn 100 times slower.</p></div>
+    <ol class="steps" id="steps">
+      <li data-step="1"><b>0 ms</b><span>The runtime is terminated. It gets no chance to clean up.</span></li>
+      <li data-step="2"><b>0.151 ms, median</b><span>Its connection closes. The resource manager stops the motor and closes the gate.</span></li>
+      <li data-step="3"><b>About 1.7 s</b><span>The supervisor has restarted the runtime. The outputs stay off.</span></li>
+      <li data-step="4"><b>When you’re ready</b><span>A person presses Start, and the belt runs again.</span></li>
+    </ol>
+    <p class="fine">This is software only. It isn’t a safety function and nothing here is certified. On a real machine the emergency stop stays in hardware.</p>
   </section>
 
-  <div class="strip" data-strip aria-hidden="true"></div>
-
-  <section class="timing" id="timing" aria-labelledby="timing-h">
-    <div class="wrap">
-      <div class="head">
-        <h2 id="timing-h">205 terminations, all safe within one scan</h2>
-        <p>Each block is one measured termination. It sits at the time it took to stop the motor and close the gate. The median is <b>0.151&nbsp;ms</b> and the slowest took <b>4.09&nbsp;ms</b>.</p>
-      </div>
-      <div class="seg" role="group" aria-label="Time shown">
+  <section class="sec" id="timing" aria-labelledby="timing-h">
+    <span class="no" aria-hidden="true">5</span>
+    <div class="head">
+      <h2 id="timing-h">205 terminations, every one inside one scan</h2>
+      <p>Each block is one measured termination, placed at the time it took to stop the motor and close the gate.</p>
+    </div>
+    <dl class="figs">
+      <div><dt>Median</dt><dd>0.151<small>ms</small></dd></div>
+      <div><dt>Slowest</dt><dd>4.09<small>ms</small></dd></div>
+      <div><dt>One scan</dt><dd>10<small>ms</small></dd></div>
+    </dl>
+    <div class="sheet chart">
+      <div class="seg seg-b" role="group" aria-label="Time shown">
         <button type="button" data-range="scan" aria-pressed="true">The whole 10 ms scan</button>
         <button type="button" data-range="detail" aria-pressed="false">The first 0.5 ms</button>
       </div>
       <canvas id="times" role="img" aria-label="Chart of 205 terminations by time to outputs off. 150 took 0.2 ms or less, 201 took under 0.5 ms, and four took between 2.1 and 4.1 ms. One scan is 10 ms."></canvas>
-      <p class="fine" id="times-note">Measured on a QNX 8.0 virtual machine (QEMU) on a laptop, with a simulated conveyor. The time runs from terminating the runtime until the motor output is off and the gate output closed. The simulated belt stops at its next 1&nbsp;ms step.</p>
+    </div>
+    <p class="fine" id="times-note">Measured on a QNX&nbsp;8.0 virtual machine (QEMU) on a laptop, with a simulated conveyor. The time runs from terminating the runtime until the motor output is off and the gate output closed. The simulated belt stops at its next 1&nbsp;ms step.</p>
+  </section>
+
+  <section class="sec" id="load" aria-labelledby="load-h">
+    <span class="no" aria-hidden="true">6</span>
+    <div class="head">
+      <h2 id="load-h">Every CPU busy for 10&nbsp;minutes, no late scans</h2>
+      <p>Both CPUs of the virtual machine were kept busy. Each mark is one scan in that run. A late scan, one that started more than 15&nbsp;ms after the one before, would show in red.</p>
+    </div>
+    <dl class="figs">
+      <div><dt>Scans</dt><dd>60,347</dd></div>
+      <div><dt>Late</dt><dd>0</dd></div>
+      <div><dt>Between scan starts</dt><dd>9.66 to 10.38<small>ms</small></dd></div>
+    </dl>
+    <div class="sheet chart chart-scans"><canvas id="scans" role="img" aria-label="60,347 marks, one for each scan in the 10 minute run. None is marked late."></canvas></div>
+  </section>
+
+  <section class="sec" id="contributions" aria-labelledby="upstream-h">
+    <span class="no" aria-hidden="true">7</span>
+    <div class="head">
+      <h2 id="upstream-h">Fixes sent back to the open&#8209;source projects</h2>
+      <p>Four pull requests and two issue reports, all still open.</p>
+    </div>
+    <div class="sheet parts">
+      <table>
+        <thead><tr><th scope="col">No.</th><th scope="col">Change</th><th scope="col">Project</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          <tr><td class="num">288</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/288">Use a thread priority that QNX accepts</a><span>The thread that starts and stops programs couldn’t be created on QNX.</span></td><td>OpenPLC runtime<span>Pull request</span></td><td><b class="open">Open</b></td></tr>
+          <tr><td class="num">293</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/293">Build and start the core and HMI plugin on QNX</a><span>Guards a Linux-only call, makes the run folder a build option, and fixes two bugs OpenPLC’s tests found.</span></td><td>OpenPLC runtime<span>Pull request</span></td><td><b class="open">Open</b></td></tr>
+          <tr><td class="num">290</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/290">Correct the native plugin guide and example</a><span>Both declared the plugin’s start function with the wrong return type.</span></td><td>OpenPLC runtime<span>Pull request</span></td><td><b class="open">Open</b></td></tr>
+          <tr><td class="num">357</td><td><a href="https://github.com/qnx-ports/build-files/pull/357">Add a build recipe for the OpenPLC runtime</a><span>So others can build the runtime core for QNX&nbsp;8.0.</span></td><td>QNX ports, build files<span>Pull request</span></td><td><b class="open">Open</b></td></tr>
+          <tr><td class="num">286</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/286">The native plugin guide</a><span>Pull request 290 proposes the fix.</span></td><td>OpenPLC runtime<span>Issue</span></td><td><b class="open">Open</b></td></tr>
+          <tr><td class="num">287</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/287">A fixed folder path and a Linux-only system call</a><span>Pull request 293 proposes the fix.</span></td><td>OpenPLC runtime<span>Issue</span></td><td><b class="open">Open</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tests">
+      <p><b>25 of OpenPLC’s 25 host tests pass on QNX&nbsp;8.0</b>, with five small patches to the runtime.</p>
+      <div class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
   </section>
 
-  <div class="strip" data-strip aria-hidden="true"></div>
-
-  <section class="load" id="load" aria-labelledby="load-h">
-    <div class="wrap">
-      <div class="head">
-        <h2 id="load-h">Every CPU busy for 10&nbsp;minutes, no late scans</h2>
-        <div><p>Both CPUs of the virtual machine were kept busy. Each mark is one of the <b>60,347</b> scans in that run.</p><p class="late-key"><i aria-hidden="true"></i>A late scan would be yellow.</p></div>
-      </div>
-      <canvas id="scans" role="img" aria-label="60,347 marks, one for each scan in the 10 minute run. None is marked late."></canvas>
-      <div class="gap">
-        <p>Every scan started <b>9.66 to 10.38 ms</b> after the one before it. Late means more than 15 ms.</p>
-        <div class="gap-scale" aria-hidden="true"><i class="gap-all"></i><i class="gap-late"></i><span style="left:0">0 ms</span><span class="mid" style="left:50%">10 ms</span><span class="mid" style="left:75%">15 ms</span><b>Late</b></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="upstream" id="contributions" aria-labelledby="upstream-h">
-    <div class="wrap">
-      <div class="head">
-        <h2 id="upstream-h">Fixes sent back to the open&#8209;source projects</h2>
-        <p>Four pull requests and two issue reports, all still open. <a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/286">Issue 286</a> is about the plugin guide. <a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/287">Issue 287</a> is about a fixed folder path and a Linux-only system call.</p>
-      </div>
-      <ul class="prs" id="prs">
-        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/288"><b class="pr-box">288</b><span class="pr-what"><strong>Use a thread priority that QNX accepts</strong><span>The thread that starts and stops programs couldn’t be created on QNX.</span></span><span class="pr-where">OpenPLC runtime<br>Pull request, open</span><span class="btn btn-small btn-line">View on GitHub</span></a></li>
-        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/293"><b class="pr-box">293</b><span class="pr-what"><strong>Build and start the core and HMI plugin on QNX</strong><span>Guards a Linux-only call, makes the run folder a build option, and fixes two bugs OpenPLC’s tests found.</span></span><span class="pr-where">OpenPLC runtime<br>Pull request, open</span><span class="btn btn-small btn-line">View on GitHub</span></a></li>
-        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/290"><b class="pr-box">290</b><span class="pr-what"><strong>Correct the native plugin guide and example</strong><span>Both declared the plugin’s start function with the wrong return type.</span></span><span class="pr-where">OpenPLC runtime<br>Pull request, open</span><span class="btn btn-small btn-line">View on GitHub</span></a></li>
-        <li><a href="https://github.com/qnx-ports/build-files/pull/357"><b class="pr-box">357</b><span class="pr-what"><strong>Add a build recipe for the OpenPLC runtime</strong><span>So others can build the runtime core for QNX 8.0.</span></span><span class="pr-where">QNX ports, build files<br>Pull request, open</span><span class="btn btn-small btn-line">View on GitHub</span></a></li>
-      </ul>
-      <div class="tests">
-        <p><b>25 of OpenPLC’s 25 host tests pass on QNX 8.0</b>, with five small patches to the runtime.</p>
-        <div class="cells" id="cells" aria-hidden="true"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="try" id="try" aria-labelledby="try-h">
-    <div class="wrap try-grid">
+  <section class="sec try" id="try" aria-labelledby="try-h">
+    <span class="no" aria-hidden="true">8</span>
+    <div class="head">
       <h2 id="try-h">Run it on your own computer</h2>
-      <div class="plan" id="plan-try"></div>
-      <div class="try-text">
-        <p>It’s for integrators who build small sorting lines, and for college labs that teach ladder logic. You need a Linux computer and a free QNX licence. The first setup takes about an hour.</p>
-        <div class="try-acts"><a class="btn btn-primary" href="https://github.com/Zen-cronic/openplc-qnx#run-it-yourself">Read the setup steps</a><a class="btn btn-line" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/FACTS.md">See how it was measured</a></div>
-      </div>
+      <p>It’s for integrators who build small sorting lines, and for college labs that teach ladder logic. You need a Linux computer and a free QNX licence. The first setup takes about an hour.</p>
     </div>
+    <div class="try-acts"><a class="btn btn-ink" href="https://github.com/Zen-cronic/openplc-qnx#run-it-yourself">Read the setup steps</a><a class="btn btn-line" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/FACTS.md">See how it was measured</a></div>
   </section>
 </main>
 
 <footer class="foot">
-  <div class="wrap foot-grid">
-    <div class="foot-about"><p>An open-source port of the OpenPLC runtime to QNX 8.0, running a simulated sorting line.</p><button type="button" class="btn btn-small btn-ghost" id="motion" aria-pressed="false">Pause all motion</button></div>
-    <div><h3>This page</h3><ul><li><a href="#floor">The shop floor</a></li><li><a href="#line">Run the line</a></li><li><a href="#program">Program</a></li><li><a href="#processes">How it stops</a></li><li><a href="#timing">Timing</a></li><li><a href="#load">Under load</a></li><li><a href="#contributions">Contributions</a></li></ul></div>
-    <div><h3>Project</h3><ul><li><a href="https://github.com/Zen-cronic/openplc-qnx">Source code</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx#run-it-yourself">Setup steps</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/FACTS.md">Measurements</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/LICENSE">Licence, GPL-3.0</a></li></ul></div>
-    <div><h3>Contributed to</h3><ul><li><a href="https://github.com/Autonomy-Logic/openplc-runtime">OpenPLC runtime</a></li><li><a href="https://github.com/qnx-ports/build-files">QNX ports, build files</a></li></ul></div>
-  </div>
-  <div class="wrap foot-legal">
-    <p>© 2026 Kaung Zin Hein. Built with three.js (<a href="vendor/three/LICENSE">MIT licence</a>), Barlow (<a href="fonts/OFL-Barlow.txt">Open Font License</a>) and B612 (<a href="fonts/OFL-B612.txt">Open Font License</a>).</p>
-    <p>QNX is a trademark or registered trademark of BlackBerry Limited. This is an independent project. It is not affiliated with or endorsed by BlackBerry, QNX or the OpenPLC project.</p>
+  <div class="frame foot-in">
+    <div class="foot-grid">
+      <div class="foot-about"><p>An open-source port of the OpenPLC runtime to QNX&nbsp;8.0, running a simulated sorting line.</p><button type="button" class="btn btn-line btn-s" id="motion" aria-pressed="false">Pause all motion</button></div>
+      <div><h3>This page</h3><ul><li><a href="#floor">The floor</a></li><li><a href="#line">The line</a></li><li><a href="#program">Program</a></li><li><a href="#processes">How it stops</a></li><li><a href="#timing">Timing</a></li><li><a href="#load">Under load</a></li><li><a href="#contributions">Contributions</a></li></ul></div>
+      <div><h3>Project</h3><ul><li><a href="https://github.com/Zen-cronic/openplc-qnx">Source code</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx#run-it-yourself">Setup steps</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/FACTS.md">Measurements</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/LICENSE">Licence, GPL-3.0</a></li></ul></div>
+      <div><h3>Contributed to</h3><ul><li><a href="https://github.com/Autonomy-Logic/openplc-runtime">OpenPLC runtime</a></li><li><a href="https://github.com/qnx-ports/build-files">QNX ports, build files</a></li></ul></div>
+    </div>
+    <div class="foot-legal">
+      <p>© 2026 Kaung Zin Hein. Built with League Gothic (<a href="fonts/OFL-LeagueGothic.txt">Open Font License</a>) and Epilogue (<a href="fonts/OFL-Epilogue.txt">Open Font License</a>).</p>
+      <p>QNX is a trademark or registered trademark of BlackBerry Limited. This is an independent project. It is not affiliated with or endorsed by BlackBerry, QNX or the OpenPLC project.</p>
+    </div>
   </div>
 </footer>
 </body>

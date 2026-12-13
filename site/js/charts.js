@@ -14,7 +14,7 @@ function fit(canvas) {
 
 // Every termination is a block. Blocks drop in one after another and stack where their time falls.
 export function createTimes(canvas) {
-  const C = { fg: css('--on-band'), dim: css('--on-band-muted'), line: css('--rule-strong'), you: css('--info-fill'), red: css('--alarm-fill'), ink: css('--ink'), ground: css('--band'), spare: css('--rule-strong') };
+  const C = { fg: css('--ink'), dim: css('--muted'), line: css('--rule'), you: css('--power'), red: css('--red'), ink: css('--ink'), ground: css('--sheet'), spare: css('--sheet-2'), onYou: css('--white') };
   const N = TERMINATIONS_MS.length, order = TERMINATIONS_MS.map((_, i) => (i * 83) % N);   // drop order: spread over the range
   const rank = []; order.forEach((i, k) => { rank[i] = k; });
   let yours = -1;   // the time the visitor's last termination showed
@@ -36,7 +36,7 @@ export function createTimes(canvas) {
     dirty = true;
   }
   const MED = 0.151;
-  const DISPLAY = '700 19px "Barlow Semi Condensed"';
+  const DISPLAY = '650 16px Epilogue';
   // A label on its own ground, so grid lines stop behind it
   function note(g, text, x, y, align = 'left', ground = C.ground) {
     g.font = DISPLAY; g.textAlign = align; const w = g.measureText(text).width, x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
@@ -52,7 +52,7 @@ export function createTimes(canvas) {
     g.globalAlpha = a; g.lineWidth = 1;
     for (let v = 0; v <= max + 1e-9; v += step) {
       const x = PAD.l + W * v / max; g.strokeStyle = C.line; g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, base); g.stroke();
-      g.font = '15px "B612"'; g.fillStyle = C.dim; g.textAlign = v === 0 ? 'left' : v > max - 1e-6 ? 'right' : 'center'; g.fillText(`${+v.toFixed(1)}${!narrow || v > max - 1e-6 ? ' ms' : ''}`, x, base + 24);
+      g.font = '14px Epilogue'; g.fillStyle = C.dim; g.textAlign = v === 0 ? 'left' : v > max - 1e-6 ? 'right' : 'center'; g.fillText(`${+v.toFixed(1)}${!narrow || v > max - 1e-6 ? ' ms' : ''}`, x, base + 24);
     }
     g.strokeStyle = C.fg; g.lineWidth = 2;
     if (r === 'detail') {
@@ -101,9 +101,9 @@ export function createTimes(canvas) {
       const tip = hover >= 0 ? hover : !moving && !dropping ? yours : -1;
       if (tip >= 0) {
         const p = lay[range][tip], text = hover >= 0 ? `${TERMINATIONS_MS[tip].toFixed(3)} ms` : `Yours, ${TERMINATIONS_MS[tip].toFixed(3)} ms`;
-        g.font = '700 18px "Barlow Semi Condensed"'; g.textAlign = 'left'; const tw = g.measureText(text).width + 18, cx = p.x + p.w / 2, tx = clamp(cx - 1, 0, w - tw);
+        g.font = '650 15px Epilogue'; g.textAlign = 'left'; const tw = g.measureText(text).width + 18, cx = p.x + p.w / 2, tx = clamp(cx - 1, 0, w - tw);
         // The tag stands in its own lane at the top, with a thin line down to the block
-        if (p.x <= w) { g.fillStyle = C.fg; g.fillRect(cx - 1, 28, 2, Math.max(0, p.y - 28)); g.fillRect(p.x - 2, p.y - 2, p.w + 4, p.h + 4); g.fillStyle = C.you; g.fillRect(p.x, p.y, p.w, p.h); g.fillRect(tx, 0, tw, 30); g.fillStyle = C.fg; g.fillText(text, tx + 9, 21); if (range === 'detail') median(g); }
+        if (p.x <= w) { g.fillStyle = C.fg; g.fillRect(cx - 1, 28, 2, Math.max(0, p.y - 28)); g.fillRect(p.x - 2, p.y - 2, p.w + 4, p.h + 4); g.fillStyle = C.you; g.fillRect(p.x, p.y, p.w, p.h); g.fillRect(tx, 0, tw, 30); g.fillStyle = C.onYou; g.fillText(text, tx + 9, 20); if (range === 'detail') median(g); }
       }
     },
   };
@@ -113,7 +113,7 @@ export function createTimes(canvas) {
 // none is yellow. Marks sit on whole device pixels, so the field stays even.
 const SCANS = 60347, BANDS = 5, WRITE_MS = 5200;
 export function createScans(canvas) {
-  const C = { mark: css('--on-band-muted'), head: css('--box'), text: css('--on-band') };
+  const C = { mark: css('--rule-strong'), head: css('--power'), text: css('--ink') };
   let g, d, cols, p, m, left, per, high, gap, written = 0, t0 = null, finished = false, width = 0;
   const top = b => b * (high + gap);
   function layout() {
@@ -125,7 +125,7 @@ export function createScans(canvas) {
     cols = Math.floor((Math.round(w * d) - left) / p); per = Math.ceil(SCANS / BANDS); high = Math.ceil(per / cols) * p;
     canvas.width = left + cols * p; canvas.height = top(BANDS) - gap; canvas.style.width = `${canvas.width / d}px`; canvas.style.height = `${canvas.height / d}px`;
     g = canvas.getContext('2d'); const was = written; written = 0;
-    g.fillStyle = C.text; g.font = `600 ${(w < 600 ? 16 : 18) * d}px "Barlow Semi Condensed"`; g.textBaseline = 'alphabetic';
+    g.fillStyle = C.text; g.font = `600 ${(w < 600 ? 13 : 15) * d}px Epilogue`; g.textBaseline = 'alphabetic';
     for (let b = 0; b < BANDS; b++) g.fillText(`${b * 2 + 2} min`, 0, top(b) + high - 2 * d);
     if (was) write(was);
   }
