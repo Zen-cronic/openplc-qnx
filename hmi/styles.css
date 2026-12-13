@@ -81,6 +81,26 @@
 }
 [data-theme="print"] .band { border-bottom: 3px solid var(--ink); }
 
+/* Palette review (design/palette branch only): ?palette=a|b|c overrides the theme tokens. Remove the unpicked blocks after the pick. */
+html[data-palette="a"] {
+  --page: #DCEAE7; --panel: #FFFFFF; --panel-2: #C5D9D5; --band: #141919; --on-band: #EEF4F3; --on-band-muted: #A7B5B3;
+  --ink: #0B1312; --muted: #3B4947; --rule: #9DB0AC; --rule-strong: #526360; --belt: #B9DEDA; --belt-line: #93BDB8; --box: #FFFFFF;
+  --alarm-fill: #BA101A; --alarm-text: #BA101A; --on-alarm: #FFFFFF; --warn-fill: #F1BE22; --on-warn: #0B1312;
+  --info-fill: #00519F; --info-text: #00519F; --on-info: #FFFFFF; --focus: #00519F;
+}
+html[data-palette="b"] {
+  --page: #1F1C1A; --panel: #2A2624; --panel-2: #36312F; --band: #141211; --on-band: #FFF8EE; --on-band-muted: #C2B9AF;
+  --ink: #F4EEE6; --muted: #C2B9AF; --rule: #4F4844; --rule-strong: #9A9087; --belt: #3A3532; --belt-line: #4F4844; --box: #E9E2D8;
+  --alarm-fill: #C71D25; --alarm-text: #FF8A8E; --on-alarm: #FFFFFF; --warn-fill: #FFD84A; --on-warn: #141211;
+  --info-fill: #62B6FF; --info-text: #62B6FF; --on-info: #141211; --focus: #62B6FF;
+}
+html[data-palette="c"] {
+  --page: #004748; --panel: #005556; --panel-2: #006465; --band: #071C1D; --on-band: #FFFFFF; --on-band-muted: #A9CFCB;
+  --ink: #FFFFFF; --muted: #B9DCD8; --rule: #3D7C7B; --rule-strong: #8CC7C1; --belt: #0B6A6B; --belt-line: #3D7C7B; --box: #F2F7F6;
+  --alarm-fill: #D21F26; --alarm-text: #FF7B7F; --on-alarm: #FFFFFF; --warn-fill: #FFD545; --on-warn: #071C1D;
+  --info-fill: #72C3FF; --info-text: #72C3FF; --on-info: #071C1D; --focus: #FFFFFF;
+}
+
 :root {
   --f-display: "Barlow Semi Condensed", "B612", sans-serif;
   --f-text: "B612", sans-serif;
