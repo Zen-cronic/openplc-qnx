@@ -117,3 +117,63 @@ ol { list-style: none; }
 #plant3d[data-layout="tall"] .rung p { font-size: calc(34 * var(--u)); }
 #plant3d[data-layout="tall"] .views button { font-size: calc(36 * var(--u)); padding: calc(36 * var(--u)) calc(22 * var(--u)); white-space: nowrap; }
 #plant3d[data-layout="tall"] .tag[data-part="arrival"] { display: none; }
+
+/* B2 Night floor (the landing page's default palette; the page passes it in, see shopfloor.html). The floor is dimmed for
+   the night and Conveyor 1, with the controller wired to it, stands in a pool of work light. Every label is a white
+   wire-marker sleeve printed in the number face, threaded on blue DC control wire. The 3D parts keep the colours above:
+   the scene reads them from the page root, so B2's values are set only on the words drawn over it. */
+@font-face { font-family: "Saira Semi Condensed"; src: url("fonts/r2/SairaSemiCondensed-Medium.woff") format("woff"); font-weight: 500 700; }
+@font-face { font-family: "Literata"; src: url("fonts/r2/Literata.woff") format("woff"); font-weight: 200 900; }
+@font-face { font-family: "Martian Mono"; src: url("fonts/r2/MartianMono.woff") format("woff"); font-weight: 100 800; font-stretch: 75% 112.5%; }
+html[data-palette="b2"], html[data-palette="b2"] body { background: #1E1C1B; }
+html[data-palette="b2"] :is(.status, .top, .rung, #tags, #mtags, .credits, .caption, .no3d) {
+  --page: #1E1C1B; --panel: #282625; --panel-2: #33302E; --band: #121110; --on-band: #F6F2EC;
+  --ink: #F2EEE8; --muted: #C4BDB4; --rule: #4A4643; --rule-strong: #9A938B;
+  --alarm: #C8202A; --on-alarm: #FFFFFF; --warn: #FFD84A; --on-warn: #121110; --info: #5AA9F5; --on-info: #121110;
+  --f-display: "Saira Semi Condensed", "Literata", sans-serif; --f-text: "Literata", serif;
+  --sleeve: #ECE7E0; --sleeve-dim: #8F877F; --sleeve-dark: #33302E; --on-sleeve: #121110; --wire: #3F86D9; --f-num: "Martian Mono", monospace;
+}
+html[data-palette="b2"] #plant3d { --state: #4A4643; --on-state: #F2EEE8; }
+html[data-palette="b2"] #plant3d[data-level="alarm"] { --state: #C8202A; --on-state: #FFFFFF; }
+html[data-palette="b2"] #plant3d[data-level="info"] { --state: #5AA9F5; --on-state: #121110; }
+html[data-palette="b2"] #plant3d[data-level="warn"] { --state: #FFD84A; --on-state: #121110; }
+
+/* Night: the whole view dimmed. On the whole floor, the dimming moves into a pool of work light around Conveyor 1. */
+html[data-palette="b2"] #view { filter: brightness(0.62) saturate(0.8) contrast(1.1); }
+html[data-palette="b2"] #plant3d[data-view="floor"][data-focus=""]:not([data-built="0"]) #view { filter: saturate(0.85) contrast(1.1); }
+/* The pool hangs from the controller's sleeve (the controller is wired to Conveyor 1 and stands beside it), so it sits
+   under every other label. Conveyor 1's own sleeve sits on top of them all. */
+html[data-palette="b2"] #plant3d[data-view="floor"][data-focus=""] .mtag[data-part="controller"] { z-index: 0; }
+html[data-palette="b2"] #plant3d .mtag[data-part="line"] { z-index: 2; }
+html[data-palette="b2"] #plant3d[data-view="floor"][data-focus=""] .mtag[data-part="controller"]::before { content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: calc(50% + 221 * var(--u)); top: calc(100% + var(--lead) + 96 * var(--u)); width: 400vmax; height: 400vmax; transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse calc(470 * var(--u)) calc(215 * var(--u)) at 50% 50%, rgb(18 17 16 / 0.06) 46%, rgb(18 17 16 / 0.32) 74%, rgb(18 17 16 / 0.58) 100%); }
+html[data-palette="b2"] #plant3d[data-layout="tall"][data-view="floor"][data-focus=""] .mtag[data-part="controller"]::before { left: calc(50% - 32 * var(--u)); top: calc(100% + var(--lead) + 205 * var(--u));
+  background: radial-gradient(ellipse calc(250 * var(--u)) calc(320 * var(--u)) at 50% 50%, rgb(18 17 16 / 0.06) 46%, rgb(18 17 16 / 0.32) 74%, rgb(18 17 16 / 0.58) 100%); }
+
+/* Sleeves: the machine labels on the floor, and the part labels on Conveyor 1 */
+html[data-palette="b2"] .mtag:not([data-open]) { background: var(--sleeve); color: var(--on-sleeve); border-radius: calc(13 * var(--u)); box-shadow: inset 0 calc(-3 * var(--u)) 0 rgb(0 0 0 / 0.18); }
+html[data-palette="b2"] .mtag:not([data-open]) h2 { font: 600 calc(24 * var(--u))/1 var(--f-num); font-stretch: 87.5%; text-transform: uppercase; letter-spacing: 0.02em; color: inherit; padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u)); }
+/* The wire has a dark jacket edge, so it reads on the lit floor as well as the dark one */
+html[data-palette="b2"] .mtag::after, html[data-palette="b2"] .tag::after { width: calc(5 * var(--u)); margin-left: calc(-2.5 * var(--u)); background: var(--wire); box-shadow: 0 0 0 calc(1.5 * var(--u)) #121110; }
+/* Conveyor 1 leads: the one lit sleeve, larger. The other machines' sleeves stand in the dark: the same sleeve, unlit,
+   smaller, on a thinner wire. */
+html[data-palette="b2"] #plant3d.floor[data-embed] .mtag:not([data-part="line"]):not([data-open]) { background: var(--sleeve-dark); color: var(--muted); box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--rule); }
+html[data-palette="b2"] #plant3d.floor[data-embed] .mtag:not([data-part="line"]):not([data-open]) h2 { font-size: calc(19 * var(--u)); font-weight: 500; color: inherit; padding: calc(7 * var(--u)) calc(11 * var(--u)) calc(6 * var(--u)); }
+html[data-palette="b2"] #plant3d.floor[data-embed] .mtag:not([data-part="line"]):not([data-open])::after { width: calc(3 * var(--u)); margin-left: calc(-1.5 * var(--u)); }
+html[data-palette="b2"] #plant3d.floor .mtag[data-part="line"]:not([data-open]) { max-width: none; }
+/* Conveyor 1's sleeve hangs to the right of its wire, away from the controller's label, whatever its state says */
+html[data-palette="b2"] #plant3d.floor[data-view="floor"][data-focus=""] .mtag[data-part="line"]:not([data-open]) { translate: calc(50% - 64 * var(--u)) 0; }
+html[data-palette="b2"] #plant3d.floor[data-view="floor"][data-focus=""] .mtag[data-part="line"]:not([data-open])::after { left: calc(64 * var(--u)); }
+html[data-palette="b2"] #plant3d.floor .mtag[data-part="line"]:not([data-open]) h2 { font-size: calc(31 * var(--u)); font-weight: 700; font-stretch: 75%; padding: calc(13 * var(--u)) calc(22 * var(--u)) calc(12 * var(--u)); border-radius: calc(13 * var(--u)); }
+html[data-palette="b2"] .mtag[data-part="line"][data-level="alarm"] h2 { background: var(--alarm); color: var(--on-alarm); }
+html[data-palette="b2"] .mtag[data-part="line"][data-level="info"] h2 { background: var(--info); color: var(--on-info); }
+/* A machine's card, open while the camera rests on it: a dark panel under its sleeve */
+html[data-palette="b2"] .mtag[data-open] { background: var(--panel); color: var(--ink); border-radius: calc(6 * var(--u)); }
+html[data-palette="b2"] .mtag[data-open] h2 { margin: calc(14 * var(--u)) calc(18 * var(--u)) calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u)); justify-self: start; display: inline-block; background: var(--sleeve); color: var(--on-sleeve); border-radius: calc(13 * var(--u)); font: 700 calc(32 * var(--u))/1 var(--f-num); font-stretch: 87.5%; text-transform: uppercase; }
+html[data-palette="b2"] .tag { font: 600 calc(28 * var(--u))/1 var(--f-num); font-stretch: 87.5%; text-transform: uppercase; letter-spacing: 0.02em; background: var(--sleeve); color: var(--on-sleeve); border-radius: calc(13 * var(--u)); box-shadow: inset 0 calc(-3 * var(--u)) 0 rgb(0 0 0 / 0.18); }
+html[data-palette="b2"] .tag b { border-left-color: rgb(18 17 16 / 0.35); border-radius: 0 calc(13 * var(--u)) calc(13 * var(--u)) 0; }
+html[data-palette="b2"] .tag [data-on] { background: var(--on-sleeve); border-color: var(--on-sleeve); color: var(--sleeve); }
+html[data-palette="b2"] #plant3d[data-layout="half"] .tag { font-size: calc(40 * var(--u)); }
+html[data-palette="b2"] :is(.status h1, .status-of, #line-label, .views button, .rung p b) { font-family: var(--f-display); font-weight: 500; }
+html[data-palette="b2"] .views button[aria-pressed="true"] { box-shadow: inset 0 calc(-6 * var(--u)) var(--ink); }

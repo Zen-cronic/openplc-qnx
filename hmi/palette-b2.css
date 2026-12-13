@@ -1,0 +1,17 @@
+/* B2 Night floor, the default palette on the operator screen: tokens and fonts only. ?palette=current shows the cabinet
+   theme, ?palette=a|b|c|a2|a3 the other options. Same tokens as the landing page (site/palette-b2.css). */
+@font-face { font-family: "Saira Semi Condensed"; src: url("fonts/r2/SairaSemiCondensed-Regular.woff") format("woff"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Saira Semi Condensed"; src: url("fonts/r2/SairaSemiCondensed-Medium.woff") format("woff"); font-weight: 500 700; font-display: swap; }
+@font-face { font-family: "Literata"; src: url("fonts/r2/Literata.woff") format("woff"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url("fonts/r2/MartianMono.woff") format("woff"); font-weight: 100 800; font-stretch: 75% 112.5%; font-display: swap; }
+
+html[data-palette="b2"] {
+  --page: #1E1C1B; --panel: #282625; --panel-2: #33302E; --band: #121110; --on-band: #F6F2EC; --on-band-muted: #C4BDB4;
+  --ink: #F2EEE8; --muted: #C4BDB4; --rule: #4A4643; --rule-strong: #9A938B; --belt: #3A3532; --belt-line: #4A4643; --box: #ECE7E0;
+  --alarm-fill: #C8202A; --alarm-text: #FF8A85; --on-alarm: #FFFFFF; --warn-fill: #FFD84A; --on-warn: #121110;
+  --info-fill: #5AA9F5; --info-text: #5AA9F5; --on-info: #121110; --focus: #5AA9F5; --on-box: #121110;
+  --f-display: "Saira Semi Condensed", "Literata"; --f-text: "Literata", "Saira Semi Condensed"; --f-num: "Martian Mono", "Saira Semi Condensed";
+}
+html[data-palette="b2"] :is(h1, h2, h3) { font-weight: 500; }
+/* Literata sets smaller than the cabinet face at the same size, so the field labels go up to the body size */
+html[data-palette="b2"] :is(.band-facts dt, .io-row dt, .strip figcaption, .boxes caption, .boxes th, .trend figcaption, .scan-figs dt, .scan-figs dd.dd-note, .sup-count dt, .programs .phow) { font-size: 0.9375rem; }

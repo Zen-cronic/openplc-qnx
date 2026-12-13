@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-phase="running">
+<html lang="en" data-phase="running" data-palette="b2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,24 +8,31 @@
 <meta name="description" content="OpenPLC Editor projects, compiled by the Editor and running a sorting line on the QNX 8.0 real-time operating system. Terminate the PLC runtime, and the motor stops and the gate closes within one 10 ms scan.">
 <!-- Social preview. Most sites need a full address here, so add the public URL in front once it is chosen. -->
 <meta property="og:image" content="img/preview.png">
-<meta name="theme-color" content="#383E42">
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#121110">
+<link rel="icon" href="img/mark-b2.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="palette-r2.css">
+<link rel="stylesheet" href="palette-b2.css">
 <!-- Contributions, setup and footer styles: not needed for the first screen, so they don't hold up its paint -->
 <link rel="stylesheet" href="later.css" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="later.css"></noscript>
-<link rel="preload" href="fonts/BarlowSemiCondensed-Bold.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="fonts/B612-Regular.ttf" as="font" type="font/ttf" crossorigin media="(min-width: 721px)">
-<link rel="preload" href="fonts/BarlowSemiCondensed-SemiBold.ttf" as="font" type="font/ttf" crossorigin media="(min-width: 1081px)">
-<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" imagesizes="(max-height: 800px) and (min-width: 1081px) 100vw, 116vw" fetchpriority="high">
-<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-tall-780.webp" fetchpriority="high">
+<link rel="preload" href="fonts/r2/SairaSemiCondensed-Medium.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/r2/Literata.woff" as="font" type="font/woff" crossorigin media="(min-width: 721px)">
+<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-b2-wide-1200.webp 1200w, img/floor-b2-wide-1880.webp 1880w, img/floor-b2-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-b2-tall-780.webp" fetchpriority="high">
 <script>(function () { var d = document.documentElement, p = new URLSearchParams(location.search).get('palette'); d.classList.add('js');
-  /* Palette review (design/palette branch only): ?palette=a|b|c swaps the colour tokens and shows the mark. Remove after the pick. */
-  if (/^(a|b|c|a2|a3|b2)$/.test(p || '')) { d.dataset.palette = p; var i = document.querySelector('link[rel="icon"]'); if (i) i.href = 'img/mark-' + p + '.svg'; }
+  /* B2 Night floor is the default (data-palette="b2" above). For review, ?palette=current shows the earlier cabinet look and
+     ?palette=a|b|c|a2|a3 the other options, each with its own mark. They keep the earlier floor stills, which aren't dimmed. */
+  var icon = function (h) { var i = document.querySelector('link[rel="icon"]'); if (i) i.href = h; };
+  if (p === 'current') { delete d.dataset.palette; icon('img/icon.svg'); }
+  else if (/^(a|b|c|a2|a3)$/.test(p || '')) { d.dataset.palette = p; icon('img/mark-' + p + '.svg'); }
+  var other = d.dataset.palette !== 'b2';
   /* Working product name and descriptor, provisional: change them here and nowhere else. */
   var PRODUCT = { name: 'Latcho', desc: 'the OpenPLC runtime on QNX 8.0' };
-  document.addEventListener('DOMContentLoaded', function () { document.querySelectorAll('[data-product]').forEach(function (e) { e.textContent = PRODUCT[e.dataset.product]; }); }); })();</script>
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-product]').forEach(function (e) { e.textContent = PRODUCT[e.dataset.product]; });
+    if (other) document.querySelectorAll('#floor-stage [srcset]').forEach(function (e) { e.srcset = e.srcset.replace(/floor-b2-/g, 'floor-'); });
+  }); })();</script>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/floor.js"></script>
 </head>
@@ -57,8 +64,8 @@
     </div>
     <div class="floor-stage" id="floor-stage">
       <picture>
-        <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-tall-780.webp">
-        <img class="floor-poster" id="floor-poster" src="img/floor-wide-1880.webp" srcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" sizes="(max-height: 800px) and (min-width: 1081px) 100vw, 116vw" width="1880" height="626" fetchpriority="high" alt="A simulated factory floor with eleven machines. Conveyor 1, in the middle, is wired to a controller cabinet.">
+        <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-b2-tall-780.webp">
+        <img class="floor-poster" id="floor-poster" src="img/floor-b2-wide-1880.webp" srcset="img/floor-b2-wide-1200.webp 1200w, img/floor-b2-wide-1880.webp 1880w, img/floor-b2-wide-2880.webp 2880w" sizes="100vw" width="1880" height="680" fetchpriority="high" alt="A simulated factory floor with eleven machines. Conveyor 1, in the middle, is wired to a controller cabinet.">
       </picture>
       <button type="button" class="btn btn-small btn-light floor-play" id="floor-play" hidden>Play the 3D floor</button>
       <p class="floor-note" id="floor-note" hidden>This browser can’t draw the 3D floor, so this is a still picture of it.</p>
@@ -266,7 +273,7 @@
     <div><h3>Contributed to</h3><ul><li><a href="https://github.com/Autonomy-Logic/openplc-runtime">OpenPLC runtime</a></li><li><a href="https://github.com/qnx-ports/build-files">QNX ports, build files</a></li></ul></div>
   </div>
   <div class="wrap foot-legal">
-    <p>© 2026 Kaung Zin Hein. Built with three.js (<a href="vendor/three/LICENSE">MIT licence</a>), Barlow (<a href="fonts/OFL-Barlow.txt">Open Font License</a>) and B612 (<a href="fonts/OFL-B612.txt">Open Font License</a>).</p>
+    <p>© 2026 Kaung Zin Hein. Built with three.js (<a href="vendor/three/LICENSE">MIT licence</a>) and the fonts <a href="fonts/r2/OFL-SairaSemiCondensed.txt">Saira Semi Condensed</a>, <a href="fonts/r2/OFL-Literata.txt">Literata</a>, <a href="fonts/r2/OFL-MartianMono.txt">Martian Mono</a>, <a href="fonts/OFL-Barlow.txt">Barlow</a> and <a href="fonts/OFL-B612.txt">B612</a>, each under the Open Font License.</p>
     <p>QNX is a trademark or registered trademark of BlackBerry Limited. This is an independent project. It is not affiliated with or endorsed by BlackBerry, QNX or the OpenPLC project.</p>
   </div>
 </footer>
