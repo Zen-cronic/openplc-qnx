@@ -1,0 +1,91 @@
+One termination of the runtime as QNX's instrumented kernel recorded it (QEMU x86_64, spikes VM
+192.168.122.118, procnto-smp-instr, QNX 8.0.0), 2026-12-12, US Eastern (EST). Our application's own events.
+How: the line running under linesup with MODBUS=1 and the least-privilege build (plc_main as plc).
+  qnx/trace/capture.sh      tracelogger -w -F2 -s 2 (wide events, interrupts left out) into /dev/shmem;
+                            0.8 s in, bin/linekill --brief terminates plc_main with kill -9; the .kev comes
+                            back to build/trace/ and is removed from the target. QNX_TRACE=0 turns it off.
+  qnx/trace/timeline.sh     the SDP's traceprinter on the host, then qnx/trace/timeline.py on its output.
+The .kev files (2.5 MB each) stay in build/trace/, not committed; they open in the QNX Toolkit for VS Code's
+System Profiler. No System Profiler screenshot was taken: that needs the GUI, and this record is the text.
+
+== Run 20261212-203602 (EST)
+linekill, same run (printed by capture.sh):
+  outputs latched safe 0.179 ms after the runtime was terminated (motor off, gate closed), by lineplant's /dev/plc close handler
+  simulated belt stopped 0.252 ms after the runtime was terminated, at the next 1 ms tick
+kernel trace (qnx/trace/timeline.sh):
+  1. Messages to lineplant (its /dev/plc channel), by sending thread:
+       158  from plc_main thread 6 at priority 98
+         1  from plc_main thread 1 at priority 10
+     lineplant's resource-manager thread (thread 1) ran at:
+       159  times at priority 98
+         3  times at priority 10
+  
+  2. The termination, microseconds from linekill's SignalKill() of plc_main (pid 44105730):
+           0.0  CPU1  linekill: SignalKill(plc_main, SIGKILL)
+          28.7  CPU1  plc_main thread 7 (priority 10) dead
+          29.6  CPU0  plc_main thread 1 (priority 20) dead
+          31.1  CPU1  plc_main thread 3 (priority 99) dead
+          31.6  CPU0  plc_main thread 6 (priority 98) dead
+          37.8  CPU1  plc_main thread 8 (priority 48) dead
+          48.0  CPU0  plc_main thread 2 (priority 20) dead
+         174.3  CPU0  lineplant thread 1 runs at priority 10
+         174.6  CPU0  lineplant receives a message: the close for plc_main's /dev/plc connection
+         183.1  CPU0  lineplant locks the event ring for its log entry; the safe latch is already set by now (io_close sets it in user space under its own uncontended lock, which makes no kernel call)
+         185.1  CPU0  lineplant unlocks the event ring
+         194.4  CPU0  lineplant writes its log line (a message to devb-eide)
+         250.7  CPU0  lineplant's 1 ms tick (thread 2, priority 60) runs: the belt stops here
+         592.0  CPU1  lineplant thread 1 has handled it and waits in MsgReceive() again
+        2267.9  CPU0  plc_main thread 1 (priority 10) dead
+        2283.4  CPU1  linesup thread 1, blocked in waitpid(), runs again (priority 50)
+
+== Run 20261212-203929 (EST)
+linekill, same run (printed by capture.sh):
+  outputs latched safe 0.169 ms after the runtime was terminated (motor off, gate closed), by lineplant's /dev/plc close handler
+  simulated belt stopped 0.430 ms after the runtime was terminated, at the next 1 ms tick
+kernel trace (qnx/trace/timeline.sh):
+  1. Messages to lineplant (its /dev/plc channel), by sending thread:
+       160  from plc_main thread 6 at priority 98
+         1  from plc_main thread 1 at priority 10
+     lineplant's resource-manager thread (thread 1) ran at:
+       160  times at priority 98
+         3  times at priority 10
+  
+  2. The termination, microseconds from linekill's SignalKill() of plc_main (pid 44437506):
+           0.0  CPU1  linekill: SignalKill(plc_main, SIGKILL)
+          15.6  CPU1  plc_main thread 7 (priority 10) dead
+          23.3  CPU1  plc_main thread 3 (priority 99) dead
+          24.6  CPU1  plc_main thread 6 (priority 98) dead
+          25.6  CPU1  plc_main thread 8 (priority 48) dead
+          43.0  CPU1  plc_main thread 2 (priority 20) dead
+          62.8  CPU0  plc_main thread 1 (priority 20) dead
+         164.2  CPU0  lineplant thread 1 runs at priority 10
+         164.8  CPU0  lineplant receives a message: the close for plc_main's /dev/plc connection
+         172.5  CPU0  lineplant locks the event ring for its log entry; the safe latch is already set by now (io_close sets it in user space under its own uncontended lock, which makes no kernel call)
+         174.3  CPU0  lineplant unlocks the event ring
+         183.7  CPU0  lineplant writes its log line (a message to devb-eide)
+         233.1  CPU0  lineplant thread 1 has handled it and waits in MsgReceive() again
+         427.3  CPU0  lineplant's 1 ms tick (thread 2, priority 60) runs: the belt stops here
+        2001.8  CPU0  plc_main thread 1 (priority 10) dead
+        2017.1  CPU0  linesup thread 1, blocked in waitpid(), runs again (priority 50)
+
+What it shows
+1. Priority inheritance through message passing, as the kernel did it. Every /dev/plc message from the
+   runtime (two per 10 ms scan) came from plc_main's thread 6 at FIFO 98, OpenPLC's dispatcher, which runs
+   the I/O plugins' cycle hooks (upstream core/src/plc_app/plc_state_manager.cpp: PLC_FIFO_DISPATCHER at
+   line 1126, plugin_driver_cycle_start at 1202). The program's own task (thread 8, FIFO 48) sent none.
+   lineplant's resource-manager thread ran at 98 for each of them: lineplant's channel is created by
+   dispatch_create() without _NTO_CHF_FIXED_PRIORITY, so QNX runs the server at the sender's priority.
+   lineplant gives that thread FIFO 49 (plant/lineplant.c:734), but it serves every request at the
+   sender's priority: 98 for the dispatcher, 10 for a shell's cat or echo.
+2. The close of a dead runtime's connection is served at priority 10. The kernel tears the process down
+   (its threads at 99, 98, 48 and 20 are dead within 63 us), then the dying process's last thread, at
+   priority 10, sends lineplant the close for its /dev/plc connection: 164 to 175 us after SignalKill().
+   lineplant handles it at 10, sets the latch and logs. So the comment that FIFO 49 means "a close never
+   waits behind other work" was wrong: anything above 10 on that CPU runs first. It did not show in these
+   runs (cpuload runs at 9 in the load tests); it is the reason to measure the close path on the Pi with
+   other work above 10. Corrected in the comment; nothing else changed.
+3. The order: SignalKill -> runtime threads dead (16 to 63 us) -> close received (165 to 175 us) -> latch
+   set (no kernel event; between the close and the event-ring lock 8 us later; linekill's own stamp 0.169
+   and 0.179 ms) -> lineplant's next 1 ms tick at FIFO 60 (251 and 427 us; linekill: belt stopped 0.252
+   and 0.430 ms) -> linesup's waitpid() thread runs (2.0 and 2.3 ms). lineplant acts before the supervisor
+   is even woken, as F3 and F22 say. Two runs; the times are QEMU's on a busy laptop.
