@@ -10,10 +10,15 @@
 <meta property="og:image" content="img/preview.png">
 <meta name="theme-color" content="#383E42">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<!-- Contributions, setup and footer styles: not needed for the first screen, so they don't hold up its paint -->
+<link rel="stylesheet" href="later.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="later.css"></noscript>
 <link rel="preload" href="fonts/BarlowSemiCondensed-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/B612-Regular.ttf" as="font" type="font/ttf" crossorigin media="(min-width: 721px)">
+<link rel="preload" href="fonts/BarlowSemiCondensed-SemiBold.ttf" as="font" type="font/ttf" crossorigin media="(min-width: 1081px)">
 <link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" imagesizes="(max-height: 800px) and (min-width: 1081px) 100vw, 116vw" fetchpriority="high">
 <link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-tall-780.webp" fetchpriority="high">
-<link rel="stylesheet" href="styles.css">
 <script>document.documentElement.classList.add('js');</script>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/floor.js"></script>
@@ -23,7 +28,7 @@
 
 <header class="band" id="top">
   <p class="band-state" id="band-state"><i class="lamp" aria-hidden="true"></i><span data-word>Running</span></p>
-  <nav aria-label="Sections">
+  <nav id="sections" aria-label="Sections">
     <a href="#program">Program</a>
     <a href="#processes">How it stops</a>
     <a href="#timing">Timing</a>
@@ -33,6 +38,7 @@
   <div class="band-actions">
     <button type="button" class="btn btn-small btn-band" data-act="line" hidden>Terminate</button>
     <a class="btn btn-small btn-light" href="https://github.com/Zen-cronic/openplc-qnx">Source code</a>
+    <button type="button" class="btn btn-small btn-ghost menu" aria-expanded="false" aria-controls="sections">Menu</button>
   </div>
 </header>
 
@@ -50,7 +56,7 @@
       <p class="floor-note" id="floor-note" hidden>This browser can’t draw the 3D floor, so this is a still picture of it.</p>
     </div>
     <div class="floor-cap">
-      <p class="floor-lead">A PLC is the controller that runs a machine, and the runtime is its software. Every machine on this floor replays outputs recorded from OpenPLC, ported to QNX&nbsp;8.0. Watch Conveyor&nbsp;1: its runtime is terminated, the motor stops and the gate closes, and it waits for Start.</p>
+      <div class="floor-text"><p class="floor-def">A PLC is the controller that runs a machine, and the runtime is its software.</p> <p class="floor-lead">Every machine on this floor replays outputs recorded from OpenPLC, ported to QNX&nbsp;8.0. Watch Conveyor&nbsp;1: its runtime is terminated, the motor stops and the gate closes, and it waits for Start.</p></div>
       <div class="floor-act">
         <a class="btn btn-stop" href="#line">Terminate the runtime yourself</a>
         <p class="fine">A replay of recordings, not connected to a QNX machine. Motion is animated.</p>
@@ -177,11 +183,14 @@
     <div class="wrap">
       <div class="head">
         <h2 id="timing-h">205 terminations, all safe within one scan</h2>
-        <p>Each block is one measured termination. It sits at the time it took to stop the motor and close the gate. The median is <b>0.151&nbsp;ms</b> and the slowest took <b>4.09&nbsp;ms</b>.</p>
+        <p>Each block is one measured termination. It sits at the time it took to stop the motor and close the gate.</p>
       </div>
-      <div class="seg" role="group" aria-label="Time shown">
-        <button type="button" data-range="scan" aria-pressed="true">The whole 10 ms scan</button>
-        <button type="button" data-range="detail" aria-pressed="false">The first 0.5 ms</button>
+      <div class="plot-head">
+        <dl class="measures"><div><dt>Median</dt><dd>0.151&nbsp;ms</dd></div><div><dt>Slowest</dt><dd>4.09&nbsp;ms</dd></div></dl>
+        <div class="seg" role="group" aria-label="Time shown">
+          <button type="button" data-range="scan" aria-pressed="true">The whole 10 ms scan</button>
+          <button type="button" data-range="detail" aria-pressed="false">The first 0.5 ms</button>
+        </div>
       </div>
       <canvas id="times" role="img" aria-label="Chart of 205 terminations by time to outputs off. 150 took 0.2 ms or less, 201 took under 0.5 ms, and four took between 2.1 and 4.1 ms. One scan is 10 ms."></canvas>
       <p class="fine" id="times-note">Measured on a QNX 8.0 virtual machine (QEMU) on a laptop, with a simulated conveyor. The time runs from terminating the runtime until the motor output is off and the gate output closed. The simulated belt stops at its next 1&nbsp;ms step.</p>
@@ -194,11 +203,15 @@
     <div class="wrap">
       <div class="head">
         <h2 id="load-h">Every CPU busy for 10&nbsp;minutes, no late scans</h2>
-        <div><p>Both CPUs of the virtual machine were kept busy. Each mark is one of the <b>60,347</b> scans in that run.</p><p class="late-key"><i aria-hidden="true"></i>A late scan would be yellow.</p></div>
+        <p>Both CPUs of the virtual machine were kept busy. Each mark is one scan in that run.</p>
+      </div>
+      <div class="plot-head">
+        <dl class="measures"><div><dt>Scans</dt><dd>60,347</dd></div><div><dt>Time between starts</dt><dd>9.66 to 10.38&nbsp;ms</dd></div></dl>
+        <p class="late-key"><i aria-hidden="true"></i>A late scan would be yellow.</p>
       </div>
       <canvas id="scans" role="img" aria-label="60,347 marks, one for each scan in the 10 minute run. None is marked late."></canvas>
       <div class="gap">
-        <p>Every scan started <b>9.66 to 10.38 ms</b> after the one before it. Late means more than 15 ms.</p>
+        <p>A scan counts as late if it starts more than 15&nbsp;ms after the one before it.</p>
         <div class="gap-scale" aria-hidden="true"><i class="gap-all"></i><i class="gap-late"></i><span style="left:0">0 ms</span><span class="mid" style="left:50%">10 ms</span><span class="mid" style="left:75%">15 ms</span><b>Late</b></div>
       </div>
     </div>
@@ -207,14 +220,16 @@
   <section class="upstream" id="contributions" aria-labelledby="upstream-h">
     <div class="wrap">
       <div class="head">
-        <h2 id="upstream-h">Fixes sent back to the open&#8209;source projects</h2>
-        <p>Four pull requests and two issue reports, all still open. <a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/286">Issue 286</a> is about the plugin guide. <a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/287">Issue 287</a> is about a fixed folder path and a Linux-only system call.</p>
+        <h2 id="upstream-h">Four pull requests and two issues are still open</h2>
+        <p>The proposed fixes cover the OpenPLC runtime, its plugin guide and the QNX build recipe.</p>
       </div>
       <ul class="prs" id="prs">
-        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/288"><b class="pr-box">288</b><span class="pr-what"><strong>Use a thread priority that QNX accepts</strong><span>The thread that starts and stops programs couldn’t be created on QNX.</span></span><span class="pr-where">OpenPLC runtime<br>Pull request, open</span><span class="btn btn-small btn-line">View on GitHub</span></a></li>
-        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/293"><b class="pr-box">293</b><span class="pr-what"><strong>Build and start the core and HMI plugin on QNX</strong><span>Guards a Linux-only call, makes the run folder a build option, and fixes two bugs OpenPLC’s tests found.</span></span><span class="pr-where">OpenPLC runtime<br>Pull request, open</span><span class="btn btn-small btn-line">View on GitHub</span></a></li>
-        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/290"><b class="pr-box">290</b><span class="pr-what"><strong>Correct the native plugin guide and example</strong><span>Both declared the plugin’s start function with the wrong return type.</span></span><span class="pr-where">OpenPLC runtime<br>Pull request, open</span><span class="btn btn-small btn-line">View on GitHub</span></a></li>
-        <li><a href="https://github.com/qnx-ports/build-files/pull/357"><b class="pr-box">357</b><span class="pr-what"><strong>Add a build recipe for the OpenPLC runtime</strong><span>So others can build the runtime core for QNX 8.0.</span></span><span class="pr-where">QNX ports, build files<br>Pull request, open</span><span class="btn btn-small btn-line">View on GitHub</span></a></li>
+        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/288"><b class="pr-box">288</b><span class="pr-what"><strong>Use a thread priority that QNX accepts</strong><span>The thread that starts and stops programs couldn’t be created on QNX.</span></span><span class="pr-where">OpenPLC runtime<br>Pull request, open on GitHub</span></a></li>
+        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/293"><b class="pr-box">293</b><span class="pr-what"><strong>Build and start the core and HMI plugin on QNX</strong><span>Guards a Linux-only call, makes the run folder a build option, and fixes two bugs OpenPLC’s tests found.</span></span><span class="pr-where">OpenPLC runtime<br>Pull request, open on GitHub</span></a></li>
+        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/290"><b class="pr-box">290</b><span class="pr-what"><strong>Correct the native plugin guide and example</strong><span>Both declared the plugin’s start function with the wrong return type.</span></span><span class="pr-where">OpenPLC runtime<br>Pull request, open on GitHub</span></a></li>
+        <li><a href="https://github.com/qnx-ports/build-files/pull/357"><b class="pr-box">357</b><span class="pr-what"><strong>Add a build recipe for the OpenPLC runtime</strong><span>So others can build the runtime core for QNX 8.0.</span></span><span class="pr-where">QNX ports, build files<br>Pull request, open on GitHub</span></a></li>
+        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/286"><b class="pr-box">286</b><span class="pr-what"><strong>Native plugin docs and example</strong><span>Reports the wrong return type in the guide and its example. Pull request 290 proposes the fix.</span></span><span class="pr-where">OpenPLC runtime<br>Issue, open on GitHub</span></a></li>
+        <li><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/287"><b class="pr-box">287</b><span class="pr-what"><strong>A fixed folder path and a Linux-only system call</strong><span>Reports a run folder hard-coded on a read-only file system, and a call QNX doesn’t provide. Pull request 293 proposes the fix.</span></span><span class="pr-where">OpenPLC runtime<br>Issue, open on GitHub</span></a></li>
       </ul>
       <div class="tests">
         <p><b>25 of OpenPLC’s 25 host tests pass on QNX 8.0</b>, with five small patches to the runtime.</p>

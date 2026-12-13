@@ -1,7 +1,7 @@
 // The shop floor on the first screen. A still picture paints first. The 3D floor (floor/, a copy of the floor view in
 // hmi/) loads in a frame only once the page has loaded and gone quiet, and only on a large screen with a mouse, when
-// motion is allowed. Elsewhere a button loads it. It replays recordings and draws nothing while it is out of view or
-// while the page's motion is paused.
+// motion is allowed. Elsewhere a button loads it. It replays recordings and draws nothing while it is out of view,
+// while the tab is hidden or while the page's motion is paused.
 const root = document.documentElement, stage = document.getElementById('floor-stage');
 const play = document.getElementById('floor-play'), note = document.getElementById('floor-note');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,7 +16,7 @@ function webgl() {
 const still = () => root.classList.contains('still') || reduced.matches;
 function tell() {
   if (!frame || !drawn) return;
-  frame.contentWindow.postMessage({ floor: inView && (!still() || frame.dataset.asked) ? 'play' : 'pause' }, location.origin);
+  frame.contentWindow.postMessage({ floor: inView && !document.hidden && (!still() || frame.dataset.asked) ? 'play' : 'pause' }, location.origin);
 }
 function load(asked) {
   if (frame) return;
@@ -39,6 +39,8 @@ new MutationObserver(() => {
   paused = !paused; if (frame) delete frame.dataset.asked; tell();
 }).observe(root, { attributes: true, attributeFilter: ['class'] });
 reduced.addEventListener('change', tell);
+// A hidden tab draws nothing
+document.addEventListener('visibilitychange', tell);
 play.addEventListener('click', () => load(true));
 
 const saveData = navigator.connection?.saveData, lowMemory = (navigator.deviceMemory ?? 8) < 4;

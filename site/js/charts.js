@@ -14,7 +14,7 @@ function fit(canvas) {
 
 // Every termination is a block. Blocks drop in one after another and stack where their time falls.
 export function createTimes(canvas) {
-  const C = { fg: css('--on-band'), dim: css('--on-band-muted'), line: css('--rule-strong'), you: css('--info-fill'), red: css('--alarm-fill'), ink: css('--ink'), ground: css('--band'), spare: css('--rule-strong') };
+  const C = { fg: css('--on-band'), dim: css('--on-band-muted'), line: css('--rule-strong'), you: css('--info-fill'), red: css('--alarm-fill'), ink: css('--ink'), ground: css('--band') };
   const N = TERMINATIONS_MS.length, order = TERMINATIONS_MS.map((_, i) => (i * 83) % N);   // drop order: spread over the range
   const rank = []; order.forEach((i, k) => { rank[i] = k; });
   let yours = -1;   // the time the visitor's last termination showed
@@ -38,9 +38,9 @@ export function createTimes(canvas) {
   const MED = 0.151;
   const DISPLAY = '700 19px "Barlow Semi Condensed"';
   // A label on its own ground, so grid lines stop behind it
-  function note(g, text, x, y, align = 'left', ground = C.ground) {
+  function note(g, text, x, y, align = 'left', color = C.fg) {
     g.font = DISPLAY; g.textAlign = align; const w = g.measureText(text).width, x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
-    g.fillStyle = ground; g.fillRect(x0 - 6, y - 18, w + 12, 25); g.fillStyle = C.fg; g.fillText(text, x, y);
+    g.fillStyle = C.ground; g.fillRect(x0 - 6, y - 18, w + 12, 25); g.fillStyle = color; g.fillText(text, x, y);
   }
   function median(g) {
     const W = box.w - PAD.l - PAD.r, x = PAD.l + W * MED / 0.5, left = W >= 600;
@@ -60,10 +60,11 @@ export function createTimes(canvas) {
       g.beginPath(); g.moveTo(x, PAD.t - 24); g.lineTo(x, PAD.t); g.moveTo(x, base + 3); g.lineTo(x, base + 9); g.stroke();
       median(g); note(g, narrow ? '4 took longer' : 'Four took longer, 2.1 to 4.09 ms', box.w - PAD.r, narrow ? PAD.t + 30 : PAD.t - 9, 'right');
     } else {
-      // The part of the scan no stop needed
+      // The part of the scan no stop needed, outlined only, so the blocks carry the contrast
       const late = PAD.l + W * 0.4091;
-      g.fillStyle = C.spare; g.fillRect(late, PAD.t, W * 0.5909, base - PAD.t);
-      note(g, narrow ? 'Time left' : 'Time left in the scan', late + W * 0.5909 / 2, PAD.t + (base - PAD.t) / 2, 'center', C.spare);
+      g.strokeStyle = C.dim; g.lineWidth = 1; g.strokeRect(late + 0.5, PAD.t + 0.5, W * 0.5909 - 1, base - PAD.t - 1);
+      note(g, narrow ? 'Time left' : 'Time left in the scan', late + W * 0.5909 / 2, PAD.t + (base - PAD.t) / 2, 'center', C.dim);
+      g.strokeStyle = C.fg; g.lineWidth = 2;
       const lx = PAD.l + W * 0.05 + (narrow ? 8 : 12);
       note(g, narrow ? '201 of 205' : '201 of 205 took', lx, PAD.t + 22); note(g, 'under 0.5 ms', lx, PAD.t + 45);
       const sx = PAD.l + W * 0.4091; g.beginPath(); g.moveTo(sx, base - 5); g.lineTo(sx, base - 28); g.stroke(); if (narrow) { note(g, 'Slowest', sx - 9, base - 50, 'right'); note(g, '4.09 ms', sx - 9, base - 27, 'right'); } else note(g, 'Slowest, 4.09 ms', sx - 12, base - 24, 'right');
@@ -90,6 +91,8 @@ export function createTimes(canvas) {
       const { g, w, h } = box, s = smooth(k), base = h - PAD.b;
       g.clearRect(0, 0, w, h);
       axis(g, range, moving ? clamp(k * 2 - 1, 0, 1) : 1); if (moving) axis(g, from, clamp(1 - k * 2, 0, 1));
+      // Blocks fall inside the plot, never through the label lane above it
+      g.save(); g.beginPath(); g.rect(0, PAD.t, w, base - PAD.t); g.clip();
       for (let i = 0; i < N; i++) {
         const a = lay[from][i], b = lay[range][i];
         const x = a.x + (b.x - a.x) * s, bw = a.w + (b.w - a.w) * s, bh = a.h + (b.h - a.h) * s; let y = a.y + (b.y - a.y) * s;
@@ -97,6 +100,7 @@ export function createTimes(canvas) {
         if (dropping) { const q = (now - dropAt - rank[i] * 10.5) / 480; if (q <= 0) continue; if (q < 1) y = -bh + (y + bh) * q * q; }
         g.fillStyle = i === hover || i === yours ? C.you : C.fg; g.fillRect(x, y, bw, bh);
       }
+      g.restore();
       g.fillStyle = C.fg; g.fillRect(0, base, w, 3);
       const tip = hover >= 0 ? hover : !moving && !dropping ? yours : -1;
       if (tip >= 0) {
