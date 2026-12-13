@@ -49,13 +49,20 @@ const idle = window.requestIdleCallback || (f => setTimeout(f, 1));
 const buildNext = () => { const f = later.shift(); if (!f) return; f(); poke(); idle(buildNext, { timeout: 400 }); };
 const startBuild = () => setTimeout(() => idle(buildNext, { timeout: 400 }), 0);
 if (document.readyState === 'complete') startBuild(); else addEventListener('load', startBuild, { once: true });
+// The station list also has .floor and .rungs. Load the program replays only
+// when their own figure is near the viewport.
+const machineFigure = $('figure.floor');
 let floor = null;
-createFloor($('.rungs')).then(f => { floor = f; poke(); });
+new IntersectionObserver(([entry], observer) => {
+  if (!entry.isIntersecting) return;
+  observer.disconnect();
+  createFloor($('.rungs', machineFigure)).then(f => { floor = f; poke(); });
+}, { rootMargin: '200px' }).observe(machineFigure);
 
 // Which parts are on screen. Anything off screen isn't drawn.
 const vis = {};
 const watch = (key, el, margin = '80px') => new IntersectionObserver(es => { vis[key] = es[es.length - 1].isIntersecting; if (vis[key]) poke(); }, { rootMargin: margin }).observe(el);
-watch('hero', $('.floor')); watch('draw', $('#draw')); watch('bench', $('.bench')); watch('flow', $('#flow')); watch('times', $('#times'), '-12% 0px'); watch('scans', $('#scans'), '-10% 0px');
+watch('hero', machineFigure); watch('draw', $('#draw')); watch('bench', $('.bench')); watch('flow', $('#flow')); watch('times', $('#times'), '-12% 0px'); watch('scans', $('#scans'), '-10% 0px');
 
 // State: the words, colours and buttons that follow the line
 const word = p => SITE.STATES[p][0], say1 = p => SITE.STATES[p][1];

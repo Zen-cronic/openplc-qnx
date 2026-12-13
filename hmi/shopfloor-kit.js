@@ -33,7 +33,7 @@ export function makeKit(std, T) {
   const lens = new Map();
   M.lens = (color, on) => {
     const k = `${color}${on}`;
-    if (!lens.has(k)) lens.set(k, on ? std(color, 0.25, 0, 0.5, { emissive: color, emissiveIntensity: 0.35 }) : std(new THREE.Color(color).lerp(new THREE.Color('#3A4042'), 0.9), 0.35, 0, 0.6));
+    if (!lens.has(k)) lens.set(k, on ? std(color, 0.25, 0, 0.5, { emissive: color, emissiveIntensity: 0.35 }) : std(new THREE.Color(color).lerp(new THREE.Color(T.lensOff), 0.9), 0.35, 0, 0.6));
     return lens.get(k);
   };
 
@@ -91,7 +91,7 @@ export function makeKit(std, T) {
   const beltTexture = textTexture(256, 512, (g, w, h) => {
     g.fillStyle = F.belt.color; g.fillRect(0, 0, w, h);
     let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 5200; i++) { g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.05)'; g.fillRect(rnd() * w, rnd() * h, 3, 3); }
+    for (let i = 0; i < 5200; i++) { g.fillStyle = rnd() > 0.5 ? T.beltLight : T.beltDark; g.fillRect(rnd() * w, rnd() * h, 3, 3); }
     g.fillStyle = F.beltMark.color; g.fillRect(122, 0, 9, h);
   });
   const conveyor = (parent, len, { w = 460, top = 780, legs = null, guides = true, motorSide = -1, lampColor = T.lamp } = {}) => {
@@ -120,7 +120,7 @@ export function makeKit(std, T) {
     const g = new THREE.BufferGeometry();
     for (const [name, a, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
     g.setIndex(idx);
-    mesh(g, std('#FFFFFF', 0.78, 0, 0.22, { map, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), parent);
+    mesh(g, std(T.white, 0.78, 0, 0.22, { map, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), parent);
     put(block(len - 2 * R, 2 * R - 4, w - 2, 3), M.frame, len / 2, top - R - 1, 0);
     // Gear motor at the discharge end, with its run lamp
     const DZ = motorSide * (RAIL + 120), DX = len - 20;
@@ -142,7 +142,7 @@ export function makeKit(std, T) {
   // A through-beam photo-eye across a belt at x: emitter far side, receiver near side with its indicator light.
   const photoEye = (parent, x, y, halfW) => {
     for (const s of [-1, 1]) { put(block(24, 220, 14, 3), M.frame, x, y - 60, s * (halfW + 14)); put(block(44, 60, 40, 6, 3), M.dark, x, y + 20, s * halfW); }
-    const beam = new THREE.Mesh(rod(3, 2 * halfW - 40, 8).rotateX(QUARTER), new THREE.MeshBasicMaterial({ color: '#F4F6F5', transparent: true, opacity: 0.7 }));
+    const beam = new THREE.Mesh(rod(3, 2 * halfW - 40, 8).rotateX(QUARTER), new THREE.MeshBasicMaterial({ color: T.beam, transparent: true, opacity: 0.7 }));
     beam.position.set(x, y + 20, 0); parent.add(beam);
     return lamp(parent, T.warn, x, y + 62, halfW + 8, { r: 10 });
   };

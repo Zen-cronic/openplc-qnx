@@ -223,7 +223,7 @@
       ],
       [
         175,
-        "lineplant gets the close"
+        "I/O server gets the close"
       ],
       [
         179,
@@ -246,33 +246,34 @@
     ]
   },
   "soak": {
-    "source": "suite hackathons/qnx-2026/state.md, decisions log 2026-12-12 ~23:01 EST (soak on build 86586a7, started 21:36:37 EST); qnx/soak.py describes each check. Replace with docs/evidence/soak-*.txt once it is merged after the soak ends",
+    "source": "suite hackathons/qnx-2026/state.md, decisions log 2026-12-13 ~09:37 EST (soak at 12.00 h on build 86586a7, started Sat 2026-12-12 21:36:37 EST); late scans per the 02:40 and 09:37 entries; qnx/soak.py describes each check. Replace with docs/evidence/soak-*.txt once it is merged after the soak ends",
     "name": "Soak test board",
-    "hero": "16 of 16 terminations passed in the soak test",
+    "hero": "141 of 141 terminations passed so far in the soak test",
     "status": "Running until Mon 14 Dec, 9:30 am EST",
-    "at": "Numbers 1.36 h into the run, Sat 12 Dec",
+    "at": "Numbers 12 h into the run, Sun 13 Dec, 9:37 am EST",
     "values": [
       [
         "Terminations passed",
-        "16 of 16"
+        "141 of 141"
       ],
       [
         "Outputs safe in",
-        "0.120 to 0.236 ms"
+        "0.120 to 0.762 ms"
       ],
       [
         "Scans, one every 10 ms",
-        "484,082"
+        "4,265,052"
       ],
       [
         "Late scans",
-        "0"
+        "225 so far"
       ]
     ],
     "lines": [
       "A soak test started Sat 12 Dec at 9:36 pm EST with both CPUs of the QNX virtual machine busy. Every 5 minutes it terminates the runtime.",
       "A termination passes when the outputs go safe, the belt stays stopped until Start, and the line runs again after Start.",
-      "The board shows the last numbers written down, not live ones."
+      "225 scans so far came late, more than 15 ms after the one before. 223 of them came before 2:40 am EST Sun, while heavy work ran on the laptop that hosts the virtual machine. Cause not yet confirmed.",
+      "The board shows the numbers last copied from the run, with the time they were copied."
     ]
   }
 }

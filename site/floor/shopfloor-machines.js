@@ -18,8 +18,9 @@ const text = (size, weight = 400) => `${weight} ${size}px "B612"`;
 function face(parent, map, w, h, y, z) {
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
   panel.position.set(0, y, z); parent.add(panel);
-  // Leave room for the open card on the left and the camera controls above.
-  return { x: 0, y, z, d: w * 3.05, az: -5, el: 6 };
+  // Aim straight along the normal at the depth of this face. The scene offsets
+  // the projection to centre it in the space left of the card.
+  return { panel, look: { x: 0, y, z, d: w * 3.24, az: 0, el: 4 } };
 }
 
 // Telescoping legs, a keyboard shelf and a monitor on a short arm. The duct ends at the cabinet plinth.
@@ -41,7 +42,10 @@ function operatorDesk(kit, T, G, record, texture, cab) {
   put(block(76, 390, 66), M.frame, 0, 1200, -216);
   put(block(966, 670, 76, 9), M.dark, 0, 1410, -145);
   const end = cab.z - G.position.z + 250, ductX = cab.x - G.position.x - 480;
-  put(block(112, 36, -350 - end, 8), M.dark, ductX, 18, (end - 350) / 2);
+  // The long floor duct belongs to the row, outside the desk's selectable bounds.
+  kit.group(G.parent, G.position.x, 0, G.position.z, () => {
+    put(block(112, 36, -350 - end, 8), M.dark, ductX, 18, (end - 350) / 2);
+  });
   put(cable([[90, 1240, -184], [80, 1010, -350], [-450, 905, -355], [-460, 430, -175], [ductX, 45, -270], [ductX, 22, -410]], 13), M.rubber);
   kit.flush(G);
 
@@ -60,7 +64,7 @@ function operatorDesk(kit, T, G, record, texture, cab) {
     signals.forEach(([, label], i) => g.fillText(label, 126, row(i)));
     g.font = text(48, 700); g.fillText(footer, 38, 590, w - 76);
   });
-  const look = face(G, map, 900, 600, 1410, -105);
+  const screen = face(G, map, 900, 600, 1410, -105);
   // Resolve the sparse changes once. Seeking or stepping past a loop boundary uses the same clock as the machines.
   let state = start;
   const frames = [[0, start]];
@@ -84,7 +88,7 @@ function operatorDesk(kit, T, G, record, texture, cab) {
     return changed;
   }
   update(0);
-  return { look, update, anchor: new THREE.Vector3(0, 1780, -145) };
+  return { ...screen, update, anchor: new THREE.Vector3(0, 1780, -145) };
 }
 
 // A bolted board between aluminium posts. The wider production board has a lower tie rail.
@@ -101,7 +105,7 @@ function board(kit, G, map, width, height, y, tie = false) {
   if (tie) put(block(width - 144, 50, 48), M.frame, 0, 300, -55);
   put(block(width + 68, height + 68, 44), tie ? M.dark : M.body, 0, y, 0);
   kit.flush(G);
-  return { look: face(G, map, width, height, y, 24), anchor: new THREE.Vector3(0, top + 40, 0) };
+  return { ...face(G, map, width, height, y, 24), anchor: new THREE.Vector3(0, top + 40, 0) };
 }
 
 function accessBoard(kit, T, G, record, texture) {
@@ -155,23 +159,29 @@ function chartRecorder(kit, T, G, { events, unit }, texture) {
     for (const x of [1198, 1230]) stroke(x - 12, axis + 30, x + 12, axis - 30);
     // Alternate sides so even adjacent ticks have separate labels. The long idle interval is cut out.
     g.textBaseline = 'middle';
+    const xs = events.map(([time], i) => i === events.length - 1 ? 1460 : 64 + time / end * 1110);
+    // Two close ticks on the same side: the left label ends at its tick and the right one starts at its tick
+    const near = (i, dir) => xs.some((x, j) => j >= 2 && j < xs.length - 1 && j !== i && j % 2 === i % 2 && (x - xs[i]) * dir > 0 && Math.abs(x - xs[i]) < 400);
     events.forEach(([time, label], i) => {
-      const last = i === events.length - 1, x = last ? 1460 : 64 + time / end * 1110, side = i % 2 ? 1 : -1;
+      const last = i === events.length - 1, x = xs[i], side = i % 2 ? 1 : -1;
+      const middle = i >= 2 && !last, toRight = middle && near(i, 1), toLeft = middle && !toRight && near(i, -1);
       const tx = i < 2 ? 64 : last ? w - 64 : x;
       g.textAlign = i < 2 ? 'left' : last ? 'right' : 'center';
       g.strokeStyle = T.info; g.lineWidth = 7; stroke(x, axis - side * 12, x, axis + side * 68);
       g.fillStyle = T.info; g.font = display(76); g.fillText(`${time.toLocaleString('en-US')} ${unit}`, tx, axis + side * 128);
       g.fillStyle = T.ink; g.font = text(50);
+      const lx = toRight ? x + 90 : toLeft ? x - 90 : tx;
+      if (toRight) g.textAlign = 'right'; else if (toLeft) g.textAlign = 'left';
       const lines = [''], max = i < 2 ? 476 : 344;
       for (const word of label.split(' ')) {
         const next = `${lines.at(-1)} ${word}`.trim();
         if (g.measureText(next).width > max) lines.push(word);
         else lines[lines.length - 1] = next;
       }
-      lines.forEach((line, j) => g.fillText(line, tx, axis + side * 218 + (side > 0 ? j : j + 1 - lines.length) * 62));
+      lines.forEach((line, j) => g.fillText(line, lx, axis + side * 218 + (side > 0 ? j : j + 1 - lines.length) * 62));
     });
   });
-  return { look: face(G, map, 1600, 760, 644, 407), anchor: new THREE.Vector3(0, 1230, 0) };
+  return { ...face(G, map, 1600, 760, 644, 407), anchor: new THREE.Vector3(0, 1230, 0) };
 }
 
 function productionBoard(kit, T, G, record, texture) {

@@ -81,9 +81,42 @@
       </div>
     </div>
 
-    <section class="sheet floor stations" aria-labelledby="stations-h" hidden>
+    <section class="sheet floor stations" aria-labelledby="stations-h">
       <h2 class="rungs-h" id="stations-h">The four stations at the front</h2>
-      <ol class="rungs" id="stations"></ol>
+      <ol class="rungs" id="stations">
+        <!-- stations:start -->
+        <li class="m" data-station="modbus">
+          <h3 class="m-name">Operator screen over Modbus</h3>
+          <p>Modbus TCP is a common protocol that factory screens use to read a controller. OpenPLC's own Modbus server runs inside the runtime on QNX 8.0, as the runtime's own user.</p>
+          <p>A client read the motor, the gate and the two light-beam sensors every 20 ms while the line ran: 541 reads in 12 s, none unanswered.</p>
+          <p>Upstream's Modbus tests on QNX: 69 of 73 pass. The 4 failures are 2 tests that upstream keeps in two folders, and by code reading they are not QNX-specific.</p>
+          <div class="station-records"><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/modbus-2026-12-12.txt">Read the record</a></div>
+        </li>
+        <li class="m" data-station="access">
+          <h3 class="m-name">Process permissions</h3>
+          <p>The OpenPLC runtime runs as the user plc. It keeps only priorities 1 to 99 and memory locking, which OpenPLC needs.</p>
+          <p>13 of 13 privilege checks behave as expected. The runtime may use priorities 48, 98 and 99. It is refused priority 100, setuid(0), registering a path, I/O privileges and signalling procnto.</p>
+          <p>On a second QEMU image the line also runs under an enforced QNX security policy. Each process has its own type and is refused anything it wasn't granted.</p>
+          <div class="station-records"><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/least-privilege-2026-12-12.txt">Read the record</a><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/secpol-2026-12-12.txt">Read the security policy record</a></div>
+        </li>
+        <li class="m" data-station="trace">
+          <h3 class="m-name">Kernel trace of one termination</h3>
+          <p>QNX's instrumented kernel recorded one termination of the runtime. Times are microseconds after the runtime was terminated.</p>
+          <p>The kernel closes the dead runtime's connection to /dev/plc. The process that owns the outputs, lineplant, makes them safe about 2 ms before the supervisor wakes.</p>
+          <p>The same trace shows priority inheritance. All 318 of the runtime's I/O messages in two traced runs came from OpenPLC's dispatcher at priority 98, and lineplant served each one at 98.</p>
+          <div class="station-records"><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/trace-termination-2026-12-12.txt">Read the record</a></div>
+        </li>
+        <li class="m" data-station="soak">
+          <h3 class="m-name">Soak test board</h3>
+          <p>A soak test started Sat 12 Dec at 9:36 pm EST with both CPUs of the QNX virtual machine busy. Every 5 minutes it terminates the runtime.</p>
+          <p>A termination passes when the outputs go safe, the belt stays stopped until Start, and the line runs again after Start.</p>
+          <p>225 scans so far came late, more than 15 ms after the one before. 223 of them came before 2:40 am EST Sun, while heavy work ran on the laptop that hosts the virtual machine. Cause not yet confirmed.</p>
+          <p>The board shows the numbers last copied from the run, with the time they were copied.</p>
+          <p class="station-at">Running until Mon 14 Dec, 9:30 am EST. Numbers 12 h into the run, Sun 13 Dec, 9:37 am EST:</p>
+          <dl class="station-values"><dt>Terminations passed</dt><dd>141 of 141</dd><dt>Outputs safe in</dt><dd>0.120 to 0.762 ms</dd><dt>Scans, one every 10 ms</dt><dd>4,265,052</dd><dt>Late scans</dt><dd>225 so far</dd></dl>
+        </li>
+        <!-- stations:end -->
+      </ol>
     </section>
     <figure class="sheet floor" aria-labelledby="floor-cap">
       <p class="rungs-h">The other ten machines on the floor, and who wrote their programs</p>

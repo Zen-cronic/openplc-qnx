@@ -14,6 +14,7 @@ const SRC = `floor/?embed=1&tour=0&t=28&bake=24,2048${hero === 'bg' ? `&rate=0.5
 const BARE = `
   #plant3d > :not(#view):not(.no3d):not(#mtags) { display: none !important; }
   #mtags .mtag:not([data-part="line"])${hero === 'bg' ? ':not([data-station])' : ''} { display: none !important; }
+  #plant3d:not([data-frame="hero"]) #mtags :is(.station-tags, .station-leaders) { display: none; }
   #plant3d:not([data-frame="hero"]) #mtags .mtag[data-part="line"] h2 { background: var(--ink); color: var(--on-info); }
 `;
 let frame = null, drawn = false, inView = false;
@@ -53,7 +54,7 @@ function load(asked) {
   if (!webgl()) { note.hidden = false; play.hidden = true; return; }
   play.hidden = true;
   frame = document.createElement('iframe');
-  Object.assign(frame, { src: SRC, title: '3D shop floor. Each machine replays PLC outputs recorded on QNX 8.0.', className: 'floor-frame', tabIndex: -1 });
+  Object.assign(frame, { src: SRC, title: '3D shop floor. Each machine replays PLC outputs recorded on QNX 8.0.', className: 'floor-frame' });
   if (asked) frame.dataset.asked = '1';
   frame.addEventListener('load', () => { const st = frame.contentDocument.createElement('style'); st.textContent = BARE; frame.contentDocument.head.append(st); });
   stage.append(frame);
@@ -64,8 +65,6 @@ addEventListener('message', e => {
 });
 
 if (hero !== 'ladder') {
-  const records = () => import('./stations.js').then(m => m.showStations()).catch(e => console.warn(e.message));
-  if (document.readyState === 'complete') records(); else addEventListener('load', records, { once: true });
   new IntersectionObserver(([e]) => { inView = e.isIntersecting; tell(); }, { rootMargin: '100px' }).observe(stage);
   // "Pause all motion" in the footer sets .still on the page
   let paused = root.classList.contains('still');

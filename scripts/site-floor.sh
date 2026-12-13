@@ -6,11 +6,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=site/floor
 rm -rf "$out"; mkdir -p "$out/recordings/third-party" site/vendor/three/addons/{environments,geometries,utils}
-for f in shopfloor.js shopfloor-kit.js shopfloor-machines.js shopfloor-replay.js shopfloor-scene.js shopfloor.css \
+for f in shopfloor.js shopfloor-cards.js shopfloor-cards.css shopfloor-kit.js shopfloor-machines.js shopfloor-replay.js shopfloor-scene.js shopfloor.css \
          plant3d-feed.js plant3d-words.js plant3d-light.js plant3d-line.js plant3d-machine.js plant3d-palette.js config.js; do
   cp "hmi/$f" "$out/$f"
 done
-cp hmi/recordings/floor-tour.json hmi/recordings/stations.json "$out/recordings/"
+cp hmi/recordings/{floor-tour,stations,floor-cards}.json "$out/recordings/"
 cp hmi/recordings/third-party/*.json "$out/recordings/third-party/"
 for a in environments/RoomEnvironment.js geometries/RoundedBoxGeometry.js utils/BufferGeometryUtils.js; do
   cp "hmi/vendor/three/addons/$a" "site/vendor/three/addons/$a"
@@ -25,4 +25,5 @@ sed -e 's#"./vendor/three/three.module.js"#"../vendor/three/three.module.js"#' \
     hmi/shopfloor.html > "$out/index.html"
 grep -q '../vendor/three/three.module.js' "$out/index.html" || { echo "import map not rewritten" >&2; exit 1; }
 grep -q 'mock.js' "$out/index.html" && { echo "mock.js still loaded" >&2; exit 1; }
+node scripts/site-stations.mjs
 echo "copied the floor view to $out"

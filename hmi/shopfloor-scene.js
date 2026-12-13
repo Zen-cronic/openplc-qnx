@@ -34,7 +34,7 @@ const easeOut = k => 1 - (1 - k) ** 3;
 
 // Floor paint on sealed concrete: the concrete with its joints and wear, yellow aisle lines and crossing, keep-clear
 // hatching at the door, white machine zones. Colours from the shared palette. The bake multiplies this by white light.
-function floorMarks(withStations) {
+function floorMarks(withStations, T) {
   const F = finishes(), W = 4096, H = Math.round(W * FLOOR.depth / FLOOR.width), k = W / FLOOR.width;
   const px = x => (x - FLOOR.x + FLOOR.width / 2) * k, pz = z => (z - FLOOR.z + FLOOR.depth / 2) * k;
   const map = textTexture(W, H, g => {
@@ -44,13 +44,13 @@ function floorMarks(withStations) {
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 260; i++) {
       const x = rnd() * W, y = rnd() * H, r = (300 + rnd() * 1400) * k, dark = rnd() > 0.5, gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, dark ? 'rgba(40,44,42,0.035)' : 'rgba(255,255,255,0.03)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      gr.addColorStop(0, dark ? T.wearDark : T.wearLight); gr.addColorStop(1, T.wearClear); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
-    const along = (x0, z0, x1, z1, depth) => { const gr = g.createLinearGradient(px(x0), pz(z0), px(x1), pz(z1)); gr.addColorStop(0, `rgba(40,44,42,${depth})`); gr.addColorStop(1, 'rgba(40,44,42,0)'); return gr; };
-    g.fillStyle = along(0, ROOM.z0, 0, ROOM.z0 + 700, 0.12); g.fillRect(px(ROOM.x0), pz(ROOM.z0), px(ROOM.x1) - px(ROOM.x0), 700 * k);
-    g.fillStyle = along(ROOM.x1, 0, ROOM.x1 - 700, 0, 0.12); g.fillRect(px(ROOM.x1 - 700), pz(ROOM.z0), 700 * k, pz(ROOM.z1) - pz(ROOM.z0));
-    for (const x of [-6100, -5500]) { g.fillStyle = 'rgba(40,44,42,0.045)'; g.fillRect(px(x) - 90 * k, pz(ROOM.z0), 180 * k, pz(ROOM.z1) - pz(ROOM.z0)); }
-    g.fillStyle = 'rgba(30,34,33,0.16)';
+    const along = (x0, z0, x1, z1) => { const gr = g.createLinearGradient(px(x0), pz(z0), px(x1), pz(z1)); gr.addColorStop(0, T.dirt); gr.addColorStop(1, T.wearClear); return gr; };
+    g.fillStyle = along(0, ROOM.z0, 0, ROOM.z0 + 700); g.fillRect(px(ROOM.x0), pz(ROOM.z0), px(ROOM.x1) - px(ROOM.x0), 700 * k);
+    g.fillStyle = along(ROOM.x1, 0, ROOM.x1 - 700, 0); g.fillRect(px(ROOM.x1 - 700), pz(ROOM.z0), 700 * k, pz(ROOM.z1) - pz(ROOM.z0));
+    for (const x of [-6100, -5500]) { g.fillStyle = T.tyres; g.fillRect(px(x) - 90 * k, pz(ROOM.z0), 180 * k, pz(ROOM.z1) - pz(ROOM.z0)); }
+    g.fillStyle = T.joint;
     for (let x = ROOM.x0; x <= ROOM.x1; x += 6000) g.fillRect(px(x) - 1.5, pz(ROOM.z0), 3, pz(ROOM.z1) - pz(ROOM.z0));
     for (let z = ROOM.z0 + 6000; z <= ROOM.z1; z += 6000) g.fillRect(px(ROOM.x0), pz(z) - 1.5, px(ROOM.x1) - px(ROOM.x0), 3);
     let paint = F.aisleLine.color;
@@ -75,7 +75,7 @@ function floorMarks(withStations) {
   return map;
 }
 
-export function createFloorScene(canvas, cfg, T, { samples, reduced, film, replays, records, heroFrame = false, bake = {} }) {
+export function createFloorScene(canvas, cfg, T, { samples, reduced, film, replays, records, heroFrame = false, interactive = !heroFrame, bake = {} }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: film });
   renderer.setPixelRatio(1); renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
@@ -110,7 +110,7 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   }
   piece(walls, 0, ROOM.wall);
   // Outside, seen through the door
-  { const g = new THREE.Mesh(new THREE.PlaneGeometry(8000, 6000), new THREE.MeshBasicMaterial({ color: '#D9DDDA' })); g.rotation.x = -Math.PI / 2; g.position.set(DOOR.x, -2, ROOM.z0 - 3100); scene.add(g); }
+  { const g = new THREE.Mesh(new THREE.PlaneGeometry(8000, 6000), new THREE.MeshBasicMaterial({ color: T.outside })); g.rotation.x = -Math.PI / 2; g.position.set(DOOR.x, -2, ROOM.z0 - 3100); scene.add(g); }
 
   // Pallet racks: against the back wall on the left, and along the right wall
   const rack = (g, bays) => {
@@ -155,13 +155,12 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
     put(block(150, 140, 26, 5), M.dark, -370, 1550, 268); put(block(70, 110, 24, 4), M.frame, -230, 1550, 266); put(block(70, 110, 24, 4), M.frame, -150, 1550, 266);
     for (let i = 0; i < 13; i++) put(block(18, 70, 20, 2), i % 3 ? M.frame : M.dark, -444 + i * 24, 1300, 264);
     put(block(380, 50, 18, 3), M.dark, -300, 1180, 262);
-    // Cable duct across the floor to the conveyor's drive
-    put(block(300, 40, 1200, 12), M.dark, 300, 20, 850);
     put(cable([[300, 200, 260], [300, 60, 320], [300, 30, 500]], 30), M.rubber);
     kit.flush(cab);
   }
   piece(cab, 1100, 2100);
   const duct = holder(0, 0);
+  put(block(300, 40, 1200, 12), M.dark, CAB.x + 300, 20, CAB.z + 850);
   { const drive = toWorld(m.anchors.motor); put(block(drive.x - CAB.x - 300, 40, 300, 12), M.dark, (CAB.x + 300 + drive.x) / 2, 20, CAB.z + 1300); put(block(300, 40, Math.abs(drive.z - CAB.z - 1300) + 150, 12), M.dark, drive.x, 20, (drive.z + CAB.z + 1300) / 2); kit.flush(duct); }
   piece(duct, 1200, 40);
   // Right door: the controller's screen and two lamps that follow the state documents
@@ -198,6 +197,13 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const stations = row ? recordStations(kit, T, row, records, CAB, heroFrame) : [];
   const equipment = new Map([...machines, ...stations].map(item => [item.program, item]));
   const desk = equipment.get('modbus');
+  // After freeze the station groups no longer own all of their fittings.
+  const bounds = new Map();
+  if (interactive) {
+    bounds.set('line', new THREE.Box3().setFromObject(lineGroup));
+    bounds.set('controller', new THREE.Box3().setFromObject(cab));
+    for (const [id, item] of equipment) bounds.set(id, new THREE.Box3().setFromObject(item.group));
+  }
   // No moving parts in the row. Merge its fittings across all four stations before the shadow bake.
   if (row) freeze(row);
   scene.updateMatrixWorld(true);
@@ -206,27 +212,52 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const light = createLight(renderer, scene, { target: new THREE.Vector3(FLOOR.x, 0, FLOOR.z), samples, half: [17000, 12500], reach: 24000, maps: [2048, 1024], blur: [2.4, 2], normalBias: 7 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.width, FLOOR.depth), null); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
   floor.position.set(FLOOR.x, 0, FLOOR.z); scene.add(floor);
-  const marks = floorMarks(!!row);
-  const baked = light.bakeFloor(floor, '#FFFFFF', { ...FLOOR, map: marks, size: 4096, samples: 160, maps: [8192, 4096], ...bake });
+  const marks = floorMarks(!!row, T);
+  const baked = light.bakeFloor(floor, T.white, { ...FLOOR, map: marks, size: 4096, samples: 160, maps: [8192, 4096], ...bake });
   // The building and racks stand still and far from the machines: their shadows are in the floor now, so the live
   // frames skip them
   for (const g of [walls, rackBack, rackRight, stack, row]) g?.traverse(o => { if (o.isMesh) o.castShadow = false; });
   floor.material = new THREE.MeshBasicMaterial({ map: baked.map }); scene.background = new THREE.Color(finishes().concrete.color);
   // Before the opening has built the machines, the floor shows no shadows: a plain copy fades out over the baked one
-  const plain = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ map: marks, color: '#FFFFFF', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+  const plain = new THREE.Mesh(floor.geometry, new THREE.MeshBasicMaterial({ map: marks, color: T.white, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   plain.rotation.x = -Math.PI / 2; plain.position.copy(floor.position); plain.position.y = 0.5; scene.add(plain);
 
   // The outline painted round conveyor 1 while its outputs are safe
   const area = m.floorArea, a0 = toWorld(new THREE.Vector3(area.x0, 0, area.z0)), a1 = toWorld(new THREE.Vector3(area.x1, 0, area.z1));
-  const ring = (P, inset) => {
-    const r = 200 - inset, a = a0.x + inset, b = a1.x - inset, c = a0.z + inset, d = a1.z - inset, s = new P();
+  const ring = (P, min, max, inset) => {
+    const r = 200 - inset, a = min.x + inset, b = max.x - inset, c = min.z + inset, d = max.z - inset, s = new P();
     s.moveTo(a + r, c); s.lineTo(b - r, c); s.absarc(b - r, c + r, r, -Math.PI / 2, 0); s.lineTo(b, d - r); s.absarc(b - r, d - r, r, 0, Math.PI / 2); s.lineTo(a + r, d); s.absarc(a + r, d - r, r, Math.PI / 2, Math.PI); s.lineTo(a, c + r); s.absarc(a + r, c + r, r, Math.PI, Math.PI * 1.5);
     return s;
   };
-  const shape = ring(THREE.Shape, 0); shape.holes.push(ring(THREE.Path, 48));
-  const outline = new THREE.Mesh(new THREE.ShapeGeometry(shape, 16), new THREE.MeshBasicMaterial({ map: baked.map, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const border = (min, max, thickness) => {
+    const shape = ring(THREE.Shape, min, max, 0);
+    shape.holes.push(ring(THREE.Path, min, max, thickness));
+    return new THREE.ShapeGeometry(shape, 16);
+  };
+  const paint = { side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  const outline = new THREE.Mesh(border(a0, a1, 48), new THREE.MeshBasicMaterial({ ...paint, map: baked.map }));
   { const u = outline.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) - FLOOR.x) / FLOOR.width + 0.5, 0.5 - (u.getY(i) - FLOOR.z) / FLOOR.depth); }
   outline.rotation.x = Math.PI / 2; outline.position.y = 1; outline.visible = false; scene.add(outline);
+
+  let selection, selected = null;
+  function select(id) {
+    if (id === selected || (id && !bounds.has(id))) return;
+    selected = id;
+    dirty = true;
+    if (!id) { selection.visible = false; return; }
+    const { min, max } = bounds.get(id).clone().expandByScalar(150);
+    const geometry = border(min, max, 40);
+    if (!selection) {
+      selection = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ ...paint, toneMapped: false }));
+      selection.rotation.x = Math.PI / 2; selection.position.y = 2;
+      scene.add(selection);
+    } else {
+      selection.geometry.dispose();
+      selection.geometry = geometry;
+    }
+    selection.material.color.set(T.select);
+    selection.visible = true;
+  }
 
   // The opening: each group is drawn from the floor up, cut by a rising plane, one after another
   const BUILD_MS = 700;
@@ -277,35 +308,36 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
     return true;
   }
 
-  // Camera views. "line" is the 3D view's own, at the floor's scale.
+  // Keep the right side clear even before a card opens. The hero and older
+  // station-free shots retain their original composition.
   const view = (t, az, el, d, dy = 0, dx = 0) => ({ t, az, el, d, dy, dx });
   const lineAt = toWorld(new THREE.Vector3(m.middle.x + 22, 34, 40));
   const VIEWS = {
-    floor: view([-1700, 0, -1700], -22, 42, 50000, 60),
-    line: view(lineAt.toArray(), -18, 35, 1700 * LINE_SCALE, -130),
-    controller: view([CAB.x + 200, 1150, CAB.z + 200], -20, 16, 6200, -30),
+    floor: interactive && row ? view([-1700, 0, -1700], -20, 48, 66500, 40, 430) : view([-1700, 0, -1700], -22, 42, 50000, 60),
+    line: view(lineAt.toArray(), -18, 35, 2550 * LINE_SCALE, -175, 390),
+    controller: view([CAB.x + 200, 1150, CAB.z + 200], -20, 16, 8000, -65, 350),
   };
   for (const mach of machines) {
     const w = mach.group.localToWorld(new THREE.Vector3(mach.look.x, mach.look.y ?? 900, mach.look.z));
-    VIEWS[mach.program] = view(w.toArray(), mach.look.az ?? -22, mach.look.el ?? 30, mach.look.d, -40);
+    VIEWS[mach.program] = view(w.toArray(), mach.look.az ?? -22, mach.look.el ?? 30, mach.look.d * 1.35, -60, 365);
   }
   for (const { program, group, look } of stations) {
     const at = group.localToWorld(new THREE.Vector3(look.x, look.y, look.z));
-    VIEWS[program] = view(at.toArray(), look.az, look.el, look.d, -90, -340);
+    VIEWS[program] = view(at.toArray(), look.az, look.el, look.d, -52, 408);
   }
-  // On a tall screen the frame fits the width, so the whole floor turns its long side up the screen and the closer views
-  // come nearer
-  const TALL = { floor: view([-1800, 0, -1400], 78, 56, 37000, 0) };
+  // On tall screens the camera fits the width. Keep the embedded poster composition.
   let tall = false;
   const viewFor = v => {
     const base = VIEWS[v];
     if (!tall) return base;
-    if (equipment.get(v)?.record) {
-      // Portrait cards go above the face. Leave a little more space on nearly square tablets.
-      const compact = cssH <= 1.5 * cssW;
-      return { ...base, d: base.d * (compact ? 0.78 : 0.6), dx: 0, dy: compact ? -450 : -560 };
-    }
-    return TALL[v] ?? { ...base, d: base.d * 0.8, dy: base.dy - 260 };
+    if (v === 'floor' && !interactive) return view([-1800, 0, -1400], 78, 56, 37000);
+    // Portrait cards sit below the equipment. Fit the face between the controls and the sheet.
+    const top = Math.max(cssH * 0.1, 70 + cssW * 0.085), bottom = 0.42 * cssH;
+    const dy = (cssH - top - bottom) / 2 * FRAME_W / cssW;
+    const ratio = cssW / (bottom - top);
+    if (v === 'floor') return view(base.t, -20, 46, Math.min(98000, Math.max(45000, 26000 * ratio)), dy);
+    const scale = equipment.get(v)?.record ? Math.max(0.56, 0.4 * ratio) : Math.max(0.8, 0.52 * ratio);
+    return { ...base, d: base.d * scale, dx: 0, dy };
   };
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 400, 120000);
   let current = 'floor', cam = structuredClone(VIEWS.floor), camFrom = cam, camK = 1, camMs = CAMERA_MS;
@@ -348,12 +380,33 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const lineAnchors = { ...Object.fromEntries(Object.entries(m.anchors).map(([k, v]) => [k, v])), line: new THREE.Vector3(m.middle.x, 260, -40), controller: null };
   const controllerAnchor = new THREE.Vector3(CAB.x, 2350, CAB.z + 200);
   const v3 = new THREE.Vector3();
+  let raycaster;
+  function pick(x, y) {
+    if (!cssW || !cssH) return null;
+    raycaster ??= new THREE.Raycaster();
+    raycaster.setFromCamera({ x: 2 * x / cssW - 1, y: 1 - 2 * y / cssH }, camera);
+    const { ray } = raycaster;
+    let nearest = Infinity, hit = null;
+    for (const [id, box] of bounds) {
+      if (!ray.intersectBox(box, v3)) continue;
+      const distance = ray.origin.distanceToSquared(v3);
+      if (distance < nearest) { nearest = distance; hit = id; }
+    }
+    return hit;
+  }
   let outlineKey = '';
   return {
-    renderer, light, machines, stations, views: Object.keys(VIEWS), buildEnd,
+    renderer, light, machines, stations, views: Object.keys(VIEWS), buildEnd, pick, select,
     get view() { return current; },
     get settled() { return camK >= 1; },
-    setView(v, ms = CAMERA_MS) { if (v === current || !VIEWS[v]) return; current = v; camFrom = cam; camK = 0; camMs = ms; if (reduced || ms <= 0) { cam = structuredClone(viewFor(v)); camK = 1; } dirty = true; },
+    setView(v, ms = CAMERA_MS) {
+      if (v === current || !VIEWS[v]) return;
+      current = v; camFrom = cam; camK = 0; camMs = ms;
+      // A wider viewport or a short card can expose part of the next board.
+      for (const { program, panel } of stations) panel.visible = !equipment.get(v)?.record || program === v;
+      if (reduced || ms <= 0) { cam = structuredClone(viewFor(v)); camK = 1; }
+      dirty = true;
+    },
     clear() { line.clear(); dirty = true; },
     // hero: conveyor 1's feed view or null. look: outline colour and miss from its words. t: ms since the start.
     draw(hero, look, t, dt) {
