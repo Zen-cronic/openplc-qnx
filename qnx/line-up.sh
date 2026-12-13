@@ -9,7 +9,7 @@
 #   QNX_SAFE_ON_CLOSE=0, QNX_IO_DEVCTL=0   passed to the line, as in qnx/demo-sim.sh (default 1 each)
 #   MODBUS=1                           also run OpenPLC's Modbus TCP server (port 5020; qnx/modbus.sh deploy first)
 #   QNX_SECPOL=1                       on an image with a QNX security policy: start each process as its own
-#                                      security type (lineplant_t, linesup_t, hmi_server_t; plc_main_t via linesup)
+#                                      security type (lineplant_t, linesup_t, hmi_server_t; plc_main_t via linesup); /dev/plc via secpol_resmgr_attach
 #   LINEPLANT=<path>                   start this lineplant (in the line's folder) instead of bin/lineplant
 #   PLANT_OVERRIDE=sim|pi|bench        give lineplant PLANT=..., over the target's line.conf
 #                                      (qnx/demo-pi.sh DRY=1 PLANT=bench uses both on the VM)
@@ -26,7 +26,7 @@ PORT=${HMI_PORT:-8080}
 LP=${LINEPLANT:-bin/lineplant}
 PENV=${PLANT_OVERRIDE:+PLANT=$PLANT_OVERRIDE }
 TP=; TS=; TH=; RT=
-if [ "${QNX_SECPOL:-0}" = 1 ]; then TP='on -T lineplant_t '; TS='on -T linesup_t '; TH='on -T hmi_server_t '; RT=plc_main_t; fi
+if [ "${QNX_SECPOL:-0}" = 1 ]; then TP='QNX_SECPOL=1 on -T lineplant_t '; TS='on -T linesup_t '; TH='on -T hmi_server_t '; RT=plc_main_t; fi
 if [ "$QNX_BOARD" = pi ]; then BIND=${HMI_BIND:-0.0.0.0}; else BIND=${HMI_BIND:-$QNX_TARGET_IP}; fi
 r() { ssh -n "${SSH_OPTS[@]}" "$T" "cd $D && $*"; }
 STOP='slay -f -s KILL linesup hmi-server 2>/dev/null; slay -f -s KILL plc_main 2>/dev/null; slay -f -s TERM lineplant 2>/dev/null; sleep 0.5'
