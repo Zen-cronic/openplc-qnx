@@ -16,7 +16,7 @@ It's for controls integrators who build small sorting and packaging lines, and f
 
 ## How it works
 
-![How Latcho runs on QNX 8.0. The runtime, plc_main, sends two devctl() messages per scan to lineplant, which owns the outputs on /dev/plc. When plc_main is terminated, the kernel closes its files and lineplant turns the outputs off. linesup restarts the runtime, and the belt waits for a person to press Start](docs/architecture.png)
+![How Latcho runs on QNX 8.0, drawn as a night shop floor. Three cabinets stand on the QNX 8.0 microkernel: linesup, the supervisor, plc_main, the OpenPLC runtime, and lineplant, the resource manager on /dev/plc that owns the conveyor's motor and gate. The OpenPLC Editor compiles the ladder program. Every 10 ms scan, plc_main swaps inputs and outputs with lineplant. When plc_main is terminated, the kernel closes its connection and lineplant turns the outputs off, a median 0.15 ms later on the simulated line. linesup restarts the runtime, and the belt waits until a person presses Start on the operator screen](docs/architecture.png)
 
 The outputs belong to lineplant, not to the runtime, so a crashed runtime can't leave the motor running. More on the processes, the ladder programs and the words used: [docs/how-it-works.md](docs/how-it-works.md).
 
