@@ -25,23 +25,24 @@
 .pl-root .pl-primary:hover { background: #FFFFFF; }
 
 /* Headline block, top left, on a solid ground of the page colour so it reads over the racks. No blur. */
-.pl-top { position: absolute; left: clamp(0.5rem, 2.2vw, 2rem); top: clamp(0.5rem, 2.2vw, 1.75rem); max-width: 30rem; padding: 0.9rem 1.1rem 1.1rem; z-index: 3; background: rgb(30 28 27 / 0.94); border-radius: var(--pl-r-m); }
+/* --pl-edge: set by a page that draws the plant wider than its own column, so the controls, hint and card stay inside it */
+.pl-top { position: absolute; left: calc(var(--pl-edge, 0px) + clamp(0.5rem, 2.2vw, 2rem)); top: clamp(0.5rem, 2.2vw, 1.75rem); max-width: 30rem; padding: 0.9rem 1.1rem 1.1rem; z-index: 3; background: rgb(30 28 27 / 0.94); border-radius: var(--pl-r-m); }
 .pl-eyebrow { margin: 0 0 0.5rem; font: 500 0.75rem/1.2 var(--pl-num); font-stretch: 87.5%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pl-muted); }
 .pl-h { margin: 0; font: 500 clamp(2.2rem, 3.6vw, 3.6rem)/1 var(--pl-display); letter-spacing: 0; color: var(--pl-ink); }
 .pl-lead { margin: 0.7rem 0 1rem; max-width: 27rem; font-size: 1.0625rem; color: var(--pl-ink); }
 .pl-open { font-size: 1.125rem; min-height: 2.9rem; margin-left: -0.2rem; }
 
-.pl-views { position: absolute; right: clamp(1rem, 2vw, 1.75rem); top: clamp(1rem, 2vw, 1.5rem); display: flex; gap: 0; z-index: 4; }
+.pl-views { position: absolute; right: calc(var(--pl-edge, 0px) + clamp(1rem, 2vw, 1.75rem)); top: clamp(1rem, 2vw, 1.5rem); display: flex; gap: 0; z-index: 4; }
 .pl-views .pl-btn + .pl-btn { border-left: 0; }
 .pl-views .pl-btn:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .pl-views .pl-btn:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.pl-hint { position: absolute; left: clamp(1rem, 3vw, 2.75rem); bottom: 1rem; z-index: 3; margin: 0; font: 400 0.8125rem/1.45 var(--pl-num); font-stretch: 87.5%; color: var(--pl-muted); }
+.pl-hint { position: absolute; left: calc(var(--pl-edge, 0px) + clamp(1rem, 3vw, 2.75rem)); bottom: 1rem; z-index: 3; margin: 0; font: 400 0.8125rem/1.45 var(--pl-num); font-stretch: 87.5%; color: var(--pl-muted); }
 .pl-hint p { margin: 0; }
 .pl-hint { padding: 0.3rem 0.5rem; margin-left: -0.5rem; background: rgb(30 28 27 / 0.82); border-radius: var(--pl-r-s); }
 .pl-hint p:first-child { color: var(--pl-ink); }
 
 /* Conveyor 1's state, from the recording */
-.pl-c1 { position: absolute; left: clamp(1rem, 3vw, 2.75rem); bottom: 5.6rem; z-index: 3; max-width: 26rem; padding: 0.6rem 0.85rem; background: var(--pl-band);
+.pl-c1 { position: absolute; left: calc(var(--pl-edge, 0px) + clamp(1rem, 3vw, 2.75rem)); bottom: 5.6rem; z-index: 3; max-width: 26rem; padding: 0.6rem 0.85rem; background: var(--pl-band);
   border: 1px solid var(--pl-rule); border-radius: var(--pl-r-m); font-size: 0.9375rem; }
 .pl-c1 p { margin: 0; }
 .pl-c1 b { font: 500 1.0625rem/1.2 var(--pl-display); }
@@ -83,7 +84,7 @@
 .pl-leader line { stroke: var(--pl-info); stroke-width: 1.5; visibility: hidden; }
 
 /* The card */
-.pl-card { position: absolute; z-index: 5; right: clamp(1rem, 2vw, 1.75rem); top: 4.6rem; width: min(24rem, 36vw); max-height: calc(100% - 6rem);
+.pl-card { position: absolute; z-index: 5; right: calc(var(--pl-edge, 0px) + clamp(1rem, 2vw, 1.75rem)); top: 4.6rem; width: min(24rem, 36vw); max-height: calc(100% - 6rem);
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--pl-panel); border: 1px solid var(--pl-rule-strong); border-radius: var(--pl-r-l); overflow: hidden; }
 .pl-card header { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; padding: 1rem 1.25rem 0.5rem; }
 .pl-card header .pl-btn { grid-row: 1 / span 2; grid-column: 2; align-self: start; min-height: 2.2rem; }

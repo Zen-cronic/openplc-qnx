@@ -229,6 +229,8 @@ h1 span { display: block; white-space: nowrap; }
 [data-hero="bg"] .hero-copy { display: block; margin-top: 1.5rem; }
 [data-hero="bg"] .stage-wrap { display: block; position: absolute; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%); z-index: 0; }
 [data-hero="bg"] .floor-stage { position: absolute; inset: 0; }
+/* On screens wider than the page column (.frame, 1440px), the plant keeps its controls, hint and card inside the rails */
+[data-hero="bg"] .floor-plant { --pl-edge: max(0px, (100% - 1440px) / 2); }
 /* Keep the scrim behind the copy, clear of the centre of the floor. */
 [data-hero="bg"] .floor-stage::after {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
@@ -237,7 +239,7 @@ h1 span { display: block; white-space: nowrap; }
 }
 /* Bottom left, under the headline, where the still has no station cards. */
 [data-hero="bg"] :is(.floor-play, .floor-note) { left: var(--gut); right: auto; }
-[data-hero="bg"] .stage-note { border-radius: var(--radius-s); position: absolute; right: var(--gut); bottom: 1rem; z-index: 2; background: var(--sheet); padding: 0.35rem 0.6rem; color: var(--ink); }
+[data-hero="bg"] .stage-note { border-radius: var(--radius-s); position: absolute; right: calc(max(0px, (100% - 1440px) / 2) + var(--gut)); bottom: 1rem; z-index: 2; background: var(--sheet); padding: 0.35rem 0.6rem; color: var(--ink); }
 [data-hero="bg"] .rails i { z-index: 1; }
 [data-hero="bg"] .c1-read { display: none; }
 [data-hero="bg"] .hero ~ .sec, [data-hero="bg"] .hero .floor { position: relative; z-index: 2; }
