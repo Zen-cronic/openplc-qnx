@@ -1,5 +1,5 @@
 {
-  "about": "The four stations on the floor that show the larger-user build. Every number and every step here is copied from the evidence file named in its 'source'. Nothing is measured live. After the soak ends (Mon 2026-12-14 09:30 EST), update only the 'soak' block: 'hero', 'status', 'at', the four values, 'lines' if the check changed, and 'source'.",
+  "about": "The four stations on the floor that show the larger-user build. Every number and every step here is copied from the evidence file named in its 'source'. Nothing is measured live. After the soak ends (Mon 2026-12-14 09:30 EST), update only the 'soak' block: 'hero', 'status', 'at', the four values, 'lines' if the check changed, and 'source'. The 'site' block in each station is the landing page's short version (scripts/site-stations.mjs). Update it with the rest of the block.",
   "modbus": {
     "source": "docs/evidence/modbus-2026-12-12.txt, section 2 (host client qnx/tools/modbus_read.py reading coils 0-1 and discrete inputs 0-2 every 20 ms, 2026-12-12 20:33:30 to 20:33:41 EST); test counts from FACTS F27 and F27a",
     "name": "Operator screen over Modbus",
@@ -166,7 +166,17 @@
         }
       ]
     ],
-    "footer": "541 reads in 12 s, 0 unanswered"
+    "footer": "541 reads in 12 s, 0 unanswered",
+    "site": {
+      "big": "541",
+      "big_label": "Modbus reads in 12 s, one every 20 ms, none unanswered",
+      "tests": {
+        "label": "Upstream's Modbus tests on QNX",
+        "pass": 69,
+        "of": 73
+      },
+      "line": "The 4 failures fail the same way on upstream's own development branch."
+    }
   },
   "access": {
     "source": "docs/evidence/least-privilege-2026-12-12.txt (privcheck and pidin, 2026-12-12 20:11 EST; 13th check 21:33 EST per FACTS F26) and docs/evidence/secpol-2026-12-12.txt (enforced policy on a second QEMU image, 21:07 and 21:33 EST; FACTS F29)",
@@ -206,7 +216,20 @@
       "The OpenPLC runtime runs as the user plc. It keeps only priorities 1 to 99 and memory locking, which OpenPLC needs.",
       "13 of 13 privilege checks behave as expected. The runtime may use priorities 48, 98 and 99. It is refused priority 100, setuid(0), registering a path, I/O privileges and signalling procnto.",
       "On a second QEMU image the line also runs under an enforced QNX security policy. Each process has its own type and is refused anything it wasn't granted."
-    ]
+    ],
+    "site": {
+      "big": "13 of 13",
+      "big_label": "privilege checks behave as expected",
+      "line": "The OpenPLC runtime runs as the user plc, not root.",
+      "priorities": {
+        "allowed": [
+          48,
+          98,
+          99
+        ],
+        "refused": 100
+      }
+    }
   },
   "trace": {
     "source": "docs/evidence/trace-termination-2026-12-12.txt, run 20261212-203602 (2026-12-12 20:36 EST, procnto-smp-instr, tracelogger); the 318 messages are both traced runs, FACTS F28",
@@ -243,7 +266,18 @@
       "QNX's instrumented kernel recorded one termination of the runtime. Times are microseconds after the runtime was terminated.",
       "The kernel closes the dead runtime's connection to /dev/plc. The process that owns the outputs, lineplant, makes them safe about 2 ms before the supervisor wakes.",
       "The same trace shows priority inheritance. All 318 of the runtime's I/O messages in two traced runs came from OpenPLC's dispatcher at priority 98, and lineplant served each one at 98."
-    ]
+    ],
+    "site": {
+      "marks": [
+        0,
+        179,
+        2283
+      ],
+      "gap": "about 2 ms",
+      "line": "The kernel closes the terminated runtime's connection, so the outputs go safe.",
+      "big": "318",
+      "big_label": "I/O messages in two traced runs, all served at the runtime's own priority, 98"
+    }
   },
   "soak": {
     "source": "suite hackathons/qnx-2026/state.md, decisions log 2026-12-13 ~09:37 EST (soak at 12.00 h on build 86586a7, started Sat 2026-12-12 21:36:37 EST); late scans per the 02:40 and 09:37 entries; qnx/soak.py describes each check. Replace with docs/evidence/soak-*.txt once it is merged after the soak ends",
@@ -274,6 +308,19 @@
       "A termination passes when the outputs go safe, the belt stays stopped until Start, and the line runs again after Start.",
       "225 scans so far came late, more than 15 ms after the one before. 223 of them came before 2:40 am EST Sun, while heavy work ran on the laptop that hosts the virtual machine. Cause not yet confirmed.",
       "The board shows the numbers last copied from the run, with the time they were copied."
-    ]
+    ],
+    "site": {
+      "line": "Every 5 minutes the test terminates the runtime, with both CPUs of the QNX virtual machine busy.",
+      "checks": [
+        "Outputs safe",
+        "Belt stopped until Start",
+        "Runs again after Start"
+      ],
+      "start": "2026-12-12T21:36:37-05:00",
+      "start_label": "Started Sat 12 Dec, 9:36 pm EST",
+      "end": "2026-12-14T09:30:00-05:00",
+      "copied": "2026-12-13T09:37:00-05:00",
+      "late": "223 of the late scans came before 2:40 am EST Sun, during heavy work on the host laptop. Cause not yet confirmed."
+    }
   }
 }
