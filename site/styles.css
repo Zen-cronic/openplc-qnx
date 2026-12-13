@@ -170,34 +170,35 @@ h1 span { display: block; white-space: nowrap; }
 .st-line { max-width: 34em; }
 .st-fig { display: grid; gap: 0.4rem; }
 .st-k { font-size: 0.8125rem; color: var(--muted); }
-.st-k b { color: var(--ink); font-weight: 650; margin-left: 0.35rem; white-space: nowrap; }
+.st-k b { color: var(--ink); font: 600 0.9375rem var(--f-d); margin-left: 0.35rem; white-space: nowrap; }
 .st-cells-row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1px; height: 1.1rem; }
 .st-cells-row i { display: block; border: 1px solid var(--ink); border-radius: var(--radius-xs); }
 .st-cells-row i[data-on] { background: var(--power); border-color: var(--power); }
 .st-scale, .st-time, .st-run { padding-inline: 0.55rem; }
+.st-scale .st-k { margin-left: -0.55rem; }
 .st-track { position: relative; display: block; height: 1.1rem; }
 .st-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--rule-strong); }
 .st-band { position: absolute; left: 0; top: 50%; height: 6px; margin-top: -3px; background: var(--power); border-radius: var(--radius-xs); }
 .st-dot { position: absolute; top: 50%; width: 1.1rem; height: 1.1rem; margin: -0.55rem 0 0 -0.55rem; border-radius: var(--radius-round); background: var(--power); border: 2px solid var(--sheet); }
 .st-tick { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--ink); border-radius: var(--radius-xs); }
-@media (max-width: 720px) { .st-cells-row.st-dense { gap: 0; } .st-cells-row.st-dense i { border-radius: 0; } .st-lamps.coils { gap: 0.5rem; } .st-lamps .coil { max-width: 5.6rem; } }
+@media (max-width: 720px) { .st-cells-row.st-dense { gap: 0; } .st-cells-row.st-dense i { border-radius: 0; } .st-checks { flex-direction: column; } }
 .st-dot.st-x { background: var(--sheet); border: 2.5px solid var(--ink); }
 .st-dot.st-stop { background: var(--red-line); }
 .st-dot.st-ink { background: var(--ink); }
-.st-ticks { position: relative; display: block; height: 1.25rem; font: 500 0.75rem/1.25rem var(--f-num, var(--f-t)); color: var(--ink); }
+.st-ticks { position: relative; display: block; height: 1.25rem; font: 600 0.875rem/1.25rem var(--f-d); color: var(--ink); }
 .st-ticks span { position: absolute; top: 0; white-space: nowrap; }
 .st-ticks .st-mid { transform: translateX(-50%); }
 .st-ticks .st-end { right: -0.55rem; }
 .st-ticks .st-high { right: 0.35rem; }
 .st-row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem 1rem; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
 .st-row > span:first-child { margin-left: -0.55rem; } .st-row > .st-end { margin-right: -0.55rem; text-align: right; }
-.st-row b { display: block; font: 500 0.8125rem/1.4 var(--f-num, var(--f-t)); color: var(--ink); white-space: nowrap; }
+.st-row b { display: block; font: 600 0.9375rem/1.35 var(--f-d); color: var(--ink); white-space: nowrap; }
 .st-gap { position: relative; display: block; height: 0.7rem; border: 2px solid var(--rule-strong); border-top: 0; border-radius: 0 0 var(--radius-xs) var(--radius-xs); margin-top: -0.2rem; }
 .st-gap span { position: absolute; left: 50%; top: 0.15rem; transform: translateX(-50%); padding: 0 0.45rem; background: var(--sheet); font-weight: 650; font-size: 0.8125rem; line-height: 1.2; white-space: nowrap; }
 .st-time .st-row + .st-row { margin-top: 0.45rem; }
 .st-note { font-size: 0.8125rem; color: var(--muted); max-width: 40em; }
-.st-lamps.coils { grid-column: auto; background: none; padding: 0; gap: 1rem; }
-.st-lamps .coil { width: auto; max-width: 8.5rem; font-size: 0.8125rem; color: var(--ink); }
+.st-checks { display: flex; flex-wrap: wrap; gap: 0.35rem 1.5rem; list-style: decimal inside; }
+.st-checks li::marker { font: 600 1rem var(--f-d); color: var(--power); }
 .st-run .station-at { display: block; font-weight: 400; color: var(--muted); }
 .stations .station-values { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; }
 .stations .station-values div { display: flex; flex-direction: column-reverse; }

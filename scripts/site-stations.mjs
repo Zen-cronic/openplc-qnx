@@ -62,19 +62,17 @@ function trace({ site, events, unit }) {
   ];
 }
 
-// The soak: how many terminations passed, what a pass checks, and where the run was when its numbers were copied
+// The soak: how many terminations passed, the three things a pass checks, and where the run was when its numbers were copied
 function soak({ site, status, at, values }) {
   const [[passLabel, passValue], ...rest] = values;
-  const [pass, of] = passValue.split(' of ').map(n => Number(n.replaceAll(',', '')));
   const t = key => Date.parse(site[key]);
   const done = pct(t('copied') - t('start'), t('end') - t('start'));
-  const lamps = site.checks.map(c => `<span class="coil" data-on><i></i>${escape(c)}</span>`).join('');
+  const checks = site.checks.map(c => `<li>${escape(c)}</li>`).join('');
   const pairs = rest.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('');
   return [
     big(passValue, passLabel.toLowerCase()),
-    cells(pass, of, `${pass} of ${of} terminations passed`),
     line(site.line),
-    `<div class="st-fig"><p class="st-k">A pass needs all three</p><span class="coils st-lamps">${lamps}</span></div>`,
+    `<div class="st-fig"><p class="st-k">A pass needs all three</p><ol class="st-checks">${checks}</ol></div>`,
     `<figure class="st-fig st-run" aria-label="${escape(`${site.start_label}. ${status}. ${at}.`)}">`
       + `<span class="st-row" aria-hidden="true"><span>${escape(site.start_label)}</span><span class="st-end">${escape(status)}</span></span>`
       + `<span class="st-track"><span class="st-band" style="width:${done}"></span><i class="st-dot" style="left:${done}"></i></span>`

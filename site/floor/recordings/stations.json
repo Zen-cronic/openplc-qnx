@@ -320,7 +320,7 @@
       "start_label": "Started Sat 12 Dec, 9:36 pm EST",
       "end": "2026-12-14T09:30:00-05:00",
       "copied": "2026-12-13T09:37:00-05:00",
-      "late": "223 of the late scans came before 2:40 am EST Sun, during heavy work on the host laptop. Cause not yet confirmed."
+      "late": "A late scan comes more than 15 ms after the one before. 223 of them came before 2:40 am EST Sun, during heavy work on the host laptop. Cause not yet confirmed."
     }
   }
 }
