@@ -117,11 +117,11 @@
   <!-- Step 3: terminated -->
   <g data-step="3">
     <rect x="370" y="252" width="330" height="150" fill="none" stroke="var(--red-line)" stroke-width="5"/>
-    <path class="red" d="M700 380H760V694H830V470H880"/>
+    <path class="red" d="M700 380H760V694H1100V502"/>
     <rect x="894" y="420" width="262" height="46" rx="23" fill="none" stroke="var(--red-line)" stroke-width="4"/>
     <g class="sleeve red-sleeve" data-x="586" data-y="254" data-text="terminated"></g>
-    <g class="sleeve red-sleeve" data-x="1005" data-y="694" data-text="kernel closes its connection"></g>
-    <g class="sleeve red-sleeve" data-x="1040" data-y="540" data-text="outputs off, median 0.15 ms," data-text2="simulated line"></g>
+    <g class="sleeve red-sleeve" data-x="930" data-y="694" data-text="kernel closes its connection"></g>
+    <g class="sleeve red-sleeve" data-x="1100" data-y="590" data-text="outputs off 0.15 ms later," data-text2="median, simulated line"></g>
   </g>
   <!-- Step 4: restart, then a person -->
   <g data-step="4">
@@ -149,7 +149,7 @@ const STEPS = [
 ];
 const RED = 3;
 // Where each step's number sits on the drawing
-const TAGS = [[310, 290], [790, 287], [760, 600], [440, 467]];
+const TAGS = [[310, 290], [790, 287], [760, 560], [440, 467]];
 
 function tag(n, x, y, parent) {
   const g = el('g', {}, parent), red = n === RED;

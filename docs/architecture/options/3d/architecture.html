@@ -48,7 +48,7 @@
   .card.red::after { background: var(--red-line); }
   .card.flat::after { display: none; }
   .card.below { transform: translate(-50%, 0); } .card.mid { transform: translate(-50%, -50%); } .card.side { transform: translate(0, -50%); }
-  .card.plain { background: none; color: var(--ink); padding: 0; } .card.plain span { font: 500 calc(var(--u) * 21)/1 var(--f-d); }
+  .card.plain { background: none; color: var(--ink); padding: 0; } .card.plain span { font: 500 calc(var(--u) * 19)/1.15 var(--f-d); }
   .tag { position: absolute; transform: translate(-50%, -50%); width: calc(var(--u) * 32); height: calc(var(--u) * 32); display: grid; place-items: center; background: var(--bg); border: calc(var(--u) * 1.5) solid var(--ink); font: 500 calc(var(--u) * 17)/1 var(--f-num); font-stretch: 87.5%; box-sizing: border-box; }
   .tag.red { background: var(--red); border-color: var(--red); color: var(--on-red); }
   .legend { position: absolute; left: 0; right: 0; padding-left: calc(var(--u) * 40); padding-right: calc(var(--u) * 40); top: calc(var(--u) * 784); border-top: calc(var(--u) * 1.5) solid var(--rule); display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 20); padding-top: calc(var(--u) * 32); background: var(--bg); height: 100%; }
@@ -63,7 +63,7 @@
   <canvas id="c"></canvas>
   <div class="head">
     <h1><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M1 16H7.5M24.5 16H31" stroke="#F2EEE8" stroke-width="3"/><path d="M11 6.5C6.2 10.5 6.2 21.5 11 25.5M21 6.5C25.8 10.5 25.8 21.5 21 25.5" stroke="#F2EEE8" stroke-width="3.2" stroke-linecap="square"/><rect x="12.5" y="12.5" width="7" height="7" fill="#FF5A4F"/></svg>How Latcho runs on QNX 8.0</h1>
-    <p>Each cabinet is its own QNX process, standing on the QNX 8.0 microkernel. Red is what happens when the runtime is terminated.</p>
+    <p>Each cabinet is its own QNX process, on the QNX 8.0 microkernel in a QEMU virtual machine. Red is what happens when the runtime is terminated.</p>
   </div>
   <div id="labels"></div>
   <div class="legend" id="legend"></div>
@@ -186,13 +186,13 @@ function wire(points, color, width = 20) {
 const frontZ = PZ + PD / 2 - 90, edgeZ = PZ + PD / 2, cabFront = PZ + 40 + CAB.d / 2;
 const lp = toWorld(machine.anchors.motor.x, 0, -200);
 // Always there: lineplant's cable to the conveyor's motor and gate
-wire([[lineplant.x + 70, cabFront + 10], [lineplant.x + 70, frontZ], [lineplant.x + 70, edgeZ - 6], [lineplant.x + 70, f0.z - 20]], '#7D8794', 16);
+wire([[lineplant.x + 70, cabFront + 10], [lineplant.x + 70, frontZ], [lineplant.x + 70, edgeZ - 6], [lineplant.x + 70, f0.z - 20]], '#9A938B', 24);
 // 1: the Editor's program goes to plc_main
-at(wire([[EX + 150, EZ + 60], [-2050, EZ + 60], [-2050, edgeZ + 90], [plcMain.x - 70, edgeZ + 90], [plcMain.x - 70, edgeZ - 6], [plcMain.x - 70, cabFront + 10]], C.wire), 1);
+at(wire([[EX + 230, EZ - 40], [plcMain.x - 70, EZ - 40], [plcMain.x - 70, edgeZ - 6], [plcMain.x - 70, cabFront + 10]], C.wire), 1);
 // 2: inputs and outputs every scan, plc_main to lineplant
 at(wire([[plcMain.x + 60, frontZ - 40], [lineplant.x - 60, frontZ - 40]], C.wire), 2);
 // 3: terminated: down from plc_main, along the kernel, up into lineplant
-at(wire([[plcMain.x + 20, cabFront + 10], [plcMain.x + 20, frontZ + 50], [lineplant.x - 20, frontZ + 50], [lineplant.x - 20, cabFront + 10]], C.redLine, 26), 3);
+at(wire([[plcMain.x + 20, cabFront + 10], [plcMain.x + 20, frontZ + 50], [lineplant.x - 20, frontZ + 50], [lineplant.x - 20, cabFront + 10]], C.redLine, 44), 3);
 // 4: linesup restarts plc_main, and the operator screen's Start goes to lineplant
 at(wire([[linesup.x + 70, frontZ - 40], [plcMain.x - 120, frontZ - 40]], C.wire), 4);
 at(wire([[SX - 70, SZ + 40], [SX - 70, frontZ - 160], [lineplant.x + 150, frontZ - 160], [lineplant.x + 150, cabFront - 40]], C.wire), 4);
@@ -228,22 +228,22 @@ function tag(point, n, dx = 0, dy = 0) {
   const [x, y] = px(point), d = document.createElement('div');
   d.className = `tag${n === 3 ? ' red' : ''}`; d.textContent = n; d.style.left = `${x + dx * u}px`; d.style.top = `${y + dy * u}px`; d.dataset.step = n; labels.append(d);
 }
-card(new THREE.Vector3(EX, EY + 260, EZ - 80), 'OpenPLC Editor', 'On your computer', { lead: 26 });
-card(linesup.top, 'linesup', 'The supervisor', { lead: 26 });
+card(new THREE.Vector3(EX + 170, EY + 260, EZ - 80), 'OpenPLC Editor', ['On your computer. Compiles', 'the ladder program'], { lead: 26 });
+card(linesup.top, 'linesup', ['The supervisor. Watches', 'and restarts the runtime'], { lead: 26 });
 card(plcMain.top, 'plc_main', 'The OpenPLC runtime', { lead: 26 });
 card(lineplant.top, 'lineplant', ['Resource manager on /dev/plc', 'Owns the motor and the gate'], { lead: 26 });
-card(new THREE.Vector3(SX, SY + 270, SZ + 30), 'Operator screen', 'In your browser', { lead: 26 });
+card(new THREE.Vector3(SX, SY + 270, SZ + 30), 'Operator screen', ['In your browser. The belt', 'waits for its Start key'], { lead: 26 });
 card(toWorld(120, 0, machine.floorArea.z1 + 10), null, 'The simulated conveyor', { lead: -12, flat: true, cls: 'below' });
 card(new THREE.Vector3(PX0 + 60, PH * 0.5, edgeZ), null, 'QNX 8.0 microkernel', { flat: true, lead: 0, cls: 'plain side' });
 card(new THREE.Vector3((plcMain.x + lineplant.x) / 2, PH, frontZ - 40), null, 'I/O every 10 ms', { lead: 34, n: 2 });
 card(plcMain.top, 'terminated', null, { lead: 100, red: true, flat: true, n: 3 });
 card(new THREE.Vector3((plcMain.x + lineplant.x) / 2 - 60, PH * 0.5, edgeZ), null, 'the kernel closes its connection', { red: true, flat: true, lead: 0, cls: 'mid', n: 3 });
-card(new THREE.Vector3(f1.x + 175, 1, (f0.z + f1.z) / 2 + 60), null, ['outputs off, median 0.15 ms,', 'simulated line'], { red: true, flat: true, lead: 0, cls: 'side', n: 3 });
-tag(new THREE.Vector3(-2050, 1, EZ + 60), 1, 0, -32);
+card(new THREE.Vector3(f1.x + 175, 1, (f0.z + f1.z) / 2 + 60), null, ['outputs off 0.15 ms later,', 'median, simulated line'], { red: true, flat: true, lead: 0, cls: 'side', n: 3 });
+tag(new THREE.Vector3(-1500, 1, EZ - 40), 1, 0, -32);
 tag(new THREE.Vector3(plcMain.x + 60, PH, frontZ - 40), 2, 30, -40);
 tag(new THREE.Vector3(plcMain.x + 20, PH, frontZ + 50), 3, -34, 12);
 tag(new THREE.Vector3((linesup.x + plcMain.x) / 2, PH, frontZ - 40), 4, 0, -30);
-tag(new THREE.Vector3(SX - 70, 1, frontZ + 200), 4, 30, 0);
+card(new THREE.Vector3(SX - 70, 1, frontZ + 200), null, 'Start', { flat: true, lead: 0, cls: 'mid' }).dataset.step = 4;
 
 const STEPS = [
   'The OpenPLC Editor compiles the ladder program for QNX.',
