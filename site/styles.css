@@ -240,7 +240,7 @@ html:not(.js) :is(.band-state span, .band-state i, #gl, #tags, #times, #scans, .
 @media (max-width: 1080px) {
   .band nav { display: none; } .band { justify-content: space-between; }
   .js .menu { display: inline-flex; min-width: 4.5rem; }
-  .band.open nav { display: grid; position: absolute; inset: 100% 0 auto; padding: 0 var(--gut) 0.75rem; background: var(--band); border-top: 1px solid var(--rule-strong); }
+  .band.open nav { display: grid; position: absolute; inset: 100% 0 auto; padding: 0 var(--gut) 0.75rem; background: var(--band); border-top: 1px solid var(--rule-strong); border-bottom: 4px solid var(--ink); }
   .band.open nav a { padding-block: 0.6rem; border-bottom: 1px solid var(--rule-strong); }
   .console { grid-template-columns: minmax(0, 1fr) auto; } .ruler { grid-column: 1 / -1; } .ruler p { min-height: 3em; }
   .keys .btn-stop { min-width: 0; }
