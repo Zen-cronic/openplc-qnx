@@ -4,9 +4,13 @@
 
 I ported the OpenPLC runtime, the open-source PLC software, to QNX 8.0 and run a sorting conveyor with it. A PLC (programmable logic controller) is the computer that runs a machine.
 
-Terminate the runtime, even with `kill -9`, and the QNX kernel closes its connection to the outputs. The process that owns them turns the motor and gate off a median **0.15 ms** later, inside one 10 ms scan ([F3](FACTS.md#the-line)). The belt then stays stopped until a person presses Start.
+Terminate the runtime, even with `kill -9`, and the QNX kernel closes its connection to the outputs. lineplant, the process that owns them, turns the motor and gate off a median **0.15 ms** later, inside one 10 ms scan ([F3](FACTS.md#the-line)). The belt then stays stopped until a person presses Start.
 
-It's for controls integrators who build small sorting and packaging lines, and for college labs that teach ladder logic. Today it runs on a simulated conveyor in a QNX 8.0 virtual machine. Next is a Raspberry Pi 5 bench rig with a real gate servo ([docs/raspberry-pi.md](docs/raspberry-pi.md)). {PI_BENCH} Watch the demo video: [VIDEO LINK]. For integrators, there's a [one-page datasheet](docs/integrator-datasheet.md).
+Watch the demo video: [VIDEO LINK]
+
+Two PLC words used below: a **scan** is one pass of the PLC program (read the sensors, run every rule, set the outputs), every 10 ms here. A **rung** is one rule in a ladder program, the drawing language most PLC programs are written in.
+
+It's for controls integrators who build small sorting and packaging lines, and for college labs that teach ladder logic. Today it runs on a simulated conveyor in a QNX 8.0 virtual machine. Next is a Raspberry Pi 5 bench rig with a real gate servo ([docs/raspberry-pi.md](docs/raspberry-pi.md)). {PI_BENCH} For integrators, there's a [one-page datasheet](docs/integrator-datasheet.md).
 
 ## How it works
 
@@ -16,7 +20,7 @@ The outputs belong to lineplant, not to the runtime, so a crashed runtime can't 
 
 ## QNX features used
 
-Beyond cars, QNX says it is pursuing robotics and industrial automation ([QNX, 2026-10-20](https://qnx.software/en/press-release/2026/blackberry-qnx-royalty-backlog-exceeds-1-2-billion)). A PLC on a factory line has to keep its scan timing when the controller is busy, and stop predictably when its own software fails. Every number below is from a simulated line in QEMU.
+Beyond cars, QNX says it is pursuing robotics and industrial automation ([QNX, 2026-10-20](https://qnx.software/en/press-release/2026/blackberry-qnx-royalty-backlog-exceeds-1-2-billion)). A PLC on a factory line has to keep its scan timing when the controller is busy, and stop predictably when its own software fails. Every number below is from a simulated line in QEMU. Each F number is a row in [FACTS.md](FACTS.md) that says how it was measured and how to measure it again.
 
 | QNX feature | What it does here | Proof |
 |---|---|---|
@@ -27,7 +31,7 @@ Beyond cars, QNX says it is pursuing robotics and industrial automation ([QNX, 2
 | Timer pulses | The line ticks on a 1 ms pulse at FIFO 60. The supervisor's watchdog checks the scan on a 5 ms pulse at FIFO 50 | `plant/lineplant.c:372-383`, `supervisor/linesup.c:73-83`, [F18, F19](FACTS.md#qnx-features-used) |
 | Process abilities and secpol | The runtime runs as user `plc`, not root. Under an enforced security policy each process has its own type, and `plc_main_t` is refused FIFO 100, `setuid(0)` and I/O privileges | `include/runas.h:42-63`, `qnx/secpol/line.policy`, [F25, F29](FACTS.md#qnx-features-used) |
 | io-sock | OpenPLC's own Modbus TCP server runs inside the runtime and serves the line over QNX's network stack. Upstream's Modbus tests pass 69 of 73 | `qnx/modbus.sh`, [F27](FACTS.md#the-port) |
-| Kernel event trace (`tracelogger`) | One termination as the kernel recorded it: lineplant gets the close 165 to 175 µs after `SignalKill()`, and the supervisor wakes at 2.0 to 2.3 ms | `qnx/trace/capture.sh`, [F28](FACTS.md#qnx-features-used) |
+| Kernel event trace (`tracelogger`) | Two terminations as the kernel recorded them: lineplant gets the close 165 to 175 µs after `SignalKill()`, and the supervisor wakes at 2.0 to 2.3 ms | `qnx/trace/capture.sh`, [F28](FACTS.md#qnx-features-used) |
 
 It runs other people's programs too: 10 of 10 OpenPLC projects published on GitHub ran on QNX with every checked output right at every scan ([F23](FACTS.md#the-port)). The full table, with every number's range, is in [docs/how-it-works.md](docs/how-it-works.md#qnx-features-used-in-full).
 
@@ -43,7 +47,7 @@ Press Terminate the runtime and the motor and gate go off. Each press shows one 
 
 ![The line's operator screen, live from the QNX target. The encoder rung has just diverted box 5 on target, after the timer rung missed box 4 by 75 mm](docs/img/hmi-live.webp)
 
-The timer rung opens the gate 74 to 75 mm early when the belt slows, and the box goes past ([F1](FACTS.md#the-line)). The encoder rung, loaded into the same running process, opens it within 2 mm ([F2, F5](FACTS.md#the-line)).
+The timer rung opens the gate 74 to 75 mm early when the belt slows, and the box goes past ([F1](FACTS.md#the-line)). The encoder rung, loaded into the same running process, opens it within 2 mm and the box is diverted into the bin ([F2, F5](FACTS.md#the-line)).
 
 ### Every termination, timed
 
@@ -78,11 +82,11 @@ The operator screen is then at `http://<target-ip>:8080/`. For the Raspberry Pi 
 - **"Safe" is a software latch.** The 0.15 ms median is the time until lineplant sets a flag that keeps the motor and gate off. The simulated belt stops at the next 1 ms tick. It is not a safety function and nothing certifies it. On a real machine the emergency stop stays in hardware ([what "safe" means here](FACTS.md#what-safe-means-here)).
 - **The timings come from a virtual machine on a laptop, and the laptop's load moves them.** With the laptop quiet, 0.099 to 0.155 ms over 15 terminations. With every laptop core busy and the VM idle, up to 3.61 ms. Every recorded termination is in the range ([Timing on QEMU](FACTS.md#timing-on-qemu)). The Pi's numbers will replace these.
 - **lineplant and the supervisor still run as root.** lineplant needs it to attach `/dev/plc`, the supervisor to start the runtime as another user. The runtime and the screen's server run as their own users ([F25, F26](FACTS.md#qnx-features-used)).
-- **A dead runtime's close is served at priority 10, not at lineplant's 49.** QNX serves each message at its sender's priority, and the close comes from the dying process at 10. The load tests ran at 9. Work above 10 is untested ([F28](FACTS.md#qnx-features-used)).
+- **A dead runtime's close is served at priority 10, not at the FIFO 49 I gave lineplant's `/dev/plc` thread.** QNX serves each message at its sender's priority, and the close comes from the dying process at 10. The load tests ran at 9. Work above 10 is untested ([F28](FACTS.md#qnx-features-used)).
 - **Two switches turn the new paths off:** `QNX_IO_DEVCTL=0` (shared memory again) and `QNX_SAFE_ON_CLOSE=0` (the supervisor alone makes the outputs safe, a median 0.68 ms, [F3a](FACTS.md#the-line)). `qnx/demo-sim.sh` passes either way.
 - **Until 2026-12-09 the encoder rung tracked one box at a time.** Each arrival now queues its own gate position, and every box 45 mm or more behind the one ahead is diverted. The timer rung still tracks one box, as drawn ([F24](FACTS.md#the-line)).
 - **The scan pauses for about 0.6 s during a program change.** The outputs hold and the belt keeps moving, but a box reaching the arrival beam then is missed. The change runs at QNX's ordinary priority, 10, and I haven't tested it against load at 10 or above ([F6](FACTS.md#the-line), [F11](FACTS.md#real-time)).
-- **Not every upstream test runs.** The 25 host tests pass after two small patches. The Unity/CMock tests need Ceedling, which I haven't installed. 2 of 73 Modbus tests fail, the same way as on upstream's development branch ([pull request 227](https://github.com/Autonomy-Logic/openplc-runtime/pull/227), [F27a](FACTS.md#the-port)).
+- **Not every upstream test runs.** The 25 host tests pass after two small patches. The Unity/CMock tests need Ceedling, which I haven't installed. 4 of 73 Modbus test cases fail: the same 2 tests, in both copies of the plugin's test suite, failing the same way as on upstream's development branch ([pull request 227](https://github.com/Autonomy-Logic/openplc-runtime/pull/227), [F27a](FACTS.md#the-port)).
 - **One demo run in an earlier close-path set failed a check.** The belt was held, but the supervisor's state read `RESTARTING`. Both causes were fixed and the set passed 7 of 7 ([runs that failed](FACTS.md#runs-that-failed)).
 - **The rungs weren't drawn by hand in the Editor's window yet.** `editor-projects/ldgen.py` writes them in the Editor's format, and the Editor's own CLI compiles them.
 - **OpenPLC's web server doesn't run on QNX**, so the runtime logs a harmless `Log socket connection failed` each second. Its Python plugins do run. Modbus has been read from, not written to. There's no EtherCAT. Programs are compiled on the host and loaded with `qnx/load-program.sh`.

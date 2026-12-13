@@ -68,7 +68,7 @@
   <rect class="out" x="40" y="760" width="260" height="122"/>
   <g class="icon" transform="translate(62 782)"><rect x="0" y="0" width="40" height="28"/><path d="M8 9H32M8 19H24"/></g>
   <text class="d" x="116" y="805" font-size="24">Modbus client</text>
-  <text class="t mut" font-size="18"><tspan x="62" y="842">Reads the motor and gate</tspan><tspan x="62" y="866">coils and the beams</tspan></text>
+  <text class="t mut" font-size="18"><tspan x="62" y="842">Reads the motor, the gate</tspan><tspan x="62" y="866">and the sensors</tspan></text>
 
   <!-- The target -->
   <rect x="340" y="140" width="930" height="836" fill="var(--panel)" stroke="var(--rule)" stroke-width="1.5"/>
@@ -162,6 +162,7 @@
   <g data-step="2">
     <path class="wire" d="M720 290H930"/><path class="wire" d="M720 330H930"/>
     <g class="sleeve" data-x="825" data-y="310" data-text="2 devctl() per scan"></g>
+    <text class="t mut" x="825" y="362" font-size="16" text-anchor="middle">inputs in, outputs out</text>
     <path d="M1080 518V528" stroke="none"/>
   </g>
 
@@ -178,15 +179,16 @@
   <g data-step="4">
     <path class="wire" d="M1130 870V896" stroke-dasharray="4 4"/>
     <path class="red" d="M720 440H780V924H880V451H930"/>
-    <g class="sleeve red-sleeve" data-x="830" data-y="790" data-text="median 0.15 ms" data-text2="simulated line"></g>
+    <g class="sleeve red-sleeve" data-x="830" data-y="780" data-text="outputs off," data-text2="median 0.15 ms," data-text3="simulated line"></g>
     <text class="t" x="900" y="930" font-size="18" style="fill: var(--alarm-mark)">closes plc_main's files</text>
     <g class="sleeve red-sleeve" data-x="780" data-y="560" data-text="kill -9"></g>
+    <rect x="380" y="224" width="340" height="294" fill="none" stroke="var(--alarm-mark)" stroke-width="4"/>
   </g>
 
   <!-- Step 5: linesup restarts the runtime -->
   <g data-step="5">
     <path class="wire" d="M600 518V608"/>
-    <g class="sleeve" data-x="600" data-y="563" data-text="restarts it as plc"></g>
+    <g class="sleeve" data-x="600" data-y="563" data-text="restarts it as user plc"></g>
   </g>
 
   <!-- Step 6: a person decides -->
@@ -223,7 +225,7 @@ const STEPS = [
   ['The belt waits until a person', 'presses Start.'],
 ];
 // Where each step's number sits on the drawing
-const TAGS = [[340, 252], [825, 262], [1265, 650], [830, 860], [462, 563], [1530, 800]];
+const TAGS = [[340, 252], [825, 252], [1265, 650], [830, 864], [440, 563], [1530, 800]];
 
 function tag(n, x, y, parent) {
   const g = el('g', {}, parent);
@@ -234,7 +236,7 @@ function tag(n, x, y, parent) {
 
 function sleeve(g) {
   const x = +g.dataset.x, y = +g.dataset.y, red = g.classList.contains('red-sleeve');
-  const lines = [g.dataset.text, g.dataset.text2].filter(Boolean);
+  const lines = [g.dataset.text, g.dataset.text2, g.dataset.text3].filter(Boolean);
   const texts = lines.map((s, i) => { const t = el('text', { class: 'm', 'font-size': 15, 'text-anchor': 'middle', x, y: 0 }, g); t.textContent = s; t.style.fill = 'var(--on-sleeve)'; return t; });
   const w = Math.max(...texts.map(t => t.getComputedTextLength())) + 26, h = lines.length * 20 + 16;
   const r = el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 9, fill: red ? 'var(--alarm-mark)' : 'var(--sleeve)' }, g);
