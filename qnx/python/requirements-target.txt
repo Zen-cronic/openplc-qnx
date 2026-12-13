@@ -1,0 +1,13 @@
+# Python packages for the QNX target only, never the host. Pure-Python wheels
+# (py3-none-any) from PyPI, pinned with the sha256 PyPI publishes for each file.
+# qnx/modbus.sh stage downloads them and refuses any file whose hash differs.
+#
+# The runtime's Modbus server (upstream's modbus_slave plugin pins pymodbus==3.11.2;
+# pymodbus has no required dependencies)
+pymodbus==3.11.2 0b446173059a881dae46753cebaab3ad72b39f7e3417a60ead394d09d0f6c8fe
+# Upstream's Modbus tests (pytest and its dependencies on Python 3.13); test only,
+# never on the runtime's path
+pytest==8.3.5 c69214aa47deac29fad6c2a4f590b9c4a9fdb16a403176fe154b79c0b4d4d820 test
+pluggy==1.6.0 e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746 test
+iniconfig==2.1.0 9deba5723312380e77435581c6bf4935c94cbfab9b1ed33ef8d238ea168eb760 test
+packaging==25.0 29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484 test

@@ -1,0 +1,203 @@
+== Close-path set: 2026-12-12 19:38 EST, QEMU target 192.168.122.118 (QNX noname 8.0.0 2026/10/30-09:10:05EDT), openplc-qnx "feat(site): lead the landing page with the shop floor" plus uncommitted changes
+
+== default run 1 (QNX_IO_DEVCTL=1 QNX_SAFE_ON_CLOSE=1)
+[19:38:17 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[19:38:19 +  1.32s]   PASS  runtime does not map the line's shared block; outputs owner   pid 3076098 (devctl), safe on close on
+[19:38:21 +  4.10s]   PASS  box 1 missed
+[19:38:28 + 10.38s]   PASS  same plc_main process (3076098 -> 3076098)
+[19:38:28 + 10.40s]   PASS  program gate_position running
+[19:38:28 + 10.41s]   PASS  belt kept moving: 95 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+[19:38:30 + 12.95s]   PASS  box 2 diverted
+[19:38:36 + 18.80s]   PASS  boxes 3 to 5 diverted, each on its own gate opening
+[19:38:36 + 18.93s]   runtime pid 3076098 killed (signal 9): outputs safe 0.378 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[19:38:36 + 18.93s]   simulated belt stopped (motor off applied) 0.718 ms after the kill, by the plant's first 1 ms tick after the latch
+[19:38:36 + 18.95s]   PASS  outputs safe: motor off, gate closed
+[19:38:36 + 18.96s]   PASS  outputs made safe by the close path in 0.378 ms, before the supervisor saw the exit
+[19:38:36 + 18.98s]   PASS  supervisor SAFE_STATE, PLC FAULT
+[19:38:38 + 20.64s]   PASS  runtime restarted, outputs held until Start
+[19:38:39 + 21.66s]   PASS  belt still stopped 1 s later, waiting for Start
+[19:38:39 + 21.70s]   PASS  supervisor OK, belt running, restarts 1
+[19:38:41 + 24.18s]   PASS  box 6 diverted after the restart
+[19:38:42 + 24.31s] ALL BEATS PASS
+
+== default run 2 (QNX_IO_DEVCTL=1 QNX_SAFE_ON_CLOSE=1)
+[19:38:42 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[19:38:43 +  1.29s]   PASS  runtime does not map the line's shared block; outputs owner   pid 4100098 (devctl), safe on close on
+[19:38:46 +  4.12s]   PASS  box 1 missed
+[19:38:52 + 10.06s]   PASS  same plc_main process (4100098 -> 4100098)
+[19:38:52 + 10.08s]   PASS  program gate_position running
+[19:38:52 + 10.09s]   PASS  belt kept moving: 91 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+[19:38:54 + 12.51s]   PASS  box 2 diverted
+[19:39:00 + 18.34s]   PASS  boxes 3 to 5 diverted, each on its own gate opening
+[19:39:00 + 18.50s]   runtime pid 4100098 killed (signal 9): outputs safe 0.250 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[19:39:00 + 18.50s]   simulated belt stopped (motor off applied) 0.512 ms after the kill, by the plant's first 1 ms tick after the latch
+[19:39:00 + 18.52s]   PASS  outputs safe: motor off, gate closed
+[19:39:00 + 18.53s]   PASS  outputs made safe by the close path in 0.250 ms, before the supervisor saw the exit
+[19:39:00 + 18.55s]   PASS  supervisor SAFE_STATE, PLC FAULT
+[19:39:02 + 20.30s]   PASS  runtime restarted, outputs held until Start
+[19:39:03 + 21.34s]   PASS  belt still stopped 1 s later, waiting for Start
+[19:39:03 + 21.41s]   PASS  supervisor OK, belt running, restarts 1
+[19:39:06 + 23.92s]   PASS  box 6 diverted after the restart
+[19:39:06 + 24.07s] ALL BEATS PASS
+
+== default run 3 (QNX_IO_DEVCTL=1 QNX_SAFE_ON_CLOSE=1)
+[19:39:06 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[19:39:07 +  1.51s]   PASS  runtime does not map the line's shared block; outputs owner   pid 5107733 (devctl), safe on close on
+[19:39:10 +  4.33s]   PASS  box 1 missed
+[19:39:16 +  9.99s]   PASS  same plc_main process (5107733 -> 5107733)
+[19:39:16 + 10.01s]   PASS  program gate_position running
+[19:39:16 + 10.02s]   PASS  belt kept moving: 82 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+[19:39:18 + 12.48s]   PASS  box 2 diverted
+[19:39:24 + 18.38s]   PASS  boxes 3 to 5 diverted, each on its own gate opening
+[19:39:24 + 18.52s]   runtime pid 5107733 killed (signal 9): outputs safe 0.301 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[19:39:24 + 18.53s]   simulated belt stopped (motor off applied) 1.012 ms after the kill, by the plant's first 1 ms tick after the latch
+[19:39:24 + 18.55s]   PASS  outputs safe: motor off, gate closed
+[19:39:24 + 18.55s]   PASS  outputs made safe by the close path in 0.301 ms, before the supervisor saw the exit
+[19:39:24 + 18.57s]   PASS  supervisor SAFE_STATE, PLC FAULT
+[19:39:26 + 20.26s]   PASS  runtime restarted, outputs held until Start
+[19:39:27 + 21.29s]   PASS  belt still stopped 1 s later, waiting for Start
+[19:39:27 + 21.34s]   PASS  supervisor OK, belt running, restarts 1
+[19:39:30 + 23.86s]   PASS  box 6 diverted after the restart
+[19:39:30 + 23.99s] ALL BEATS PASS
+
+== default run 4 (QNX_IO_DEVCTL=1 QNX_SAFE_ON_CLOSE=1)
+[19:39:30 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[19:39:31 +  1.31s]   PASS  runtime does not map the line's shared block; outputs owner   pid 6066194 (devctl), safe on close on
+[19:39:34 +  4.07s]   PASS  box 1 missed
+[19:39:40 +  9.97s]   PASS  same plc_main process (6066194 -> 6066194)
+[19:39:40 +  9.99s]   PASS  program gate_position running
+[19:39:40 +  9.99s]   PASS  belt kept moving: 90 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+[19:39:42 + 12.50s]   PASS  box 2 diverted
+[19:39:48 + 18.34s]   PASS  boxes 3 to 5 diverted, each on its own gate opening
+[19:39:48 + 18.47s]   runtime pid 6066194 killed (signal 9): outputs safe 0.214 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[19:39:48 + 18.47s]   simulated belt stopped (motor off applied) 0.657 ms after the kill, by the plant's first 1 ms tick after the latch
+[19:39:48 + 18.49s]   PASS  outputs safe: motor off, gate closed
+[19:39:48 + 18.50s]   PASS  outputs made safe by the close path in 0.214 ms, before the supervisor saw the exit
+[19:39:48 + 18.51s]   PASS  supervisor SAFE_STATE, PLC FAULT
+[19:39:50 + 20.17s]   PASS  runtime restarted, outputs held until Start
+[19:39:51 + 21.20s]   PASS  belt still stopped 1 s later, waiting for Start
+[19:39:51 + 21.26s]   PASS  supervisor OK, belt running, restarts 1
+[19:39:53 + 23.77s]   PASS  box 6 diverted after the restart
+[19:39:54 + 23.90s] ALL BEATS PASS
+
+== default run 5 (QNX_IO_DEVCTL=1 QNX_SAFE_ON_CLOSE=1)
+[19:39:54 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[19:39:55 +  1.32s]   PASS  runtime does not map the line's shared block; outputs owner   pid 7073794 (devctl), safe on close on
+[19:39:58 +  4.12s]   PASS  box 1 missed
+[19:40:04 + 10.08s]   PASS  same plc_main process (7073794 -> 7073794)
+[19:40:04 + 10.10s]   PASS  program gate_position running
+[19:40:04 + 10.11s]   PASS  belt kept moving: 93 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+[19:40:06 + 12.62s]   PASS  box 2 diverted
+[19:40:12 + 18.50s]   PASS  boxes 3 to 5 diverted, each on its own gate opening
+[19:40:12 + 18.62s]   runtime pid 7073794 killed (signal 9): outputs safe 0.250 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[19:40:12 + 18.62s]   simulated belt stopped (motor off applied) 0.864 ms after the kill, by the plant's first 1 ms tick after the latch
+[19:40:12 + 18.64s]   PASS  outputs safe: motor off, gate closed
+[19:40:12 + 18.64s]   PASS  outputs made safe by the close path in 0.250 ms, before the supervisor saw the exit
+[19:40:12 + 18.66s]   PASS  supervisor SAFE_STATE, PLC FAULT
+[19:40:14 + 20.30s]   PASS  runtime restarted, outputs held until Start
+[19:40:15 + 21.33s]   PASS  belt still stopped 1 s later, waiting for Start
+[19:40:15 + 21.38s]   PASS  supervisor OK, belt running, restarts 1
+[19:40:17 + 23.89s]   PASS  box 6 diverted after the restart
+[19:40:17 + 23.90s] ALL BEATS PASS
+
+== 10 kills under CPU load (19:40 EST): cpuload on both CPUs at SCHED_RR 9 started 1.5 s before each kill; Start pressed between kills
+-- CPU use with the load running (top)
+CPU states: 98.6% user, 1.3% kernel
+  7950362     3   9 Rdy      00:00:01  48.72% cpuload             
+        1     6 254 Intr     00:00:03   0.82% kernel              
+        1     5 254 Intr     00:00:02   0.47% kernel              
+  7036950     2  60 Rcv      00:00:00   0.24% lineplant           
+  cpuload running
+runtime pid 7933954 killed (signal 9): outputs safe 0.136 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.518 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 8015874, scanning 1661.9 ms after the kill
+  after Start: supervisor      OK
+  cpuload running
+runtime pid 8015874 killed (signal 9): outputs safe 0.126 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.418 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 8163330, scanning 1661.9 ms after the kill
+  after Start: supervisor      OK
+  cpuload running
+runtime pid 8163330 killed (signal 9): outputs safe 0.226 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.136 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 8294402, scanning 1662.3 ms after the kill
+  after Start: supervisor      OK
+  cpuload running
+runtime pid 8294402 killed (signal 9): outputs safe 0.151 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.630 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 8441858, scanning 1662.9 ms after the kill
+  after Start: supervisor      OK
+  cpuload running
+runtime pid 8441858 killed (signal 9): outputs safe 0.133 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 1.099 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 8572930, scanning 1663.7 ms after the kill
+  after Start: supervisor      OK
+  cpuload running
+runtime pid 8572930 killed (signal 9): outputs safe 0.127 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.634 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 8720386, scanning 1661.0 ms after the kill
+  after Start: supervisor      OK
+  cpuload running
+runtime pid 8720386 killed (signal 9): outputs safe 0.160 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.889 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 8867842, scanning 1659.2 ms after the kill
+  after Start: supervisor      OK
+  cpuload running
+runtime pid 8867842 killed (signal 9): outputs safe 0.210 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.449 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 8998914, scanning 1659.4 ms after the kill
+  after Start: supervisor      OK
+  cpuload running
+runtime pid 8998914 killed (signal 9): outputs safe 0.142 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.728 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 9146370, scanning 1662.2 ms after the kill
+  after Start: supervisor      OK
+  cpuload running
+runtime pid 9146370 killed (signal 9): outputs safe 0.126 ms later (motor off, gate closed) by lineplant, /dev/plc close
+simulated belt stopped (motor off applied) 0.384 ms after the kill, by the plant's first 1 ms tick after the latch
+runtime restarted as pid 9293826, scanning 1658.8 ms after the kill
+  after Start: supervisor      OK
+
+== QNX_SAFE_ON_CLOSE=0 (close path off: the supervisor makes the outputs safe after waitpid)
+[19:40:52 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=0
+[19:40:54 +  1.30s]   PASS  runtime does not map the line's shared block; outputs owner   pid 9510914 (devctl), safe on close off
+[19:40:56 +  4.04s]   PASS  box 1 missed
+[19:41:02 +  9.41s]   PASS  same plc_main process (9510914 -> 9510914)
+[19:41:02 +  9.43s]   PASS  program gate_position running
+[19:41:02 +  9.44s]   PASS  belt kept moving: 82 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+[19:41:04 + 11.86s]   PASS  box 2 diverted
+[19:41:10 + 17.69s]   PASS  boxes 3 to 5 diverted, each on its own gate opening
+[19:41:10 + 17.82s]   runtime pid 9510914 killed (signal 9): outputs safe 0.978 ms later (motor off, gate closed) by supervisor, after waitpid
+[19:41:10 + 17.82s]   simulated belt stopped (motor off applied) 1.080 ms after the kill, by the plant's first 1 ms tick after the latch
+[19:41:10 + 17.84s]   PASS  outputs safe: motor off, gate closed
+[19:41:10 + 17.86s]   PASS  supervisor SAFE_STATE, PLC FAULT
+[19:41:12 + 19.53s]   PASS  runtime restarted, outputs held until Start
+[19:41:13 + 20.58s]   PASS  belt still stopped 1 s later, waiting for Start
+[19:41:13 + 20.63s]   PASS  supervisor OK, belt running, restarts 1
+[19:41:15 + 23.16s]   PASS  box 6 diverted after the restart
+[19:41:16 + 23.29s] ALL BEATS PASS
+
+== QNX_IO_DEVCTL=0 (old path: the runtime maps the shared block; no /dev/plc owner)
+[19:41:16 +  0.01s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=0; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[19:41:19 +  3.88s]   PASS  box 1 missed
+[19:41:26 + 10.12s]   PASS  same plc_main process (10534914 -> 10534914)
+[19:41:26 + 10.14s]   PASS  program gate_position running
+[19:41:26 + 10.15s]   PASS  belt kept moving: 94 samples, 2 with the PLC stopped for the swap, 0 with the belt off
+[19:41:28 + 12.67s]   PASS  box 2 diverted
+[19:41:34 + 18.56s]   PASS  boxes 3 to 5 diverted, each on its own gate opening
+[19:41:34 + 18.69s]   runtime pid 10534914 killed (signal 9): outputs safe 0.639 ms later (motor off, gate closed) by supervisor, after waitpid
+[19:41:34 + 18.69s]   simulated belt stopped (motor off applied) 1.321 ms after the kill, by the plant's first 1 ms tick after the latch
+[19:41:34 + 18.71s]   PASS  outputs safe: motor off, gate closed
+[19:41:34 + 18.72s]   PASS  supervisor SAFE_STATE, PLC FAULT
+[19:41:36 + 20.38s]   PASS  runtime restarted, outputs held until Start
+[19:41:37 + 21.41s]   PASS  belt still stopped 1 s later, waiting for Start
+[19:41:37 + 21.46s]   PASS  supervisor OK, belt running, restarts 1
+[19:41:40 + 23.97s]   PASS  box 6 diverted after the restart
+[19:41:40 + 24.10s] ALL BEATS PASS
+
+== Summary
+close path on, kill -9 to the safe latch (lineplant's close handler): 15 kills, 0.126 to 0.378 ms, median 0.160 ms
+close path on, kill -9 to the simulated belt stopping (the first plant tick after the latch): 15 kills, 0.384 to 1.136 ms, median 0.657 ms
+close path off or no owner, kill -9 to the safe latch (the supervisor, after waitpid): 2 kills, 0.639 to 0.978 ms, median 0.808 ms
+close path off or no owner, kill -9 to the simulated belt stopping: 2 kills, 1.080 to 1.321 ms, median 1.200 ms
+demo runs: 7 ALL BEATS PASS, 0 SOME BEATS FAILED

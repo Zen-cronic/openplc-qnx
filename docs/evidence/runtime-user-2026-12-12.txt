@@ -1,0 +1,167 @@
+Runtime as its own user: plc_main runs as plc (uid 1100), /dev/plc is 0660 group plc
+2026-12-12, 19:37 to 19:46 EST. QNX 8.0 on QEMU/KVM (x86_64, 2 CPUs), branch build/larger-users.
+The target's clock is UTC (00:44 on the target is 19:44 EST). Laptop load average 2 to 5 during these runs.
+
+What changed:
+  supervisor/linesup.c  runtime_cred(): looks up runtime_user (config/line.conf, default plc),
+                        gives the runtime only its own group (setgroups), allows the non-root
+                        abilities PRIORITY (subrange 1-99) and MEM_LOCK, inherited across the
+                        spawn (procmgr_ability), hands the run folder and log to that user, and
+                        spawns plc_main with posix_spawnattr_setcred + POSIX_SPAWN_SETCRED.
+                        QNX_IO_DEVCTL=0 (the old path maps the 0600 root block) keeps it root.
+  plant/lineplant.c     /dev/plc is S_IFCHR 0660, owner root, group = runtime_user's group.
+  qnx/deploy.sh         creates the user once on the target (no password, shell /bin/false).
+
+Why those two abilities: QNX lets an unprivileged thread use priorities 1 to 63 only; OpenPLC
+puts its watchdog at 99, dispatcher at 98, scan task at 48 (SDP 8.0 docs, sys_arch "Scheduling
+priority"; procmgr_ability() in the C library reference). OpenPLC calls mlockall(), which needs
+MEM_LOCK (sys/procmgr.h: MEM_LOCK is root-only by default).
+
+== 1. qnx/demo-sim.sh (build, deploy, all four beats), 19:37 EST
+[19:37:15 +  0.00s] build and deploy to 192.168.122.118
+deployed x86_64 build to root@192.168.122.118:/data/plc (plant = sim)
+[19:37:16 +  1.18s] start the line: lineplant, linesup (SUPERVISOR=1), plc_main with gate_time, hmi-server on 192.168.122.118:8080
+[19:37:16 +  1.18s] I/O through devctl on /dev/plc: QNX_IO_DEVCTL=1; outputs safe when the runtime's link closes: QNX_SAFE_ON_CLOSE=1
+[19:37:17 +  2.23s] line up: PLC RUNNING, program gate_time, belt 196.0 mm/s
+[19:37:17 +  2.46s]   PASS  runtime does not map the line's shared block; outputs owner   pid 1527828 (devctl), safe on close on
+
+[19:37:18 +  2.57s] BEAT 1  time-based rung (gate_time), belt slows to 100 mm/s under load
+        Box 1 placed on the belt
+        Gate opened for box 1
+        Box 1 missed. Gate opened 74 mm early.
+[19:37:20 +  5.25s]   PASS  box 1 missed
+[19:37:20 +  5.27s]   gate fired at 226.0 mm by the encoder; the gate is at 300.0 mm
+
+[19:37:20 +  5.27s] BEAT 2  program change to the encoder-position rung (gate_position), same process, outputs held
+[19:37:22 +  6.56s]   Program gate_position is running (same process, plc_main pid 1527828).
+[19:37:22 +  6.56s]   Program change: scan paused 628 ms, outputs held
+[19:37:26 + 10.72s]   PASS  same plc_main process (1527828 -> 1527828)
+[19:37:26 + 10.73s]   PASS  program gate_position running
+[19:37:26 + 10.74s]   PASS  belt kept moving: 86 samples, 3 with the PLC stopped for the swap, 0 with the belt off
+        PLC STOPPED
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Program changed. Scan paused 628 ms, outputs held, belt kept moving.
+        Box 2 placed on the belt
+        Gate opened for box 2
+        Box 2 diverted. Gate on target (+0 mm).
+[19:37:28 + 13.14s]   PASS  box 2 diverted
+[19:37:28 + 13.15s]   three boxes 1.3 s apart: the second breaks the arrival beam before the first reaches the gate
+        Box 3 placed on the belt
+        Box 4 placed on the belt
+        Gate opened for box 3
+        Box 3 diverted. Gate on target (+0 mm).
+        Box 5 placed on the belt
+        Gate opened for box 4
+        Box 4 diverted. Gate on target (+1 mm).
+        Gate opened for box 5
+        Box 5 diverted. Gate on target (+1 mm).
+[19:37:34 + 18.97s]   PASS  boxes 3 to 5 diverted, each on its own gate opening
+
+[19:37:34 + 18.98s] BEAT 3  kill the runtime
+[19:37:34 + 19.11s]   runtime pid 1527828 killed (signal 9): outputs safe 0.181 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[19:37:34 + 19.11s]   simulated belt stopped (motor off applied) 1.178 ms after the kill, by the plant's first 1 ms tick after the latch
+[19:37:34 + 19.13s]   PASS  outputs safe: motor off, gate closed
+[19:37:34 + 19.14s]   PASS  outputs made safe by the close path in 0.181 ms, before the supervisor saw the exit
+[19:37:34 + 19.16s]   PASS  supervisor SAFE_STATE, PLC FAULT
+        Runtime's link to /dev/plc closed (pid 1527828). Motor off, gate closed.
+        Runtime stopped (signal 9). Motor off, gate closed.
+
+[19:37:34 + 19.17s] BEAT 4  restart
+[19:37:36 + 20.84s]   PASS  runtime restarted, outputs held until Start
+        Runtime restarted (restart 1).
+        PLC TRANSITIONING
+        PLC TRANSITIONING
+        PLC running program gate_position
+        Runtime restarted. Outputs held safe until Start.
+[19:37:37 + 21.87s]   PASS  belt still stopped 1 s later, waiting for Start
+[19:37:37 + 21.87s]   Start
+[19:37:37 + 21.92s]   PASS  supervisor OK, belt running, restarts 1
+        Start pressed
+        Outputs released. Line running.
+        Box 6 placed on the belt
+        Gate opened for box 6
+        Box 6 diverted. Gate on target (+2 mm).
+[19:37:39 + 24.44s]   PASS  box 6 diverted after the restart
+
+[19:37:39 + 24.45s] upstream tests on QNX: not run yet (qnx/upstream-tests.sh run)
+[19:37:39 + 24.45s] ALL BEATS PASS
+[19:37:39 + 24.46s] line left running; HMI at http://192.168.122.118:8080/
+
+== 2. what the runtime is and what it can't do (line running, after a second demo-sim run that also passed: NO_DEPLOY=1 KEEP=1 qnx/demo-sim.sh, 19:44 EST)
+   ssh root@<target> with set -x; R = allowed as root, N = allowed as non-root, I = inherited across spawn
++ head -1 sup.log
+linesup: the runtime runs as plc (uid 1100, gid 1100) with PRIORITY 1-99 and MEM_LOCK
++ grep ^plc: /etc/passwd /etc/group
+/etc/passwd:plc:x:1100:1100:OpenPLC runtime:/data/plc:/bin/false
+/etc/group:plc::1100:
++ ls -l /dev/plc /dev/shmem/openplc_line
+crw-rw----  1 root plc  0,   1 2026-12-13 00:44 /dev/plc
+nrw-------  3 root root   4880 2026-12-13 00:44 /dev/shmem/openplc_line
++ pidin -f an
++ awk /bin\/plc_main/ {print $1; exit}
++ p=14872578
++ pidin -p 14872578 -F %a %b %N %p %U %V %W %Y
+     pid tid name               prio        uid        gid       euid       suid
+14872578   1 plc_main            20f       1100       1100       1100       1100
+14872578   2 plc_main            20f       1100       1100       1100       1100
+14872578   3 plc_main            99f       1100       1100       1100       1100
+14872578   4 plc_main            20f       1100       1100       1100       1100
+14872578   6 plc_main            98f       1100       1100       1100       1100
+14872578   7 plc_main            48f       1100       1100       1100       1100
++ pidin -p 14872578 abilities
++ grep -E N
+               mem_lock  RN-I
+                  spawn  RN--
+                   fork  RN--
+              prot_exec  RN--
+               priority  RN-I
+                   pgrp  RN--
+              map_fixed  RN--
+            rconstraint  RN--
+         public_channel  RN--
+         runstate_burst  RN--
+    prot_write_and_exec  RN--
+         untrusted_exec  RN--
+           sigev_thread  RN--
+       network/jailroot  RN--
++ grep -m2 -E Memory locked|Watchdog: SCHED_FIFO plc_main.log
+[2026-12-13 00:44:07] [INFO] Watchdog: SCHED_FIFO priority 99
+[2026-12-13 00:44:07] [INFO] Memory locked successfully (MCL_CURRENT | MCL_FUTURE)
++ pidin -f an
++ awk /bin\/lineplant/ {print $1; exit}
++ lp=13991958
++ pidin -p 13991958 -F %a %n %U
++ head -2
+     pid name                                                                                    uid
+13991958 bin/lineplant                                                                             0
++ on -u user1 cat /dev/plc
+cat: /dev/plc: Permission denied
++ on -u user1 sh -c echo box > /dev/plc
+sh: cannot create /dev/plc: Permission denied
++ on -u plc sh -c head -c 1 /dev/shmem/openplc_line
+head: /dev/shmem/openplc_line: Permission denied
++ on -u plc sh -c kill -0 13991958
+sh: kill: 13991958: Operation not permitted
++ on -u plc sh -c grep ^plant /dev/plc
+plant           simulated
+
+== 3. qnx/close-path-set.sh (NO_DEPLOY=1), 19:38 to 19:41 EST: full output in close-path-set-runtime-user-2026-12-12.txt
+   (its header says "plus uncommitted changes": those are this packet's code changes, committed right after these runs as "feat(supervisor): run the runtime as its own user")
+== Summary
+close path on, kill -9 to the safe latch (lineplant's close handler): 15 kills, 0.126 to 0.378 ms, median 0.160 ms
+close path on, kill -9 to the simulated belt stopping (the first plant tick after the latch): 15 kills, 0.384 to 1.136 ms, median 0.657 ms
+close path off or no owner, kill -9 to the safe latch (the supervisor, after waitpid): 2 kills, 0.639 to 0.978 ms, median 0.808 ms
+close path off or no owner, kill -9 to the simulated belt stopping: 2 kills, 1.080 to 1.321 ms, median 1.200 ms
+demo runs: 7 ALL BEATS PASS, 0 SOME BEATS FAILED
+   The QNX_IO_DEVCTL=0 run's supervisor log: linesup: QNX_IO_DEVCTL=0 maps the line's block (mode 0600, root): the runtime runs as root
+
+== 4. qnx/upstream-tests.sh run, 19:42 EST
+built 25, not built 0
+upstream tests on QNX: 25 of 25 pass (OpenPLC Runtime v4.4.0 tests/host, built with q++ for x86_64, run on QEMU, 2026-12-12)
+
+target: QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+upstream: https://github.com/Autonomy-Logic/openplc-runtime.git @ 4bae93003c001e04c1116d1149bdfac87add184a (v4.4.0) + patches/openplc-runtime
+built 25 of 25; ran 25; passed 25
+
+test_debug_write_journal  PASS

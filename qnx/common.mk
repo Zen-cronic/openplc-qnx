@@ -88,7 +88,7 @@ PI_SRCS   = $(if $(PI_ON),$(REPO_ROOT)/plant/pi_io.c)
 
 # plcio_rm (the first version's /dev/plc/in0, out0) is not built by default, so
 # /dev/plc has one owner: lineplant. WITH_PLCIO_RM=1 builds it.
-TOOLS     = build/bin/plcctl build/bin/cpuload $(if $(WITH_PLCIO_RM),build/bin/plcio_rm) $(if $(PI_ON),build/bin/gpiotool)
+TOOLS     = build/bin/plcctl build/bin/cpuload build/bin/privcheck $(if $(WITH_PLCIO_RM),build/bin/plcio_rm) $(if $(PI_ON),build/bin/gpiotool)
 LINE_BINS = $(if $(wildcard $(REPO_ROOT)/plant/lineplant.c),build/bin/lineplant) \
 	$(if $(wildcard $(REPO_ROOT)/supervisor/linesup.c),build/bin/linesup build/bin/linekill) \
 	$(if $(wildcard $(REPO_ROOT)/hmi-server/hmi_server.c),build/bin/hmi-server)
@@ -130,6 +130,10 @@ build/bin/cpuload: $(QNX_DIR)/tools/cpuload.c
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) -o $@ $<
 
+build/bin/privcheck: $(QNX_DIR)/tools/privcheck.c $(REPO_ROOT)/include/runas.h
+	@mkdir -p $(dir $@)
+	$(CC_Q) $(QFLAGS) $(LINE_INC) -o $@ $<
+
 build/bin/plcio_rm: $(QNX_DIR)/tools/plcio_rm.c
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) -o $@ $<
@@ -142,7 +146,7 @@ build/bin/gpiotool: $(QNX_DIR)/tools/gpiotool.c | rpi_gpio_ready
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) $(PI_FLAGS) -o $@ $< -lm
 
-build/bin/linesup: $(REPO_ROOT)/supervisor/linesup.c $(REPO_ROOT)/include/line.h
+build/bin/linesup: $(REPO_ROOT)/supervisor/linesup.c $(REPO_ROOT)/include/line.h $(REPO_ROOT)/include/runas.h
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) $(LINE_INC) -o $@ $< -lsocket
 

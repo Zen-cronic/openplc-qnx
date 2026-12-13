@@ -9,10 +9,16 @@
  *   GET  /<file>       static files from the HMI folder (`/` -> index.html)
  *
  * Reads the shared line block only; commands go through /dev/plc like a shell's.
+ * Runs as its own user (-u, default plchmi; root keeps it root): it maps the block and opens
+ * /dev/plc for writing as root, then drops to that user before it answers anyone, so the
+ * code that parses HTTP never runs as root. The commands it accepts are the four below.
  * Plain C, no libraries, a thread per connection.
- * usage: hmi-server [-b bind-address] [-p port] [-r hmi-folder]   (default 127.0.0.1:8080, ./hmi) */
+ * usage: hmi-server [-b bind-address] [-p port] [-r hmi-folder] [-u user]
+ *        (default 127.0.0.1:8080, ./hmi, plchmi) */
 #include "line.h"
 #include <arpa/inet.h>
+#include <grp.h>
+#include <pwd.h>
 #include <limits.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
@@ -24,6 +30,7 @@
 #define REQ_MAX 4096
 #define JSON_MAX 8192
 
+static int devfd = -1;   /* /dev/plc, write only, opened before the drop */
 static struct line_state *s;
 static const char *root = "hmi";
 
@@ -71,7 +78,8 @@ static size_t state_body(char *b, size_t cap)
     if (s->sup_pid > 0 && s->sup_state == SUP_RESTARTING && plc != PLC_RUNNING) plc = PLC_TRANSITIONING;
     char prog[sizeof s->program * 2], last[sizeof s->sup_last * 2], text[LINE_EVLEN * 2];
     esc(s->program, prog, sizeof prog);
-    int supervised = s->sup_pid > 0 && kill(s->sup_pid, 0) == 0;
+    /* hmi-server runs as plchmi, so probing root's linesup gives EPERM: that still means it exists */
+    int supervised = s->sup_pid > 0 && (kill(s->sup_pid, 0) == 0 || errno == EPERM);
     esc(supervised ? s->sup_last : "not supervised", last, sizeof last);
     P("\"plc\":{\"state\":\"%s\",\"program\":\"%s\",\"scan_period_us\":%u,\"last_scan_us\":%u,\"overruns\":%u},",
       plc_state_name(plc), plc == PLC_FAULT ? "" : prog, plc == PLC_RUNNING ? s->scan_period_us : 0,
@@ -196,11 +204,8 @@ static int command(const char *body)
     int ok = 0;
     for (size_t i = 0; i < sizeof allowed / sizeof allowed[0]; i++) if (!strcmp(cmd, allowed[i])) ok = 1;
     if (!ok) return -1;
-    int f = open(LINE_DEV, O_WRONLY);
-    if (f < 0) return -2;
-    int rc = write(f, cmd, strlen(cmd)) == (ssize_t)strlen(cmd) ? 0 : -2;
-    close(f);
-    return rc;
+    /* opened once at start, as root: the server's own user can't open /dev/plc */
+    return devfd >= 0 && write(devfd, cmd, strlen(cmd)) == (ssize_t)strlen(cmd) ? 0 : -2;
 }
 
 static void handle(int fd, const char *method, const char *path, const char *body, int keep)
@@ -289,13 +294,14 @@ done:
 
 int main(int argc, char **argv)
 {
-    const char *bind_addr = "127.0.0.1";
+    const char *bind_addr = "127.0.0.1", *user = "plchmi";
     int port = 8080, c;
-    while ((c = getopt(argc, argv, "b:p:r:")) != -1) {
+    while ((c = getopt(argc, argv, "b:p:r:u:")) != -1) {
         if (c == 'b') bind_addr = optarg;
         else if (c == 'p') port = atoi(optarg);
         else if (c == 'r') root = optarg;
-        else { fprintf(stderr, "usage: %s [-b addr] [-p port] [-r hmi-folder]\n", argv[0]); return 2; }
+        else if (c == 'u') user = optarg;
+        else { fprintf(stderr, "usage: %s [-b addr] [-p port] [-r hmi-folder] [-u user]\n", argv[0]); return 2; }
     }
     s = line_map(0);
     if (!s) return 1;
@@ -310,6 +316,16 @@ int main(int argc, char **argv)
     a.sin_port = htons((uint16_t)port);
     if (inet_pton(AF_INET, bind_addr, &a.sin_addr) != 1) { fprintf(stderr, "bad bind address %s\n", bind_addr); return 2; }
     if (bind(ls, (struct sockaddr *)&a, sizeof a) < 0 || listen(ls, 16) < 0) { perror("bind/listen"); return 1; }
+    devfd = open(LINE_DEV, O_WRONLY | O_CLOEXEC);
+    if (devfd < 0) perror("hmi-server: " LINE_DEV " (commands off)");
+    if (strcmp(user, "root") && geteuid() == 0) {
+        struct passwd *pw = getpwnam(user);
+        if (!pw) { fprintf(stderr, "hmi-server: no user %s (qnx/deploy.sh creates it; -u root keeps root)\n", user); return 1; }
+        gid_t g = pw->pw_gid;
+        if (setgroups(1, &g) == -1 || setgid(g) == -1 || setuid(pw->pw_uid) == -1) { perror("hmi-server: drop to its user"); return 1; }
+        if (access("/dev/secpolgenerate", F_OK) && setuid(0) == 0) { fprintf(stderr, "hmi-server: still able to become root, stopping\n"); return 1; }
+        printf("hmi-server: running as %s (uid %d)\n", user, (int)getuid());
+    }
     printf("hmi-server: http://%s:%d/ (static files from %s)\n", bind_addr, port, root);
     fflush(stdout);
     for (;;) {

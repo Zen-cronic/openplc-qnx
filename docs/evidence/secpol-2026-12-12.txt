@@ -1,0 +1,135 @@
+The line under a QNX security policy (secpol), enforced. QEMU, x86_64, QNX OS 8.0.
+Sat 2026-12-12, EST. Two throwaway QEMU images made with mkqnximage, each in its own new folder:
+the stock image used everywhere else in this repo is unchanged.
+
+Kill switch: QNX_SECPOL unset (the default) changes nothing. The line starts exactly as before on
+the stock image (demo-sim ALL BEATS PASS on it at 20:53 EST with this build).
+
+How the policy was made
+1. Image A, mkqnximage --secpol=open: no refusals, and secpolgenerate records every ability,
+   path and connection each typed process uses.
+2. The line ran there with its own types (qnx/line-up.sh, QNX_SECPOL=1):
+     lineplant_t   lineplant (root)          on -T lineplant_t
+     linesup_t     linesup (root)            on -T linesup_t
+     plc_main_t    plc_main (uid 1100)       linesup spawns it with secpol_posix_spawnattr_settypeid
+                                             (include/runas.h, QNX_RUNTIME_TYPE=plc_main_t)
+     hmi_server_t  hmi-server (uid 1101)     on -T hmi_server_t
+   Exercised: screen pages, the SSE stream, 3 box commands, a Modbus client read (99 reads,
+   0 errors), 2 terminations with linekill (latch 0.117 and 0.251 ms), 2 program changes
+   (scan paused 1049 and 881 ms, outputs held), a watchdog stop (SIGSTOP, "Scan stalled
+   1002 ms"), the supervisor's own exit, and 20 s of scan-under-load (0 late of 2345).
+3. The generated policy (555 lines) was edited by hand in four places, each marked EDITED in
+   qnx/secpol/line.policy. Compiled with secpolcompile (0 errors, 0 warnings).
+4. Image B, mkqnximage --secpol=secure --policy=qnx/secpol/line.policy: anything the policy
+   doesn't allow is refused. /dev/secpolgenerate is absent on it.
+
+What the policy gives the line's four types (from qnx/secpol/line.policy)
+  # === Rules for type hmi_server_t ============
+  allow hmi_server_t self:ability {
+      nonroot   # EDITED: setuid:0 removed (recorded from a test build that tried to regain root)
+      signal:0
+  };
+  allow hmi_server_t self:ability {
+      setuid:1101
+      setgid:0,1101
+      prot_exec
+      map_fixed
+      channel_connect:io_sock_t,lineplant_t
+      network/jailroot
+  };
+  
+  # === Rules for type lineplant_t ============
+  allow_attach lineplant_t {
+      /dev/plc
+  };
+  allow lineplant_t self:ability {
+      pathspace
+      prot_exec
+      priority:0-98
+      map_fixed
+      public_channel
+  };
+  
+  # === Rules for type linesup_t ============
+  allow linesup_t self:ability {
+      spawn_setuid:1100
+      spawn_setgid:1100
+      setgid:0,1100
+      spawn
+      prot_exec
+      signal:9,15
+      map_fixed
+      channel_connect:io_sock_t
+      settypeid:plc_main_t
+      iofunc/chown
+      network/jailroot
+  };
+  
+  # === Rules for type plc_main_t ============
+  allow plc_main_t self:ability {
+      nonroot
+      mem_lock
+      prot_exec
+      priority:0-99
+      map_fixed
+      channel_connect:random_t,io_sock_t,lineplant_t
+      network/jailroot
+  };
+  
+
+Results on image B (enforced)
+- ssh, scp and qnx/deploy.sh work; both users created (plc 1100, plchmi 1101).
+- pidin: lineplant lineplant_t uid 0, linesup linesup_t uid 0, plc_main plc_main_t uid 1100,
+  hmi-server hmi_server_t uid 1101. sup.log: "runas: security type plc_main_t for the child: set".
+- OpenPLC's Modbus server: "Server listening on 192.168.122.64:5020"; host client 157 reads in
+  8 s, 0 without an answer.
+- hmi-server's own check that setuid(0) now fails passes (on image A it could regain root, so the
+  check is skipped there while secpolgenerate runs; the generated setuid:0 was removed).
+- QNX_SECPOL=1 NO_DEPLOY=1 MODBUS=1 qnx/demo-sim.sh, 21:06 EST: ALL BEATS PASS, 15 of 15.
+  Termination: outputs made safe by the close path in 0.181 ms; runtime restarted, outputs held
+  until Start; box diverted after the restart. Log: build/secpol/demo-sim-enforced.log (not in git).
+
+Refused by the policy, as plc_main_t uid 1100 (bin/privcheck, 21:07 EST)
+  SCHED_FIFO 100                          refused: Operation not permitted
+  open /etc/passwd for writing            refused: Operation not permitted (EACCES on the stock image)
+  resmgr_attach /dev/privcheck            refused: Operation not permitted
+  setuid(0)                               refused: Operation not permitted
+  kill(1, 0) (signal procnto)             refused: Operation not permitted
+  open /dev/shmem/openplc_line            refused: Permission denied
+  ThreadCtl I/O privileges (ioprobe)      refused: Operation not permitted
+Allowed as needed: SCHED_FIFO 48, 98, 99; mlockall().
+And a process given plc_main_t but running as root (on -T plc_main_t bin/lineplant) could not
+even read config/line.conf: "Operation not permitted".
+
+Findings
+1. procmgr_ability() returns 0 under the policy and changes nothing: plc_main_t asking for the
+   IO ability got 0, then ThreadCtl(_NTO_TCTL_IO_LEVEL) was refused. privcheck now tests the
+   ability by using it (ThreadCtl) and prints the procmgr_ability() result as info under a policy.
+2. Root's SIGTERM to the line's non-root processes is refused: hmi-server (hmi_server_t, uid 1101)
+   and, seen at 21:35, plc_main (plc_main_t, uid 1100), even with signals 2 and 15 added to
+   user_root_t; SIGKILL works. (linesup, as linesup_t, can SIGTERM plc_main.) qnx/line-up.sh already stops hmi-server with SIGKILL;
+   demo-sim does so when QNX_SECPOL=1. Not understood yet; recorded, not worked around further.
+3. On the first enforced run the old line was not stopped (that SIGTERM refusal) and the new
+   one overlapped it: demo-sim failed 10 beats. Fixed by the SIGKILL above; the rerun passed.
+4. plc_main's Python asks for root's ~/.local site-packages (HOME is root's); the policy refuses
+   it and the plugin starts anyway.
+
+Rerun at 21:33-21:35 EST, after the hmi-server fix (35e8738) and the 13th privcheck check (fe56406)
+- QNX_SECPOL=1 NO_DEPLOY=1 MODBUS=1 KEEP=1 qnx/demo-sim.sh: ALL BEATS PASS, 16 of 16, including
+  "the screen sees the supervisor (as plchmi)" and "runtime restarted, outputs held until Start";
+  outputs made safe by the close path in 0.371 ms.
+- QNX_SECPOL=1 qnx/privilege-check.sh, line running: "every check as expected", exit 0.
+  12 PASS (FIFO 48/98/99 and mlockall allowed; /dev/plc read-write allowed; FIFO 100, the shared
+  block, /etc/passwd, resmgr_attach, setuid(0), ThreadCtl I/O and kill(1, 0) refused) and
+  "info procmgr_ability: allow itself IO  returned 0 (the policy decides)".
+  Same checks on the stock image: 13 of 13 (docs/evidence/least-privilege-2026-12-12.txt).
+
+Not claimed: the policy covers what this test exercised; anything else the line might do is
+refused until added. Policy made by secpolgenerate and checked on QEMU only, not on the Pi.
+
+Reproduce
+  mkdir ~/qnxvm-a && cd ~/qnxvm-a && mkqnximage --secpol=open --data-size=200 --data-inodes=6000 --ssh-ident=~/.ssh/id_ed25519.pub
+  mkqnximage --run; QNX_SECPOL=1 MODBUS=1 qnx/line-up.sh start; exercise; cat /dev/secpolgenerate/policy
+  mkdir ~/qnxvm-b && cd ~/qnxvm-b && mkqnximage --secpol=secure --policy=<repo>/qnx/secpol/line.policy --data-size=200 --data-inodes=6000 --ssh-ident=~/.ssh/id_ed25519.pub
+  mkqnximage --run; qnx/deploy.sh; qnx/modbus.sh deploy; QNX_SECPOL=1 MODBUS=1 qnx/demo-sim.sh
+  QNX_SECPOL=1 qnx/privilege-check.sh

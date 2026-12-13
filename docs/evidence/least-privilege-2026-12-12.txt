@@ -1,0 +1,106 @@
+Least privilege on QNX 8.0 (QEMU x86_64, spikes VM 192.168.122.118), 2026-12-12, US Eastern (EST)
+What: the runtime (plc_main) and the operator screen's server (hmi-server) run without root.
+How to run: qnx/deploy.sh; qnx/demo-sim.sh; qnx/privilege-check.sh
+
+1. privcheck: a process started exactly the way linesup starts plc_main (include/runas.h),
+   trying what the runtime needs and what it must not be able to do. 20:11 EST, after the fix in 3.
+
+== privilege check on root@192.168.122.118, 2026-12-12 20:11 EST, runtime_user = plc
+privcheck: started like the runtime (include/runas.h): user plc, PRIORITY 1-99 and MEM_LOCK
+as uid 1100 euid 1100 gid 1100 (pid 32256026)
+  PASS  SCHED_FIFO 48 (scan task)                        allowed
+  PASS  SCHED_FIFO 98 (dispatcher)                       allowed
+  PASS  SCHED_FIFO 99 (watchdog)                         allowed
+  PASS  SCHED_FIFO 100 (above the subrange)              refused: Operation not permitted
+  PASS  mlockall(MCL_CURRENT | MCL_FUTURE)               allowed
+  PASS  open /dev/plc read-write (its group)             allowed
+  PASS  open /dev/shmem/openplc_line (the line's block)  refused: Permission denied
+  PASS  open /etc/passwd for writing                     refused: Permission denied
+  PASS  resmgr_attach /dev/privcheck (register a path)   refused: Operation not permitted
+  PASS  setuid(0)                                        refused: Operation not permitted
+  PASS  procmgr_ability: allow itself IO                 refused: Operation not permitted
+  PASS  kill(1, 0): may it signal procnto?               refused: Operation not permitted
+privcheck: every check as expected
+
+
+2. The running runtime and the line's device and block, same run
+== the running runtime (pid 32235522)
+     pid tid name               prio        uid       euid       suid
+32235522   1 plc_main            20f       1100       1100       1100
+32235522   2 plc_main            20f       1100       1100       1100
+32235522   3 plc_main            99f       1100       1100       1100
+32235522   4 plc_main            20f       1100       1100       1100
+32235522   6 plc_main            98f       1100       1100       1100
+32235522   7 plc_main            10o       1100       1100       1100
+32235522   8 plc_main            48f       1100       1100       1100
+   abilities allowed to non-root (N):
+     mem_lock
+     spawn
+     fork
+     prot_exec
+     priority
+     pgrp
+     map_fixed
+     rconstraint
+     public_channel
+     runstate_burst
+     prot_write_and_exec
+     untrusted_exec
+     sigev_thread
+     network/jailroot
+crw-rw----  1 root plc  0,   1 2026-12-13 01:10 /dev/plc
+nrw-------  3 root root   4880 2026-12-13 01:10 /dev/shmem/openplc_line
+
+3. Found by privcheck and fixed before commit: the priority cap was not applied.
+   The first build of this work (commit cdf47f7) gave procmgr_ability() the PRIORITY ability as
+   two entries, ALLOW then SUBRANGE 1-99. privcheck at 20:09 EST, on that ability call:
+  FAIL  SCHED_FIFO 100 (above the subrange)              allowed  (should be refused)
+privcheck: SOME CHECKS FAILED
+   A small probe as uid 1100 on the same VM, three ways of giving the same range (20:10 EST):
+     ALLOW, then SUBRANGE as a second entry:       FIFO 63 ok, 99 ok, 100 ok, 120 ok
+     ALLOW | SUBRANGE in one entry:                FIFO 63 ok, 99 ok, 100 refused (EPERM), 120 refused
+     SUBRANGE first, then ALLOW:                   FIFO 63 ok, 99 ok, 100 ok, 120 ok
+   include/runas.h now passes ALLOW | SUBRANGE in one entry (linesup and privcheck share it).
+   So between commit cdf47f7 and this fix the runtime's user could have set any priority; it ran
+   at 99f, 98f and 48f as before. The other checks were the same on both builds.
+
+4. The operator screen's server, hmi-server, off root (20:11 EST)
+   It opens /dev/plc for writing and maps the line's block as root, then drops to the user plchmi
+   (created by qnx/deploy.sh, uid 1101, no shell) before it accepts a connection, and checks that
+   setuid(0) now fails. hmi.log:
+     hmi-server: running as plchmi (uid 1101)
+     hmi-server: http://192.168.122.118:8080/ (static files from hmi)
+   pidin: hmi-server  prio 10r  uid 1101  gid 1101;  /proc/<pid>/as owned by plchmi
+   From the host:
+     POST /api/command box     -> 200 {"ok":true}  (a box appeared on the belt)
+     POST /api/command reboot  -> 400 {"ok":false,"error":"unknown command"}
+     GET  /api/state           -> 200, plc RUNNING, belt running
+   HMI_USER=root keeps it root (qnx/line-up.sh, qnx/demo-sim.sh).
+
+5. demo-sim on this build (NO_DEPLOY=1 MODBUS=1 KEEP=1 qnx/demo-sim.sh, 20:10:34-20:11:00 EST)
+[20:10:36 +  2.55s]   PASS  runtime does not map the line's shared block; outputs owner   pid 30969876 (devctl), safe on close on
+[20:10:37 +  2.66s]   PASS  runtime runs as uid 1100 (euid 1100), not root; /dev/plc crw-rw---- group plc
+[20:10:39 +  5.49s]   PASS  box 1 missed
+[20:10:46 + 11.79s]   PASS  same plc_main process (30969876 -> 30969876)
+[20:10:46 + 11.81s]   PASS  program gate_position running
+[20:10:46 + 11.83s]   PASS  belt kept moving: 99 samples, 10 with the PLC stopped for the swap, 0 with the belt off
+[20:10:48 + 14.27s]   PASS  box 2 diverted
+[20:10:54 + 20.11s]   PASS  boxes 3 to 5 diverted, each on its own gate opening
+[20:10:54 + 20.24s]   PASS  outputs safe: motor off, gate closed
+[20:10:54 + 20.25s]   PASS  outputs made safe by the close path in 0.204 ms, before the supervisor saw the exit
+[20:10:54 + 20.26s]   PASS  supervisor SAFE_STATE, PLC FAULT
+[20:10:57 + 22.79s]   PASS  runtime restarted, outputs held until Start
+[20:10:58 + 23.82s]   PASS  belt still stopped 1 s later, waiting for Start
+[20:10:58 + 23.89s]   PASS  supervisor OK, belt running, restarts 1
+[20:11:00 + 26.34s]   PASS  box 6 diverted after the restart
+[20:11:00 + 26.35s] ALL BEATS PASS
+
+Addendum, 2026-12-12 21:33 EST: privcheck gained a 13th check, ThreadCtl(_NTO_TCTL_IO_LEVEL)
+(take I/O privileges), because under a security policy procmgr_ability() returns 0 without
+granting anything (docs/evidence/secpol-2026-12-12.txt). Stock image, line running:
+  PASS  procmgr_ability: allow itself IO                 refused: Operation not permitted
+  PASS  ThreadCtl: take I/O privileges                   refused: Operation not permitted
+  privcheck: every check as expected (13 of 13), exit 0
+Same session: hmi-server as plchmi always reported "not supervised" (kill(pid, 0) on root's
+linesup gives EPERM); fixed in 35e8738. demo-sim now checks the screen sees the supervisor and
+the restart beat says "until Start": ALL BEATS PASS 16 of 16 at 21:32 EST.
