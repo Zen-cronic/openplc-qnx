@@ -35,7 +35,7 @@ const PROGRAMS_ON_FLOOR = {
   tank: { rate: 0.25 }, inspection: { rate: 0.2 }, centrifuge: {}, conveyor: {}, startup: {}, elevator: { rate: 0.5 },
 };
 
-// The opening and the tour: the camera rests on each machine, then on conveyor 1 for the rest
+// The tour: the camera rests on Conveyor 1, then the four stations, then the other machines, and ends on the whole floor
 const MOVE_MS = 900, REST_MS = 1300;
 const TOUR = ['garage', 'sorting', 'semaforo', 'packaging', 'tank', 'inspection', 'centrifuge', 'conveyor', 'startup', 'elevator', 'controller'];
 
@@ -164,7 +164,7 @@ async function main() {
   const tags = machineTags(scene); lineTag = tags.get('line'); shown = '';
   const linkStations = records ? heroLabels(scene, tags) : null;
   const stationViews = scene.stations.map(s => s.program);
-  const route = [...TOUR, ...stationViews, 'line'].filter(v => scene.views.includes(v));
+  const route = ['line', ...stationViews, ...TOUR, 'floor'].filter(v => scene.views.includes(v));
   const count = Object.keys(recs).length;
   const stationCredit = records ? " Four stations at the front show this project's own records: Modbus reads, process permissions, a kernel trace and a soak test." : '';
   $('credits').replaceChildren(
@@ -194,6 +194,7 @@ async function main() {
   }
   function mark(id) {
     scene.select(id);
+    for (const [key, node] of tags) node.toggleAttribute('data-selected', key === id);
     root.dataset.clean = '0';
     // Film has no animation loop. A pick or dismissal between steps still
     // needs a frame at the same replay time, including choices in the dialog.
@@ -241,6 +242,8 @@ async function main() {
     canvas.addEventListener('pointerleave', () => hover(null));
     canvas.addEventListener('click', e => { stopTour(); choose(pick(e)); });
     plates.addEventListener('focusin', loadCards);
+    if (matchMedia('(hover: none)').matches) $('plant-label').textContent = 'Tap a machine.';
+    root.querySelector('[data-open-line]').addEventListener('click', () => { stopTour(); cards?.clear(false); setView('line'); });
     plates.addEventListener('click', e => {
       const plate = e.target.closest('.mtag');
       if (plate) { stopTour(); choose(plate.dataset.part); }

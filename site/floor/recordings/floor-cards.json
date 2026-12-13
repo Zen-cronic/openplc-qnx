@@ -8,6 +8,7 @@
     "interim": "So far",
     "finding": "Finding"
   },
+  "overview_line": "141 of 141 soak terminations so far stopped the belt and held it until Start. One finding from 13 Dec is still open: 225 late scans, cause not yet confirmed.",
   "counts": [
     { "value": "141 of 141", "label": "Terminations passed in the soak test so far", "item": "soak", "status": "interim", "date": "13 Dec" },
     { "value": "13 of 13", "label": "Privilege checks as expected", "item": "access", "status": "passed", "date": "12 Dec" },
@@ -22,6 +23,7 @@
     "line": {
       "kind": "Sorting line, this project's program",
       "name": "Conveyor 1",
+      "verdict": "Terminating the runtime stops this belt, and it stays stopped until Start.",
       "rows": [
         { "category": "Soak test, a termination every 5 minutes", "result": "141 of 141 passed: outputs off, belt held until Start, running again after Start", "status": "interim", "date": "13 Dec" },
         { "category": "Termination set, runtime as its own user", "result": "15 terminations, outputs safe 0.126 to 0.378 ms after each", "status": "passed", "date": "12 Dec" }
@@ -32,6 +34,7 @@
     "controller": {
       "kind": "Controller cabinet",
       "name": "Controller",
+      "verdict": "Runs the OpenPLC runtime as its own user, not as root.",
       "rows": [
         { "category": "Runs", "result": "The OpenPLC runtime on QNX 8.0, in a virtual machine. It runs Conveyor 1 only." },
         { "category": "Runtime user", "result": "plc, uid 1100, not root", "status": "checked", "date": "12 Dec" }
@@ -42,6 +45,7 @@
     "modbus": {
       "kind": "Operator screen over Modbus TCP",
       "name": "Operator screen over Modbus",
+      "verdict": "Every Modbus read got an answer while the line ran.",
       "rows": [
         { "category": "Reads while the line ran, every 20 ms", "result": "541 reads in 12 s, 0 without an answer", "status": "passed", "date": "12 Dec" },
         { "category": "Upstream's Modbus tests on QNX", "result": "69 of 73 pass. The 4 failures are the same 2 tests in two folders, not QNX-specific by code reading", "status": "checked", "date": "12 Dec" }
@@ -52,6 +56,7 @@
     "access": {
       "kind": "Permissions board",
       "name": "Process permissions",
+      "verdict": "A process started like the runtime was refused priority 100 and root.",
       "rows": [
         { "category": "Privilege check, a process started like the runtime", "result": "13 of 13 as expected: priorities 48, 98 and 99 allowed, priority 100 and setuid(0) refused", "status": "passed", "date": "12 Dec" },
         { "category": "Enforced QNX security policy, on a second image", "result": "Demo run passed 16 of 16 checks under the policy", "status": "passed", "date": "12 Dec" }
@@ -62,6 +67,7 @@
     "trace": {
       "kind": "Chart recorder, kernel trace",
       "name": "Kernel trace of one termination",
+      "verdict": "QNX's own kernel trace shows the outputs safe 0.179 ms after the termination.",
       "rows": [
         { "category": "One termination, recorded by QNX's instrumented kernel", "result": "Outputs safe 0.179 ms after the runtime was terminated", "status": "recorded", "date": "12 Dec" },
         { "category": "Priority inheritance in the same trace", "result": "All 318 of the runtime's I/O messages in two traced runs were served at the sender's priority, 98", "status": "recorded", "date": "12 Dec" }
@@ -72,6 +78,7 @@
     "soak": {
       "kind": "Production board, soak test",
       "name": "Soak test board",
+      "verdict": "No termination has failed so far. One finding from 13 Dec is still open: late scans.",
       "rows": [
         { "category": "Terminations, one every 5 minutes", "result": "141 of 141 passed, 12 h into the run", "status": "interim", "date": "13 Dec" },
         { "category": "Outputs safe after each termination", "result": "0.120 to 0.762 ms, median 0.141 ms", "status": "interim", "date": "13 Dec" },
@@ -95,6 +102,7 @@
     "check_category": "Every output checked at every scan on QNX",
     "check_status": "passed",
     "check_date": "8 Dec",
+    "verdict": "Its outputs on QNX matched the expected values at every scan.",
     "records": ["thirdparty"],
     "action": "github"
   },

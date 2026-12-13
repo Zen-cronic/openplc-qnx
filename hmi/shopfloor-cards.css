@@ -162,3 +162,8 @@
   #record header span { max-width: 100%; text-align: left; }
   .paper th { white-space: normal; min-width: 5em; }
 }
+
+/* A one-line verdict under each card's name, and one sentence above the overview's counts */
+#card header .verdict { grid-column: 1 / -1; margin-top: calc(10 * var(--u)); font: 400 max(var(--min-text), 25 * var(--u))/1.35 var(--f-text); color: var(--ink); }
+#card .watch { padding: calc(14 * var(--u)) calc(16 * var(--u)); margin-top: calc(6 * var(--u)); border: 1px solid var(--rule-strong); font-size: max(var(--min-text), 24 * var(--u)); }
+#overview .overview-line { padding-top: calc(18 * var(--u)); font-size: max(var(--min-text), 26 * var(--u)); max-width: calc(1200 * var(--u)); }

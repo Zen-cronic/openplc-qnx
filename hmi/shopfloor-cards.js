@@ -47,7 +47,7 @@ function machineItem(machine, item, shared) {
   if (drawn) floor.push(drawn);
   if (trend) floor.push('The machine stands still. Its lamps show the outputs.');
   return {
-    name, kind: item.kind, records: shared.records, action: shared.action, machine,
+    name, kind: item.kind, verdict: shared.verdict, records: shared.records, action: shared.action, machine,
     rows: [
       { category: 'Program', result: `"${program}" by ${author}, ${licence} licence` },
       { category: shared.check_category, result: item.check, status: shared.check_status, date: shared.check_date },
@@ -107,7 +107,9 @@ function overviewContent(dialog, data, items, choose) {
     figure.append(value, el('span', count.label), tagFor(count, data.pills));
     counts.append(figure);
   }
-  dialog.append(bar, counts);
+  dialog.append(bar);
+  if (data.overview_line) dialog.append(el('p', data.overview_line, 'overview-line'));
+  dialog.append(counts);
   const severity = ['finding', 'interim', 'passed', 'checked', 'recorded'];
   for (const group of data.groups) {
     const grid = el('div', '', 'items');
@@ -265,7 +267,13 @@ export async function createCards({ root, scene, tags, setView, stopTour, time, 
   const heading = el('h2'), close = button('Close', 'control'), closer = button('', 'control');
   heading.id = 'card-name'; heading.tabIndex = -1;
   close.id = 'card-close'; closer.id = 'card-view';
-  let selected = null, refresh, moving = false;
+  let selected = null, refresh, moving = false, watch = null;
+  const word = id => root.ownerDocument.getElementById(id)?.textContent.trim() || '';
+  function watchLine() {
+    if (!watch) return;
+    const text = `Watch the belt: ${[word('status-word'), word('status-line')].filter(Boolean).map(t => /[.!?]$/.test(t) ? t : `${t}.`).join(' ')}`;
+    if (watch.textContent !== text) watch.textContent = text;
+  }
   new ResizeObserver(() => refresh?.resize()).observe(card);
   const viewLabel = () => { closer.textContent = scene.view === selected ? 'Whole floor' : 'Zoom in'; };
   closer.addEventListener('click', () => setView(scene.view === selected ? 'floor' : selected));
@@ -293,6 +301,7 @@ export async function createCards({ root, scene, tags, setView, stopTour, time, 
     heading.textContent = item.name;
     const header = el('header');
     header.append(el('p', item.kind, 'kind'), heading, close);
+    if (item.verdict) header.append(el('p', item.verdict, 'verdict'));
     // Header and actions stay put. Only the body scrolls, so a long card never
     // turns the whole sheet into a scroller over the canvas.
     const body = el('div', '', 'card-body');
@@ -303,6 +312,8 @@ export async function createCards({ root, scene, tags, setView, stopTour, time, 
       if (row.status) result.append(tagFor(row, data.pills));
       body.append(result);
     }
+    // Conveyor 1 says what to watch, in the operator screen's own words for its state.
+    if (id === 'line') { watch = el('p', '', 'watch'); body.prepend(watch); watchLine(); } else watch = null;
     refresh = item.machine && outputs(item.machine, body);
     refresh?.update(time());
     for (const key of item.records || []) {
@@ -353,6 +364,7 @@ export async function createCards({ root, scene, tags, setView, stopTour, time, 
     update(t) {
       if (!selected) return;
       refresh?.update(t);
+      watchLine();
       if (moving) { marker.position(); moving = !scene.settled; }
     },
   };
