@@ -31,7 +31,7 @@ It also runs other people's programs: 10 OpenPLC projects published on GitHub, 7
 
 The upstream pull requests and issues are listed in the README, under [Upstream contributions](../README.md#upstream-contributions), with the details in [UPSTREAM.md](../UPSTREAM.md).
 
-Not ported yet: OpenPLC's web server and its upload page. A program gets onto the target this way instead: make it in the OpenPLC Editor, compile it on the host for QNX (`qnx/build-program.sh`), and load it into the running runtime with `qnx/load-program.sh`, which stops the runtime, swaps the program and starts it again in the same process ([F5](../FACTS.md#the-line), [F16](../FACTS.md#the-port)). START and STOP go through `plcctl`. OpenPLC's Python plugins do run: its Modbus TCP server is on with `MODBUS=1` ([F27](../FACTS.md#the-port)). The full list of what's simulated or missing is under [What we'll tell you before you find it](../README.md#what-well-tell-you-before-you-find-it).
+Not ported yet: OpenPLC's web server and its upload page. A program gets onto the target this way instead: make it in the OpenPLC Editor, compile it on the host for QNX (`qnx/build-program.sh`), and load it into the running runtime with `qnx/load-program.sh`, which stops the runtime, swaps the program and starts it again in the same process ([F5](../FACTS.md#the-line), [F16](../FACTS.md#the-port)). START and STOP go through `plcctl`. OpenPLC's Python plugins do run: its Modbus TCP server is on with `MODBUS=1` ([F27](../FACTS.md#the-port)). The full list of what's simulated or missing is under [Known limits](../README.md#known-limits).
 
 ## The demo, beat by beat
 

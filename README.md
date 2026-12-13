@@ -75,7 +75,7 @@ KEEP=1 qnx/demo-sim.sh        # the four steps, ends with ALL BEATS PASS
 
 The operator screen is then at `http://<target-ip>:8080/`. For the Raspberry Pi 5 bench rig, see [docs/raspberry-pi.md](docs/raspberry-pi.md).
 
-## What we'll tell you before you find it
+## Known limits
 
 - **The conveyor is simulated, and stays simulated on the Pi.** On the Pi 5 bench rig the motor light, the gate servo and two break-beams are real. The belt, encoder and boxes stay simulated. The bench backend builds but hasn't run on a Pi yet. It has run on the VM, against my own stand-in for QNX's `rpi_gpio` (`qnx/tools/fake_rpi_gpio.c`). Guesses about `rpi_gpio` are marked `[unverified]` in `plant/pi_io.c`.
 - **On the bench, "gate closed" means the closed pulse was sent.** The servo has no position feedback.
