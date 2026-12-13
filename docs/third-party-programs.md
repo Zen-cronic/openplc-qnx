@@ -1,8 +1,8 @@
 # Other people's OpenPLC programs on the QNX port
 
-Ten programs that other people wrote and published for OpenPLC, run on this port in a QNX 8.0 virtual machine. All ten ran with the program unchanged, and every checked output was right at every scan. Three projects compiled exactly as published; the other seven needed a change to their project settings.
+This page documents how I tested Latcho against ten public OpenPLC programs written by other people, in a QNX 8.0 virtual machine. All ten ran with their program logic unchanged, and every checked output was right at every scan (one pass of the program). Below are the full results, how I checked them, how I picked the ten projects and the limits of the test.
 
-Full output: [docs/evidence/third-party-programs-2026-12-08.txt](evidence/third-party-programs-2026-12-08.txt). Run it again with `third-party/run.sh` (about 15 minutes; needs the QNX SDP, a target and the OpenPLC Editor, as in the README).
+Three projects compiled exactly as published, and the other seven needed a change to their project settings (not their program source). The full log is in [docs/evidence/third-party-programs-2026-12-08.txt](evidence/third-party-programs-2026-12-08.txt). You can rerun the suite with `third-party/run.sh` (about 15 minutes; requires the QNX SDP, a target and the OpenPLC Editor, as in the README).
 
 ## Results
 
@@ -19,56 +19,56 @@ Full output: [docs/evidence/third-party-programs-2026-12-08.txt](evidence/third-
 | [conveyor](https://github.com/Gattex11/IndustrialFactorySimulator/tree/93bf4581c3a0ee13c663aaa059ab499d9ad122c1/plc/programs/02_start_warning/editor_project) | Gattex11, MIT | structured text, 36 lines | Conveyor with a 3 s start warning | as published | right, 5 x 500 |
 | [tank](https://github.com/mhlucyber/ot-ics-modbus-lab/tree/d6bdd5084fff1cd7d0c22c3d170a92dcf85b7d52/openPLC_DEMO1) | MH.Lu, MIT | structured text, 18 lines | Tank pump, on at 150 and off at 100 | as published | right, 2 x 110 |
 
-The last column is outputs x scans compared: 40 outputs and 192,115 values in all. Most of those values repeat the scan before, because outputs change rarely; the evidence file says at how many scans they changed.
+Structured text is a text-based PLC programming language alongside ladder logic. The last column reports outputs x scans compared: 40 outputs and 192,115 values in total. Most values repeat the previous scan because outputs change infrequently; the evidence file lists how many scans had changes.
 
-**Project** says what it took to compile the project with OpenPLC Editor v4.4.0 for the "OpenPLC Runtime v4" target. The program itself, everything in `pous/`, was never changed: `run.sh` compares it with the published files after the build.
+The **Project** column shows what it took to compile each project with OpenPLC Editor v4.4.0 for the "OpenPLC Runtime v4" target. I never modified any program source inside `pous/` (the folder holding the PLC program units), and `run.sh` verifies those files against the published copies after the build:
 
-- **As published** (3): the project folder compiled as it was.
-- **I/O declared** (6): the Editor refuses an address with nothing behind it. These projects were made for another board or the Editor's simulator, or declare only part of their I/O. `third-party/adapt.py` adds one settings file, a placeholder Modbus device that lists the addresses. This repo's own ladder projects declare theirs the same way.
-- **Repeated globals removed** (1): the sorting project declares its addresses twice, as global variables and again in the program, and Editor v4.4.0 refuses that ("Duplicate address"). `adapt.py` removes the ten global copies, which the program doesn't use.
+- **As published** (3): the project folder compiled without changes.
+- **I/O declared** (6): the Editor rejects any I/O address that has no device backing it. These projects targeted another board or the Editor's simulator, or declared only part of their I/O. `third-party/adapt.py` adds one settings file defining a placeholder Modbus device with those addresses, matching how this repository's own ladder projects declare I/O.
+- **Repeated globals removed** (1): the sorting project declares its addresses twice (as global variables and again inside the program), which Editor v4.4.0 rejects as "Duplicate address". `adapt.py` removes the ten unused global copies.
 
-None of the seven refusals has to do with QNX: they come from the Editor, before any QNX tool runs.
+All seven rejections come from the OpenPLC Editor before any QNX tool runs; none is caused by QNX.
 
 ## How the check works
 
-1. The expected outputs were worked out by reading the source and committed (`67ca4d6`) before any program was run. They have not been edited since. For the ladder programs that means from the drawing's own contacts, coils and wires, not from the code the Editor generates. They are in `third-party/cases/`, one file per program, with the reasons.
-2. A small test plugin (`third-party/trace_plugin.c`, separate from the line's plugin) sets the inputs before a given scan and records the outputs after every scan.
-3. `third-party/check.py` compares every output at every scan, with no tolerance. OpenPLC gives scan n the time n x 20 ms, so a 10 s timer has to end in one exact scan. It also refuses an expectation file that leaves out an address the program sets.
-4. All ten are loaded one after another into the same `plc_main` process.
-5. The same programs and inputs run on this laptop's Linux build of the same runtime, as a second look at behaviour. No timing is compared.
+1. **Expected outputs committed before running.** I worked out every expected output by reading each program's source and committed them (`67ca4d6`) before running a single program, and I have not edited them since. For ladder programs, I traced the drawing's contacts, coils and wires directly rather than reading compiler output. All expectation files and explanations live in `third-party/cases/`.
+2. **Exact per-scan recording.** A dedicated test plugin (`third-party/trace_plugin.c`, separate from the conveyor plugin) injects inputs before specific scans and records every output after every scan.
+3. **Zero-tolerance verification.** `third-party/check.py` compares every output at every scan with no tolerance. OpenPLC gives scan n the timestamp n x 20 ms, so a 10 s timer must expire on one exact scan. The checker also rejects any expectation file that omits an output address the program writes.
+4. **Sequential loads in one process.** All ten programs load one after another into the same `plc_main` process.
+5. **Cross-check on Linux.** I ran the same programs and input sequences on my laptop's Linux build of the same runtime as a second check on logic behavior. No timing is compared.
 
-**Can the check fail?** Two copies with one fault each go through the same steps: the conveyor's 3 s warning made one scan longer, and one contact in the garage door's "up" rung no longer negated. The check failed both, the conveyor at exactly the one scan where it differs (4 wrong values of 2,500).
+**Can the check fail?** To verify the checker catches real bugs, I ran two modified copies with one injected fault each: making the conveyor's 3 s warning one scan longer, and removing the negation on one contact in the garage door's "up" rung. The checker failed both, catching the conveyor fault on the exact scan where it differed (4 wrong values of 2,500).
 
 ## How the programs were chosen
 
-This rule was written on 2026-12-08, after listing repositories and file names and before reading, compiling or running any of the programs.
+I wrote these selection rules on 2026-12-08 after listing repository and file names, and before reading, compiling or running any program.
 
-1. **Where I looked.** Public GitHub repositories found on 2026-12-08 with the repository and code searches listed in `third-party/searches.txt`. GitHub returns at most the first results of each search, so this is a wide sample, not every repository.
-2. **Format.** The repository holds at least one project in the OpenPLC Editor v4 format: a folder with `project.json` and `pous/`. The Editor's command line opens these as they are, so nothing has to be converted by me.
-3. **Licence.** GitHub recognises an open licence for the repository, and the licence file is in the tree.
-4. **Who wrote it.** Not me, not the OpenPLC project (or a fork of its editor or runtime), and not another entry in this hackathon. Benchmark sets, generated datasets and another tool's test fixtures are left out: they were written to test a tool, not to run something.
-5. **What it is.** A project passes the screen when
-   - its program has at least one located input (`%I`) and one located output (`%Q`), so a test can drive it and read it;
-   - it has no C, C++ or Python blocks: those would run someone else's native code on the target, not a PLC program;
-   - its names, comments or README say what machine or process it controls (single-instruction exercises and syntax tests don't count);
-   - it is small enough to work out every output by hand: at most 150 lines of structured text, or at most 20 rungs.
-6. **One per author.** If several of an author's projects pass, the one with the largest program source.
-7. **Which ones.** Five graphical (ladder or FBD) and five textual, each group in alphabetical order of `owner/repository`. If a group has fewer than five, the other fills up.
-8. **No swaps.** Once chosen, a program stays in the table whatever happens to it.
+1. **Where I looked.** Public GitHub repositories found on 2026-12-08 using the repository and code searches saved in `third-party/searches.txt`. GitHub caps returned search results, so this is a broad sample rather than every repository on GitHub.
+2. **Format.** The repository contains at least one OpenPLC Editor v4 project (a folder with `project.json` and `pous/`), which the Editor CLI opens directly with no manual conversion.
+3. **Licence.** GitHub recognises an open-source licence for the repository and the licence file is in the repository tree.
+4. **Who wrote it.** Not written by me, not by the OpenPLC project (or a fork of its editor or runtime), and not another hackathon entry. Benchmark sets, generated datasets and test fixtures are excluded because they test tools rather than control a machine.
+5. **What it is.** A project qualifies when:
+   - its program has at least one located input (`%I`, a hardware-mapped input address) and one located output (`%Q`), so the test can drive and read it;
+   - it contains no C, C++ or Python blocks (those would run native code rather than a PLC program);
+   - its names, comments or README describe a real machine or process (single-instruction exercises and syntax tests are excluded);
+   - it is small enough for me to trace every output by hand: at most 150 lines of structured text, or at most 20 rungs.
+6. **One per author.** If an author has multiple qualifying projects, I take the one with the largest program source.
+7. **Mix and ordering.** Five graphical (ladder or FBD, function block diagram) and five textual, ordered alphabetically by `owner/repository`. If one group has fewer than five, the other fills the remaining slots.
+8. **No swaps.** Once selected, a project stays in the table regardless of outcome.
 
-**One change to the rule**, made the same afternoon after counting each project's `%I`, `%Q` and `%M` addresses, and before reading the programs' logic or compiling any of them. In point 5, an input may also be a memory address (`%M`) that the program reads and never writes: programs run from a Modbus screen take their commands there, and without this only a few textual projects would pass. Everything else stayed as written.
+**One change to the rule.** That same afternoon, after counting each project's `%I`, `%Q` and `%M` (internal memory) addresses and before reading any program logic or compiling anything, I updated point 5 so an input may also be a `%M` address that the program reads and never writes. Programs driven by a Modbus screen take commands through `%M` addresses, and without that rule change few textual projects would qualify. Every other rule stayed unchanged.
 
-**What came out.** 36 licensed repositories had an Editor v4 project. Seven fall under point 4 (the OpenPLC project, forks, benchmark sets, fixtures), 19 fail point 5, and ten pass, which is also the limit of ten in point 7: seven ladder and three structured text. So every project that passed was tested. [third-party/screened.tsv](../third-party/screened.tsv) lists all 36 with the reason for each.
+**What came out.** 36 licensed repositories contained an Editor v4 project. Seven fell under point 4 (OpenPLC itself, forks, benchmark sets or fixtures), 19 failed point 5, and ten passed, matching the ten-program cap in point 7 (seven ladder and three structured text). Every qualifying project was tested. [third-party/screened.tsv](../third-party/screened.tsv) lists all 36 with the reason for each decision.
 
 ## Limits
 
-- **Small programs.** The rule asks for programs whose every output can be worked out by hand: 2 to 18 rungs, or 18 to 36 lines. Larger ones (the search found 134 rungs, and 153 and 172 lines) were not tried.
-- **Simulated inputs.** The test sets OpenPLC's input image directly. Several of these projects talk Modbus to their machine or screen, and those plugins are not part of this port. No field device, camera or screen was connected.
-- **One input sequence per program.** Each sequence was written to change every output and to try the interlocks and timers, but it is not every possible sequence. The motor startup program has no stop, so its two motors are only seen turning on.
-- **The centrifuge's simulated speed** is stored at an input address, which OpenPLC doesn't copy back out, so only its status output is checked. Its setpoint's initial value (1200) is at an input address too, and OpenPLC takes inputs from the field from the first scan, so the test sets 1200 itself.
-- **The traffic light's night switch** is declared, but no rung reads it. The check confirms that it changes nothing.
-- **x86_64 in a virtual machine.** Nothing here has run on the Raspberry Pi.
+- **Small programs.** Because I traced every expected output by hand, tested programs range from 2 to 18 rungs or 18 to 36 lines. Larger programs found in the search (134 rungs, and 153 and 172 lines) were not tried.
+- **Simulated inputs.** The test plugin writes OpenPLC's input image directly. Several projects talk Modbus to a machine or screen, and those external plugins are not part of this port. No field device, camera or screen was connected.
+- **One input sequence per program.** Each test sequence toggles every output and exercises interlocks and timers, but does not exhaust every possible input path. The motor startup program has no stop input, so its two motors are only observed turning on.
+- **Centrifuge input addresses.** The centrifuge program stores its simulated speed at an input address that OpenPLC does not copy back out, so only its status output is checked. Its setpoint initial value (1200) also sits at an input address; because OpenPLC reads inputs from the field from the initial scan, the test supplies 1200 itself.
+- **Traffic light unused switch.** The traffic light declares a night switch that no rung reads; the test confirms toggling it changes nothing.
+- **Virtual machine only.** All runs used `x86_64` in a QEMU virtual machine; none of these programs has run on the Raspberry Pi yet.
 
 ## Attribution
 
-The programs belong to their authors. They are fetched from GitHub at the commits in [third-party/programs.tsv](../third-party/programs.tsv) with their licence files, into a folder outside this repo, and are not redistributed here. The `jwplc-sim` repository is GPL-3.0; its `REUSE.toml` puts the course folder this program comes from under MIT.
+All ten programs belong to their respective authors. The test script fetches them from GitHub at the pinned commits in [third-party/programs.tsv](../third-party/programs.tsv) along with their licence files into a folder outside this repository, and none is redistributed here. The `jwplc-sim` repository is GPL-3.0, and its `REUSE.toml` licences the course folder containing this program under MIT.

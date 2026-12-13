@@ -1,11 +1,11 @@
 # Facts behind every number
 
-Every number and claim in the README, the operator screen (`hmi/`) and the demo film, with where it comes from and how to get it again.
+This ledger backs every number and claim in the README, the operator screen (`hmi/`) and the demo video. For each F-number, you get the measured value, the command and evidence log that produced it, and whether it ran in simulation or on hardware.
 
-- **Sim** means the simulated conveyor (`plant/lineplant.c`) on a QNX 8.0 QEMU virtual machine (x86_64, 2 CPUs) on my laptop.
-- **HW** means the Raspberry Pi 5 bench rig: QNX 8.0 on the Pi, with the motor light (an LED standing in for the belt motor), the gate servo and both break-beams real, and the belt, its motor, the encoder and the boxes simulated on the Pi. There is no physical belt. **Nothing here is HW yet.** Every Sim number gets measured again on the Pi, and this file will say which is which.
-- Times are US Eastern. Measured 2026-12-02 unless the row says otherwise.
-- QNX SDP 8.0.6 (GCC 12.2.0). Target: `QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`.
+- **Sim** means the simulated conveyor (`plant/lineplant.c`) running in a QNX 8.0 QEMU virtual machine (`x86_64`, 2 CPUs) on my laptop.
+- **HW** means the Raspberry Pi 5 bench rig: QNX 8.0 on the Pi, where the motor light (an LED standing in for the belt motor), the gate servo and both break-beams are real, while the belt, its motor, the encoder and the boxes stay simulated on the Pi. There is no physical belt, and **nothing here is HW yet**. Every Sim measurement will be rerun on the Pi and marked accordingly.
+- All times are US Eastern, measured on 2026-12-02 unless a row says otherwise.
+- Build toolchain: QNX SDP 8.0.6 (GCC 12.2.0). Target: `QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`.
 
 ## The line
 
@@ -36,14 +36,14 @@ Every number and claim in the README, the operator screen (`hmi/`) and the demo 
 
 ## Timing on QEMU
 
-Every Sim time here comes from QNX 8.0 in a QEMU/KVM virtual machine (2 virtual CPUs) on my laptop (16 cores). The laptop's own load leaks into the guest's timing. That comes from the test bench: the VM's CPUs are threads on the laptop, and the laptop's scheduler decides when they run.
+Laptop host load shifts the guest's timings because every Sim measurement runs in a QNX 8.0 QEMU/KVM virtual machine (2 virtual CPUs) on my 16-core laptop. Each virtual CPU is a host thread scheduled by the laptop's operating system.
 
-- **Host quiet**, 2026-12-04 13:22: kill -9 to the safe latch 0.099 to 0.155 ms over 15 terminations ([docs/evidence/close-path-set-host-quiet-2026-12-04.txt](docs/evidence/close-path-set-host-quiet-2026-12-04.txt), load average 0.18 before the run).
-- **Headless Chrome capturing the operator screen on the laptop**, 13:00 to 13:05: 0.096 to 0.221 ms over 6 terminations ([docs/evidence/close-path-host-busy-2026-12-04.txt](docs/evidence/close-path-host-busy-2026-12-04.txt)). These were gallery runs, kept so that every recorded termination is counted.
-- **Every laptop core busy** (16 `yes > /dev/null`), 13:26: 0.120 to 3.610 ms over 15 terminations ([docs/evidence/close-path-set-host-busy-2026-12-04.txt](docs/evidence/close-path-set-host-busy-2026-12-04.txt), load average 16.9 at the end). The 10 terminations with every CPU of the VM busy stayed at 0.120 to 0.175 ms; the 5 with the VM idle took 0.200 to 3.610 ms. The supervisor's path (F3a) took 3.410 ms once in the same set.
-- My reading, not tested: the laptop takes an idle virtual CPU off its core and wakes it late, and a busy one keeps running. F10a's idle scan run shows the same pattern.
-- **Updated 2026-12-04 15:50, tested: idle VM CPUs make the latch slower.** A termination after linekill has slept in 0.1 ms steps for a while reads about 0.1 ms later than one made at once: gate closed after a 1.5 s poll, median 0.270 ms over 8, against 0.129 ms killed at once. That is what `linekill -g` does while it waits for the gate, so terminations with the gate out read slower (median 0.219 ms over 54, F3). With a priority-1 spinner keeping both VM CPUs busy, the gate-out terminations fell to a median 0.156 ms (10), against 0.131 ms with the gate closed. It is not lineplant: an instrumented build showed its close handler never waiting for the plant's lock, and taking the tick's logging out changed nothing ([docs/evidence/gate-open-latch-2026-12-04.txt](docs/evidence/gate-open-latch-2026-12-04.txt)). Still my reading: why an idle virtual CPU is slow to wake (the laptop descheduling it is the likely part). The Pi has no host under it; measure P9 there with the gate out and with it home.
-- So F3, F3a and F3b quote every recorded run, slow ones included, and a median. A headline bound is never one that a recorded run exceeds. The Pi has no host under it; its own number is P9.
+- **Host quiet (2026-12-04 13:22):** `kill -9` to the safe latch took 0.099 to 0.155 ms over 15 terminations ([docs/evidence/close-path-set-host-quiet-2026-12-04.txt](docs/evidence/close-path-set-host-quiet-2026-12-04.txt), host load average 0.18 before the run).
+- **Headless Chrome capturing the operator screen on the laptop (13:00 to 13:05):** 0.096 to 0.221 ms over 6 terminations ([docs/evidence/close-path-host-busy-2026-12-04.txt](docs/evidence/close-path-host-busy-2026-12-04.txt)). I kept these gallery runs in the total so every recorded termination counts.
+- **Every laptop core busy (16 `yes > /dev/null`, 13:26):** 0.120 to 3.610 ms over 15 terminations ([docs/evidence/close-path-set-host-busy-2026-12-04.txt](docs/evidence/close-path-set-host-busy-2026-12-04.txt), load average 16.9 at the end). The 10 terminations with every VM CPU busy stayed at 0.120 to 0.175 ms, while the 5 with the VM idle took 0.200 to 3.610 ms. The supervisor's backup path (F3a) took 3.410 ms once in the same set.
+- **Likely cause (untested):** my reading is that the laptop deschedules an idle virtual CPU and wakes it late, while a busy virtual CPU stays on a core. The idle scan run in F10a shows the same spread.
+- **Tested on 2026-12-04 15:50: idle VM CPUs slow the latch.** Terminating after `linekill` has polled in 0.1 ms sleep steps reads about 0.1 ms slower than terminating immediately: with the gate closed after a 1.5 s poll, the median was 0.270 ms over 8 runs versus 0.129 ms when terminated at once. Because `linekill -g` polls while waiting for the gate to open, gate-out terminations read slower (median 0.219 ms over 54, F3). Running a priority-1 spinner to keep both VM CPUs busy brought gate-out terminations down to a median 0.156 ms (10 runs), versus 0.131 ms with the gate closed. An instrumented build ruled out `lineplant`: its close handler never waited on the plant lock, and removing tick logging changed nothing ([docs/evidence/gate-open-latch-2026-12-04.txt](docs/evidence/gate-open-latch-2026-12-04.txt)). Why an idle virtual CPU wakes slowly is still my reading (host descheduling). The Pi has no host underneath it, so I will measure P9 there with the gate both open and closed.
+- **Reporting rule:** F3, F3a and F3b include every recorded run, slow outliers included, alongside the median, and no headline number hides a slower recorded run. The Pi's hardware measurement is P9.
 
 ## The port
 
@@ -75,7 +75,7 @@ Every Sim time here comes from QNX 8.0 in a QEMU/KVM virtual machine (2 virtual 
 
 ## On the Raspberry Pi 5
 
-Placeholders for the bench rig (`plant = bench`; [docs/raspberry-pi.md](docs/raspberry-pi.md)). Each row gets its value from the run named in "How to get it" on the Pi; until then the value is `[HW pending]` and nothing here may be quoted. The Sim rows above are measured again on the Pi and marked HW when they are. Rows that measure the simulated belt say so: the belt runs on the Pi, but it is still the simulation. P3 to P5 and P7 measured a physical belt (encoder counts per turn, mm per count and belt speed, encoder edges at full speed, the paddle's swing time onto the belt) and were dropped on 2026-12-04 with the conveyor build; the IDs are not reused.
+These rows are placeholders for the Raspberry Pi 5 bench rig (`plant = bench`; [docs/raspberry-pi.md](docs/raspberry-pi.md)). Until I run the command in "How to get it" on the Pi, every row stays `[HW pending]` and cannot be quoted as a result. When I rerun the Sim rows above on the Pi, I will mark them HW; rows that measure the simulated belt running on the Pi say so explicitly. IDs P3 to P5 and P7 measured a physical belt (encoder counts per turn, mm per count and belt speed, encoder edges at full speed, paddle swing time) and were retired on 2026-12-04 when I dropped the physical conveyor build; those IDs are not reused.
 
 | ID | Claim, as worded | Value | How to get it | Sim/HW |
 |---|---|---|---|---|
@@ -93,21 +93,23 @@ Placeholders for the bench rig (`plant = bench`; [docs/raspberry-pi.md](docs/ras
 
 ## Runs that failed
 
-Every evidence file is kept as it was run. One run failed a check.
+I keep every evidence file as it ran, including failures. One run failed a check:
 
-- **2026-12-03, [docs/evidence/close-path.txt](docs/evidence/close-path.txt), default run 3 of 5:** `FAIL  runtime restarted, outputs held until Start`, then `SOME BEATS FAILED`. The state it logged has `belt.running: false` and `plc.state: RUNNING` but `supervisor.state: RESTARTING`, 41 ms after the restarted runtime reported RUNNING. So the belt was held, and the supervisor's state was wrong.
-  - *Why:* the run's event list has "Outputs held safe until Start." 1 ms after the close, before the supervisor's own "Runtime stopped (signal 9)". That message comes from the supervisor's watchdog, which runs every 5 ms: it had ticked between lineplant's close and the supervisor's `waitpid()`, and set the flag that says the hold was announced. The supervisor did not clear that flag when it restarted the runtime, so after the restart it never announced the hold again and stayed `RESTARTING` until Start. The check also read the state only once.
-  - *Fixed:* `linesup` clears the flag at every restart (`supervisor/linesup.c:246`), and demo-sim and demo-pi wait for the held state with a time limit instead of reading it once. Not reproduced on the old build; the diagnosis is from that run's events and the code at the time.
-  - *Run again:* 2026-12-04, [docs/evidence/close-path-2026-12-04.txt](docs/evidence/close-path-2026-12-04.txt): 7 of 7 demo runs pass, each held after the restart and still stopped 1 s later.
+- **2026-12-03, [docs/evidence/close-path.txt](docs/evidence/close-path.txt), default run 3 of 5:** failed with `FAIL  runtime restarted, outputs held until Start` and `SOME BEATS FAILED`. Logged state 41 ms after the restarted runtime reported `RUNNING` showed `belt.running: false` and `plc.state: RUNNING`, but `supervisor.state: RESTARTING`. The belt was held stopped, yet the supervisor's reported state was wrong.
+  - *Why:* the event log showed "Outputs held safe until Start." 1 ms after the close, before the supervisor's own "Runtime stopped (signal 9)". The supervisor's 5 ms watchdog had ticked between `lineplant`'s close and the supervisor's `waitpid()`, setting the flag that marks the hold as already announced. Because the supervisor did not clear that flag on restart, it never announced the hold again and stayed in `RESTARTING` until Start. The demo check also polled state only once.
+  - *Fix:* `linesup` now clears that flag on every restart (`supervisor/linesup.c:246`), and `demo-sim` and `demo-pi` poll for the held state up to a timeout instead of reading once. I did not reproduce the race on the old build; this diagnosis comes from that run's event timestamps and the code at the time.
+  - *Rerun:* on 2026-12-04 ([docs/evidence/close-path-2026-12-04.txt](docs/evidence/close-path-2026-12-04.txt)), 7 of 7 demo runs passed, each held after restart and still stopped 1 s later.
 
 ## What "safe" means here
 
-A software latch in the line's shared memory block (`include/line.h:229`, `line_force_safe`). lineplant sets it when the runtime's `/dev/plc` connection closes (F22); the supervisor sets it when `waitpid()` reports the runtime gone or its scan stalls (F3a). Setting it also clears the motor and gate output values in the block, and that moment is what F3 times. While the latch is set, lineplant's 1 ms tick keeps the motor off and the gate closed (`plant/lineplant.c:290-294`); in simulation that tick is when the belt stops (F3b). On the Pi bench rig (`plant = bench`), the close handler also writes the pins itself before it returns: the motor light off and the servo's closed pulse width (`plant/lineplant.c:415-422`, `plant/pi_io.c:331-341`); the servo then needs its swing time to get there, and nothing reads its position back, so on the bench "closed" is the commanded pulse, not a sensed position (P9 to P11, HW pending). That is all it is. It is not a safety function: it is not certified and nothing checks it independently. The block is mode 0600, the runtime no longer maps it (F21), and `plc_main` runs as its own user (F25), so the operating system refuses it the block: it can reach the outputs only through `/dev/plc`, where lineplant decides. On a real machine, an emergency stop and guarding stay in hardware.
+Here, "safe" is a software latch (`line_force_safe` at `include/line.h:229`) inside the line's shared memory block, not a certified safety function. `lineplant` sets the latch when the runtime's `/dev/plc` connection closes (F22), and the supervisor sets it as a backup when `waitpid()` reports the runtime gone or its scan stalls (F3a). Setting the latch clears the motor and gate outputs in the block, which is the exact event F3 times. While the latch stays set, `lineplant`'s 1 ms tick keeps the motor off and the gate closed (`plant/lineplant.c:290-294`), stopping the simulated belt on that tick (F3b). On the Pi bench rig (`plant = bench`), the close handler also writes the pins before returning: motor light off and the servo's closed pulse width (`plant/lineplant.c:415-422`, `plant/pi_io.c:331-341`). Because the servo needs mechanical swing time and has no position feedback, "closed" on the bench means the closed pulse was sent, not a sensed arm position (P9 to P11, HW pending).
+
+The shared memory block is mode `0600`, `plc_main` does not map it (F21), and `plc_main` runs as its own user (F25), so QNX blocks the runtime from touching the block directly; it can reach outputs only through `/dev/plc`, where `lineplant` enforces the latch. Nothing here is certified or independently verified. On a real machine, emergency stops and guarding stay in hardware.
 
 ## Never claimed
 
-- That this is safety-rated or certified, or a safety PLC.
-- Any speed comparison between QNX and another operating system. Every number here is this project's own, on this setup.
-- That the scan is driven by a QNX timer pulse. OpenPLC's own dispatcher times the scan with `clock_nanosleep`. Timer pulses drive the plant and the supervisor (F18, F19).
-- Adaptive partitioning (discontinued in QNX 8.0). A security policy on the Pi or the stock image: the secpol run (F29) is QEMU only, on its own image; the line's own limits elsewhere are procmgr abilities (F25, F26).
-- That anything has run on the Pi, or that there is a physical belt. On the Pi bench rig the belt is simulated.
+- That Latcho is safety-rated, certified, or a certified safety controller.
+- Any speed comparison between QNX and another operating system. Every measurement here is Latcho's own, on my setup.
+- That a QNX timer pulse drives OpenPLC's scan. OpenPLC's dispatcher times the scan with `clock_nanosleep`; QNX timer pulses drive the plant and the supervisor watchdog (F18, F19).
+- Adaptive partitioning (discontinued in QNX 8.0), or an enforced security policy on the Pi or stock image. The `secpol` run (F29) is QEMU-only on a dedicated image; elsewhere the runtime's limits come from `procmgr` abilities (F25, F26).
+- That anything has run on a Raspberry Pi, or that a physical belt exists. On the Pi bench rig, the belt stays simulated.
