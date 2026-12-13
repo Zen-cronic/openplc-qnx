@@ -136,7 +136,7 @@ To rehearse the bench path without a Pi: `DRY=1 PLANT=bench qnx/demo-pi.sh` buil
 
 ### Logic analyzer
 
-An 8-channel USB logic analyzer shows the pin edges on a trace, next to `linekill`'s printed time. **No capture software is installed on this machine yet.** PulseView and sigrok-cli need an install (on Ubuntu 24.04: `sudo apt install pulseview sigrok-cli sigrok-firmware-fx2lafw`), which needs my approval first. These analyzers are usually the fx2lafw kind sigrok supports; check that it shows up in `lsusb` when plugged in (not checked: it has not arrived).
+An 8-channel USB logic analyzer shows the pin edges on a trace, next to `linekill`'s printed time. The analyzer is here, and PulseView and sigrok-cli are installed (on Ubuntu 24.04: `sudo apt install pulseview sigrok-cli sigrok-firmware-fx2lafw`). **No pin-edge capture has been made yet**, because nothing has run on the Pi yet. These analyzers are usually the fx2lafw kind sigrok supports; check that it shows up in `lsusb` when plugged in.
 
 | Channel | Pin | What it shows |
 |---|---|---|
