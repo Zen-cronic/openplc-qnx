@@ -1,14 +1,219 @@
-// Floor view: the machines run by other people's OpenPLC programs. Units are millimetres, y is up.
+// Floor view: the front row of records and the machines run by other people's OpenPLC programs.
+// Units are millimetres, y is up.
 //
-// Each machine moves only from one program's replay (shopfloor-replay.js): the outputs that program set on QNX, scan by
+// Each program's machine moves from its replay (shopfloor-replay.js): the outputs that program set on QNX, scan by
 // scan, and the inputs its test gave it. A lamp is lit while its output is on, a belt moves while its motor output is on,
 // a pusher is out while its output is on, a button is down while the test holds it. The belt speed, the door's travel
 // time and the 150 ms a pusher takes are drawing choices: the programs only switch outputs on and off.
 import * as THREE from 'three';
+import { textTexture } from './plant3d-machine.js';
 import { block, rod, lathe, turned, cable, QUARTER } from './shopfloor-kit.js';
 
 const sub = (parent, x, z, ry = 0) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g); return g; };
 const on = v => v ? 'On' : 'Off';
+
+// The four records at the open front. One canvas per face, in the same fonts as the plates.
+const display = size => `700 ${size}px "Barlow Semi Condensed"`;
+const text = (size, weight = 400) => `${weight} ${size}px "B612"`;
+function face(parent, map, w, h, y, z) {
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
+  panel.position.set(0, y, z); parent.add(panel);
+  // Aim straight along the normal at the depth of this face. The scene offsets
+  // the projection to centre it in the space left of the card.
+  return { panel, look: { x: 0, y, z, d: w * 3.24, az: 0, el: 4 } };
+}
+
+// Telescoping legs, a keyboard shelf and a monitor on a short arm. The duct ends at the cabinet plinth.
+function operatorDesk(kit, T, G, record, texture, cab) {
+  const { put, M, foot } = kit;
+  for (const x of [-490, 490]) {
+    for (const z of [-255, 255]) foot(x, z, 38);
+    put(block(95, 54, 630), M.dark, x, 65, 0);
+    put(block(100, 530, 114), M.body, x, 355, -60);
+    put(block(76, 320, 86), M.frame, x, 780, -60);
+    put(block(110, 32, 560), M.dark, x, 924, -25);
+  }
+  put(block(960, 100, 70), M.body, 0, 862, -190);
+  put(block(1240, 52, 700, 8), M.sheet, 0, 966, 0);
+  put(block(1220, 18, 16), M.dark, 0, 955, 348);
+  put(block(530, 22, 190), M.dark, 0, 1003, 180);
+  for (let i = 0; i < 5; i++) put(block(484, 7, 22, 2), M.frame, 0, 1016, 116 + i * 32);
+  put(block(310, 22, 180), M.dark, 0, 1003, -186);
+  put(block(76, 390, 66), M.frame, 0, 1200, -216);
+  put(block(966, 670, 76, 9), M.dark, 0, 1410, -145);
+  const end = cab.z - G.position.z + 250, ductX = cab.x - G.position.x - 480;
+  // The long floor duct belongs to the row, outside the desk's selectable bounds.
+  kit.group(G.parent, G.position.x, 0, G.position.z, () => {
+    put(block(112, 36, -350 - end, 8), M.dark, ductX, 18, (end - 350) / 2);
+  });
+  put(cable([[90, 1240, -184], [80, 1010, -350], [-450, 905, -355], [-460, 430, -175], [ductX, 45, -270], [ductX, 22, -410]], 13), M.rubber);
+  kit.flush(G);
+
+  const { signals, start, steps, loop_ms, footer } = record;
+  // The record gives the line in the replay sentence, the connection in its name and the transport in its description.
+  const line = record.replay.match(/\b[A-Z]\w+ \d+\b/)?.[0];
+  const connection = record.name.split(' ').slice(-2).join(' ');
+  const transport = record.lines[0].match(/\b[A-Z]{3}\b/)?.[0];
+  const title = line && transport ? `${line} ${connection} ${transport}` : record.name;
+  const row = i => 100 + (i + 0.5) * 440 / signals.length;
+  const map = texture(960, 640, (g, w, h) => {
+    g.fillStyle = T.ink; g.fillRect(0, 0, w, h);
+    g.fillStyle = T.band; g.fillRect(0, 0, w, 100); g.fillRect(0, 540, w, 100);
+    g.textBaseline = 'middle'; g.fillStyle = T.onBand; g.font = display(60); g.fillText(title, 38, 50, w - 76);
+    g.font = text(51);
+    signals.forEach(([, label], i) => g.fillText(label, 126, row(i)));
+    g.font = text(48, 700); g.fillText(footer, 38, 590, w - 76);
+  });
+  const screen = face(G, map, 900, 600, 1410, -105);
+  // Resolve the sparse changes once. Seeking or stepping past a loop boundary uses the same clock as the machines.
+  let state = start;
+  const frames = [[0, start]];
+  for (const [ms, changes] of steps) { state = { ...state, ...changes }; frames.push([ms, state]); }
+  const g = map.image.getContext('2d');
+  let previous;
+  function update(t) {
+    const at = t % loop_ms, [, values] = frames.findLast(([ms]) => ms <= at);
+    if (values === previous) return false;
+    let changed = false;
+    signals.forEach(([key], i) => {
+      if (previous?.[key] === values[key]) return;
+      const y = row(i);
+      g.fillStyle = T.ink; g.fillRect(32, y - 34, 68, 68);
+      g.beginPath(); g.arc(66, y, 24, 0, 2 * Math.PI);
+      if (values[key] === 1) { g.fillStyle = T.lamp; g.fill(); }
+      g.strokeStyle = T.onBand; g.lineWidth = 4; g.stroke(); changed = true;
+    });
+    previous = values;
+    if (changed) map.needsUpdate = true;
+    return changed;
+  }
+  update(0);
+  return { ...screen, update, anchor: new THREE.Vector3(0, 1780, -145) };
+}
+
+// A bolted board between aluminium posts. The wider production board has a lower tie rail.
+function board(kit, G, map, width, height, y, tie = false) {
+  const { M, put, boltY, boltZ } = kit, top = y + height / 2 + 40;
+  for (const side of [-1, 1]) {
+    const x = side * (width / 2 - 72);
+    put(block(144, 36, 560), M.dark, x, 18, 0);
+    for (const z of [-225, 225]) boltY(x, 36, z, 12);
+    put(block(64, top - 36, 72), M.frame, x, (top + 36) / 2, -55);
+    put(block(70, 16, 78), M.dark, x, top, -55);
+    for (const edge of [-1, 1]) boltZ(x, y + edge * (height / 2 + 16), 22, 1, 9);
+  }
+  if (tie) put(block(width - 144, 50, 48), M.frame, 0, 300, -55);
+  put(block(width + 68, height + 68, 44), tie ? M.dark : M.body, 0, y, 0);
+  kit.flush(G);
+  return { ...face(G, map, width, height, y, 24), anchor: new THREE.Vector3(0, top + 40, 0) };
+}
+
+function accessBoard(kit, T, G, record, texture) {
+  const map = texture(1320, 930, (g, w, h) => {
+    g.fillStyle = T.panel; g.fillRect(0, 0, w, h);
+    g.fillStyle = T.band; g.fillRect(0, 0, w, 106);
+    g.textBaseline = 'middle'; g.fillStyle = T.onBand; g.font = display(72); g.fillText(record.name, 36, 52, w - 72);
+    record.processes.forEach(([process, role, user], i) => {
+      const y = 156 + i * 92;
+      g.fillStyle = T.page; g.fillRect(36, y + 44, w - 72, 3);
+      g.fillStyle = T.ink; g.font = text(48, 700); g.fillText(process, 36, y, 286);
+      g.font = text(48); g.fillText(role, 350, y, 456); g.fillText(user, 850, y, 434);
+    });
+    g.fillStyle = T.page; g.fillRect(0, 476, w, 96);
+    g.fillStyle = T.ink; g.font = text(50, 700); g.fillText(record.checks, 36, 524, w - 72);
+    const heading = record.lines.join(' ').match(/\brefused\b/i)?.[0];
+    g.font = display(60);
+    if (heading) g.fillText(heading[0].toUpperCase() + heading.slice(1), 36, 625);
+    g.font = text(48);
+    record.refused.forEach((item, i) => {
+      const x = 56 + (i % 2) * 624, y = 704 + Math.floor(i / 2) * 82;
+      g.strokeStyle = T.alarm; g.lineWidth = 9; g.beginPath();
+      g.moveTo(x - 14, y - 14); g.lineTo(x + 14, y + 14);
+      g.moveTo(x - 14, y + 14); g.lineTo(x + 14, y - 14); g.stroke();
+      g.fillText(item, x + 46, y, 550);
+    });
+  });
+  return board(kit, G, map, 1320, 930, 1370);
+}
+
+// A strip of perforated chart paper held between the recorder's feed rollers.
+function chartRecorder(kit, T, G, { events, unit }, texture) {
+  const { M, put } = kit;
+  put(block(1650, 120, 610), M.dark, 0, 60, 0);
+  put(block(1740, 1010, 690, 10), M.cabinet, 0, 625, 0);
+  put(block(1770, 44, 720), M.sheet, 0, 1152, 0);
+  put(block(1660, 896, 24), M.dark, 0, 644, 352);
+  for (const y of [246, 1042]) {
+    put(rod(42, 1610), M.steel, 0, y, 390, 0, 0, QUARTER);
+    for (const x of [-816, 816]) put(block(52, 126, 130, 8), M.body, x, y, 399);
+  }
+  kit.flush(G);
+  const map = texture(1600, 760, (g, w, h) => {
+    g.fillStyle = T.onBand; g.fillRect(0, 0, w, h);
+    g.fillStyle = T.band;
+    for (const x of [18, w - 30]) for (let y = 42; y < h; y += 46) g.fillRect(x, y, 12, 16);
+    const axis = h / 2, end = Math.ceil(events.at(-2)[0] / 100) * 100;
+    const stroke = (x, y, toX, toY) => { g.beginPath(); g.moveTo(x, y); g.lineTo(toX, toY); g.stroke(); };
+    g.strokeStyle = T.ink; g.lineWidth = 6;
+    stroke(64, axis, 1174, axis); stroke(1254, axis, w - 64, axis);
+    for (const x of [1198, 1230]) stroke(x - 12, axis + 30, x + 12, axis - 30);
+    // Alternate sides so even adjacent ticks have separate labels. The long idle interval is cut out.
+    g.textBaseline = 'middle';
+    const xs = events.map(([time], i) => i === events.length - 1 ? 1460 : 64 + time / end * 1110);
+    // Two close ticks on the same side: the left label ends at its tick and the right one starts at its tick
+    const near = (i, dir) => xs.some((x, j) => j >= 2 && j < xs.length - 1 && j !== i && j % 2 === i % 2 && (x - xs[i]) * dir > 0 && Math.abs(x - xs[i]) < 400);
+    events.forEach(([time, label], i) => {
+      const last = i === events.length - 1, x = xs[i], side = i % 2 ? 1 : -1;
+      const middle = i >= 2 && !last, toRight = middle && near(i, 1), toLeft = middle && !toRight && near(i, -1);
+      const tx = i < 2 ? 64 : last ? w - 64 : x;
+      g.textAlign = i < 2 ? 'left' : last ? 'right' : 'center';
+      g.strokeStyle = T.info; g.lineWidth = 7; stroke(x, axis - side * 12, x, axis + side * 68);
+      g.fillStyle = T.info; g.font = display(76); g.fillText(`${time.toLocaleString('en-US')} ${unit}`, tx, axis + side * 128);
+      g.fillStyle = T.ink; g.font = text(50);
+      const lx = toRight ? x + 90 : toLeft ? x - 90 : tx;
+      if (toRight) g.textAlign = 'right'; else if (toLeft) g.textAlign = 'left';
+      const lines = [''], max = i < 2 ? 476 : 344;
+      for (const word of label.split(' ')) {
+        const next = `${lines.at(-1)} ${word}`.trim();
+        if (g.measureText(next).width > max) lines.push(word);
+        else lines[lines.length - 1] = next;
+      }
+      lines.forEach((line, j) => g.fillText(line, lx, axis + side * 218 + (side > 0 ? j : j + 1 - lines.length) * 62));
+    });
+  });
+  return { ...face(G, map, 1600, 760, 644, 407), anchor: new THREE.Vector3(0, 1230, 0) };
+}
+
+function productionBoard(kit, T, G, record, texture) {
+  const map = texture(1400, 1000, (g, w, h) => {
+    g.fillStyle = T.panel; g.fillRect(0, 0, w, h);
+    g.fillStyle = T.band; g.fillRect(0, 0, w, 126); g.fillRect(0, 774, w, 226);
+    g.textBaseline = 'middle'; g.fillStyle = T.onBand; g.font = display(84); g.fillText(record.name, 42, 62, w - 84);
+    g.font = text(56, 700); g.fillText(record.status, 42, 842, w - 84);
+    g.font = text(52); g.fillText(record.at, 42, 938, w - 84);
+    record.values.forEach(([label, value], i) => {
+      const y = 207 + 162 * i;
+      if (i) { g.fillStyle = T.page; g.fillRect(42, y - 82, w - 84, 4); }
+      g.fillStyle = T.ink; g.textAlign = 'left'; g.font = text(54); g.fillText(label, 42, y, 524);
+      g.textAlign = 'right'; g.font = display(110); g.fillText(value, w - 42, y, 766);
+    });
+  });
+  return board(kit, G, map, 1400, 1000, 1350, true);
+}
+
+export function recordStations(kit, T, parent, records, cab, heroFrame) {
+  // The fixed hero never cuts to a close-up. Keep the canvas coordinates but upload fewer pixels.
+  const texture = heroFrame ? (w, h, draw) => textTexture(Math.round(w / 4), Math.round(h / 4), (g, cw, ch) => {
+    g.scale(cw / w, ch / h); draw(g, w, h);
+  }) : textTexture;
+  return [
+    ['modbus', operatorDesk, -3960], ['access', accessBoard, -2370],
+    ['trace', chartRecorder, -550], ['soak', productionBoard, 1370],
+  ].map(([program, make, x]) => {
+    const group = sub(parent, x, 4100), record = records[program];
+    return { program, group, record, ...make(kit, T, group, record, texture, cab) };
+  });
+}
 
 // Sorting conveyor: three belts on one start and stop, a timed reject pusher, a fault lamp
 export function sortingLine(kit, T, G) {

@@ -8,6 +8,15 @@ export async function loadRecording(program) {
   return res.json();
 }
 
+// The floor and the evidence list share the same record and the same wording.
+export async function loadStations() {
+  if (document.readyState !== 'complete') await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+  const res = await fetch(new URL('recordings/stations.json', import.meta.url));
+  if (!res.ok) throw new Error('No station recording');
+  const { modbus, access, trace, soak } = await res.json();
+  return { modbus, access, trace, soak };
+}
+
 // The value a change list holds at a scan: the last change at or before it
 function valueAt(list, scan) {
   let lo = 0, hi = list.length - 1;

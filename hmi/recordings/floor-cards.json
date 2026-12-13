@@ -1,0 +1,261 @@
+{
+  "about": "What the floor's side cards, the All machines overview and the paper records show. Every number is copied from the evidence file named in the record's 'file', or for the soak from the soak's interim figures (the 'soak' block of stations.json). Nothing is measured live. Row status words: passed, recorded, checked, interim, finding. After the soak ends (Mon 2026-12-14 09:30 EST), update the soak rows, the 'soak' count and the soak record together with stations.json.",
+  "repo": "https://github.com/Zen-cronic/openplc-qnx/blob/main/",
+  "pills": {
+    "passed": "Passed",
+    "recorded": "Recorded",
+    "checked": "Checked",
+    "interim": "So far",
+    "finding": "Finding"
+  },
+  "counts": [
+    { "value": "141 of 141", "label": "Terminations passed in the soak test so far", "item": "soak", "status": "interim", "date": "13 Dec" },
+    { "value": "13 of 13", "label": "Privilege checks as expected", "item": "access", "status": "passed", "date": "12 Dec" },
+    { "value": "0 of 541", "label": "Modbus reads left without an answer", "item": "modbus", "status": "passed", "date": "12 Dec" },
+    { "value": "10 of 10", "label": "Programs by other people right at every scan", "item": "sorting", "status": "passed", "date": "8 Dec" }
+  ],
+  "groups": [
+    { "title": "This project's line and records", "items": ["soak", "line", "trace", "access", "modbus", "controller"] },
+    { "title": "Programs by other people, replayed", "items": ["packaging", "sorting", "garage", "semaforo", "tank", "inspection", "centrifuge", "conveyor", "startup", "elevator"] }
+  ],
+  "items": {
+    "line": {
+      "kind": "Sorting line, this project's program",
+      "name": "Conveyor 1",
+      "rows": [
+        { "category": "Soak test, a termination every 5 minutes", "result": "141 of 141 passed: outputs off, belt held until Start, running again after Start", "status": "interim", "date": "13 Dec" },
+        { "category": "Termination set, runtime as its own user", "result": "15 terminations, outputs safe 0.126 to 0.378 ms after each", "status": "passed", "date": "12 Dec" }
+      ],
+      "records": ["closepath"],
+      "action": "try"
+    },
+    "controller": {
+      "kind": "Controller cabinet",
+      "name": "Controller",
+      "rows": [
+        { "category": "Runs", "result": "The OpenPLC runtime on QNX 8.0, in a virtual machine. It runs Conveyor 1 only." },
+        { "category": "Runtime user", "result": "plc, uid 1100, not root", "status": "checked", "date": "12 Dec" }
+      ],
+      "records": ["privcheck"],
+      "action": "try"
+    },
+    "modbus": {
+      "kind": "Operator screen over Modbus TCP",
+      "name": "Operator screen over Modbus",
+      "rows": [
+        { "category": "Reads while the line ran, every 20 ms", "result": "541 reads in 12 s, 0 without an answer", "status": "passed", "date": "12 Dec" },
+        { "category": "Upstream's Modbus tests on QNX", "result": "69 of 73 pass. The 4 failures are the same 2 tests in two folders, not QNX-specific by code reading", "status": "checked", "date": "12 Dec" }
+      ],
+      "records": ["modbus"],
+      "action": "github"
+    },
+    "access": {
+      "kind": "Permissions board",
+      "name": "Process permissions",
+      "rows": [
+        { "category": "Privilege check, a process started like the runtime", "result": "13 of 13 as expected: priorities 48, 98 and 99 allowed, priority 100 and setuid(0) refused", "status": "passed", "date": "12 Dec" },
+        { "category": "Enforced QNX security policy, on a second image", "result": "Demo run passed 16 of 16 checks under the policy", "status": "passed", "date": "12 Dec" }
+      ],
+      "records": ["privcheck", "secpol"],
+      "action": "github"
+    },
+    "trace": {
+      "kind": "Chart recorder, kernel trace",
+      "name": "Kernel trace of one termination",
+      "rows": [
+        { "category": "One termination, recorded by QNX's instrumented kernel", "result": "Outputs safe 0.179 ms after the runtime was terminated", "status": "recorded", "date": "12 Dec" },
+        { "category": "Priority inheritance in the same trace", "result": "All 318 of the runtime's I/O messages in two traced runs were served at the sender's priority, 98", "status": "recorded", "date": "12 Dec" }
+      ],
+      "records": ["trace"],
+      "action": "github"
+    },
+    "soak": {
+      "kind": "Production board, soak test",
+      "name": "Soak test board",
+      "rows": [
+        { "category": "Terminations, one every 5 minutes", "result": "141 of 141 passed, 12 h into the run", "status": "interim", "date": "13 Dec" },
+        { "category": "Outputs safe after each termination", "result": "0.120 to 0.762 ms, median 0.141 ms", "status": "interim", "date": "13 Dec" },
+        { "category": "Late scans, more than 15 ms after the one before", "result": "225 of 4,265,052. 223 came before 2:40 am EST Sun, while heavy work ran on the laptop that hosts the virtual machine. Cause not yet confirmed", "status": "finding", "date": "13 Dec" }
+      ],
+      "pending": { "title": "Soak record", "note": "Added after the run ends, Mon 14 Dec, 9:30 am EST" },
+      "action": "try"
+    },
+    "packaging": { "kind": "Machine, program by another person", "check": "156,250 values, 0 wrong" },
+    "sorting": { "kind": "Machine, program by another person", "check": "6,125 values, 0 wrong" },
+    "garage": { "kind": "Machine, program by another person", "check": "1,250 values, 0 wrong" },
+    "semaforo": { "kind": "Machine, program by another person", "check": "20,000 values, 0 wrong" },
+    "tank": { "kind": "Machine, program by another person", "check": "220 values, 0 wrong" },
+    "inspection": { "kind": "Machine, program by another person", "check": "130 values, 0 wrong" },
+    "centrifuge": { "kind": "Machine, program by another person", "check": "2,000 values, 0 wrong" },
+    "conveyor": { "kind": "Machine, program by another person", "check": "2,500 values, 0 wrong" },
+    "startup": { "kind": "Machine, program by another person", "check": "1,300 values, 0 wrong" },
+    "elevator": { "kind": "Machine, program by another person", "check": "2,340 values, 0 wrong" }
+  },
+  "machine_rows": {
+    "check_category": "Every output checked at every scan on QNX",
+    "check_status": "passed",
+    "check_date": "8 Dec",
+    "records": ["thirdparty"],
+    "action": "github"
+  },
+  "records": {
+    "closepath": {
+      "file": "docs/evidence/close-path-set-runtime-user-2026-12-12.txt",
+      "title": "Termination set",
+      "id": "Close-path set, runtime as its own user",
+      "fields": [
+        ["Asset", "Conveyor 1"],
+        ["Date", "Sat 12 Dec 2026, 7:38 to 7:41 pm EST"],
+        ["Machine", "QEMU x86_64 virtual machine, QNX 8.0.0"],
+        ["Terminations", "15, each with signal 9, which the runtime cannot catch"]
+      ],
+      "checks_title": "Checks",
+      "checks": [
+        "Outputs latched safe 0.126 to 0.378 ms after the runtime was terminated, median 0.160 ms",
+        "Simulated belt stopped 0.384 to 1.136 ms after, median 0.657 ms",
+        "Runtime restarted, outputs held until Start",
+        "Belt still stopped 1 s later, waiting for Start",
+        "Box 6 diverted after the restart",
+        "Demo script, 7 runs: every step passed in all 7 (7 ALL BEATS PASS, 0 SOME BEATS FAILED)"
+      ],
+      "findings": [
+        "A QEMU virtual machine on a laptop, not hardware.",
+        "10 of the 15 terminations ran with both virtual CPUs busy at priority 9.",
+        "With the close path off, the supervisor made the outputs safe instead: 2 terminations, 0.639 to 0.978 ms."
+      ]
+    },
+    "modbus": {
+      "file": "docs/evidence/modbus-2026-12-12.txt",
+      "title": "Modbus TCP server",
+      "id": "OpenPLC's own Modbus server inside the runtime",
+      "fields": [
+        ["Asset", "Operator screen over Modbus"],
+        ["Date", "Sat 12 Dec 2026, 8:31 to 8:33 pm EST"],
+        ["Machine", "QEMU x86_64 virtual machine, QNX 8.0"],
+        ["Server", "Upstream's modbus_slave plugin, port 5020, unchanged"]
+      ],
+      "checks_title": "Checks",
+      "checks": [
+        "Server listening inside the runtime, which runs as plc (uid 1100), not root",
+        "541 reads in 12 s, 20 changes seen, 0 reads without an answer",
+        "Demo run with the server on: ALL BEATS PASS (13 checks, including the termination, the hold until Start and the restart)",
+        "Upstream's test file that its CI gates on: 26 of 26 pass"
+      ],
+      "findings": [
+        "Upstream's Modbus tests on QNX: 69 of 73 pass. The 2 tests that fail, test_datablock_invalid_sba and test_read_zero_length, fail in both copies of the plugin's suite.",
+        "Upstream's own CI skips that folder, as red on its development branch. Not run on Linux to compare."
+      ]
+    },
+    "privcheck": {
+      "file": "docs/evidence/least-privilege-2026-12-12.txt",
+      "title": "Privilege check",
+      "id": "privcheck, started the way the runtime is",
+      "fields": [
+        ["Asset", "The OpenPLC runtime, plc_main"],
+        ["Date", "Sat 12 Dec 2026, 8:11 pm EST (a 13th check added at 9:33 pm)"],
+        ["Machine", "QEMU x86_64 virtual machine, QNX 8.0"],
+        ["Runs as", "plc, uid 1100, with priorities 1 to 99 and memory locking"]
+      ],
+      "checks_title": "13 of 13 as expected",
+      "checks": [
+        "SCHED_FIFO 48 (scan task) allowed",
+        "SCHED_FIFO 98 (dispatcher) allowed",
+        "SCHED_FIFO 99 (watchdog) allowed",
+        "mlockall allowed",
+        "Open /dev/plc read-write (its group) allowed",
+        "SCHED_FIFO 100 refused",
+        "Open the line's shared block refused",
+        "Open /etc/passwd for writing refused",
+        "Register a path (resmgr_attach) refused",
+        "setuid(0) refused",
+        "Allow itself I/O (procmgr_ability) refused",
+        "Take I/O privileges (ThreadCtl) refused",
+        "Signal procnto (kill(1, 0)) refused"
+      ],
+      "findings": [
+        "Found by this check and fixed before commit: on the first build the priority cap was not applied, so the runtime's user could set priority 100. include/runas.h now passes the range in one entry.",
+        "The operator screen's server, hmi-server, also drops root. It runs as plchmi, uid 1101."
+      ]
+    },
+    "secpol": {
+      "file": "docs/evidence/secpol-2026-12-12.txt",
+      "title": "Security policy",
+      "id": "The line under an enforced QNX security policy",
+      "fields": [
+        ["Asset", "The line's four processes, each with its own type"],
+        ["Date", "Sat 12 Dec 2026, 9:06 and 9:33 to 9:35 pm EST"],
+        ["Machine", "A second QEMU image built with --secpol=secure"],
+        ["Runtime", "plc_main_t, uid 1100"]
+      ],
+      "checks_title": "Checks",
+      "checks": [
+        "Demo run: ALL BEATS PASS, 16 of 16, outputs made safe by the close path in 0.371 ms",
+        "Privilege check under the policy: every check as expected",
+        "Modbus: 157 reads in 8 s, 0 without an answer"
+      ],
+      "findings": [
+        "Root's SIGTERM to the line's non-root processes is refused, SIGKILL works. Not understood yet, recorded.",
+        "The stock image used everywhere else is unchanged."
+      ]
+    },
+    "trace": {
+      "file": "docs/evidence/trace-termination-2026-12-12.txt",
+      "title": "Kernel trace",
+      "id": "Run 20261212-203602",
+      "fields": [
+        ["Asset", "Conveyor 1 and its controller"],
+        ["Date", "Sat 12 Dec 2026, 8:36 pm EST"],
+        ["Machine", "QEMU x86_64 virtual machine, QNX 8.0.0"],
+        ["Kernel", "procnto-smp-instr, traced with tracelogger"]
+      ],
+      "checks_title": "Checks",
+      "checks": [
+        "Outputs latched safe 0.179 ms after the runtime was terminated (motor off, gate closed), by lineplant's /dev/plc close handler",
+        "Simulated belt stopped 0.252 ms after the runtime was terminated, at the next 1 ms tick",
+        "158 I/O messages from the runtime's dispatcher at priority 98, served by lineplant at 98"
+      ],
+      "timeline_title": "Microseconds after the runtime was terminated",
+      "timeline": [
+        ["0.0", "linekill terminates plc_main"],
+        ["28.7 to 48.0", "The runtime's 6 threads are dead"],
+        ["174.6", "lineplant receives the close for the runtime's /dev/plc connection"],
+        ["250.7", "lineplant's 1 ms tick runs: the belt stops"],
+        ["2283.4", "The supervisor, linesup, runs again after waitpid()"]
+      ],
+      "findings": [
+        "A QEMU virtual machine on a laptop, not hardware.",
+        "Our application's events only. The trace files, 2.5 MB each, are not committed.",
+        "A second run the same evening: outputs safe 0.169 ms, belt stopped 0.430 ms."
+      ]
+    },
+    "thirdparty": {
+      "file": "docs/evidence/third-party-programs-2026-12-08.txt",
+      "title": "Third-party program check",
+      "id": "third-party/run.sh at commit 1e3ebed",
+      "fields": [
+        ["Asset", "10 machines on this floor"],
+        ["Date", "Tue 8 Dec 2026, 5:27 pm EST"],
+        ["Machine", "QEMU x86_64 virtual machine, QNX 8.0.0"],
+        ["Runtime", "OpenPLC Runtime v4.4.0, one process for all programs"]
+      ],
+      "checks_title": "Every output right at every scan",
+      "checks": [
+        "packaging, nishitojha: 156,250 values, 0 wrong",
+        "semaforo, JW Control: 20,000 values, 0 wrong",
+        "sorting, Dhruv Patel: 6,125 values, 0 wrong",
+        "conveyor, Gattex11: 2,500 values, 0 wrong",
+        "elevator, lfoliveira08: 2,340 values, 0 wrong",
+        "centrifuge, Chu Trung Anh: 2,000 values, 0 wrong",
+        "startup, Basil Saad Alqahtani: 1,300 values, 0 wrong",
+        "garage, Jeanne McClure: 1,250 values, 0 wrong",
+        "tank, MH.Lu: 220 values, 0 wrong",
+        "inspection, Victor Emma-Wele: 130 values, 0 wrong",
+        "Controls with one fault put in: caught 2 of 2"
+      ],
+      "findings": [
+        "Small programs only, with simulated inputs.",
+        "3 compiled exactly as published. 7 needed a project-settings change. No program source was changed."
+      ]
+    }
+  }
+}
