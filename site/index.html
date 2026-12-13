@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The project title is set here and nowhere else on the page. The main heading is #headline. -->
 <title>Latcho, the OpenPLC runtime on QNX 8.0</title>
-<meta name="description" content="Crashed factory software shouldn't keep a belt running. Latcho is my port of the open-source OpenPLC runtime to QNX 8.0 on a simulated conveyor. Terminate the runtime, and a QNX resource manager turns the motor and gate off within one 10 ms scan.">
+<meta name="description" content="Crashed factory software shouldn't keep a belt running. Latcho is a port of the open-source OpenPLC runtime to QNX 8.0 on a simulated conveyor. Terminate the runtime, and a QNX resource manager turns the motor and gate off within one 10 ms scan.">
 <!-- Social preview. Most sites need a full address here, so add the public URL in front once it is chosen. -->
 <meta property="og:image" content="img/preview.png">
 <meta name="theme-color" content="#121110">
@@ -70,8 +70,8 @@
       <div class="hero-text">
         <h1 id="headline"><span>Terminate the</span> <span>PLC runtime.</span> <span>The belt stops.</span></h1>
         <div class="hero-copy">
-          <p class="lead lead-ladder">I ported OpenPLC, the open-source runtime for a PLC (the computer that runs a machine), to QNX&nbsp;8.0. Terminate Conveyor&nbsp;1’s runtime and a separate QNX process turns its motor and gate off within one 10&nbsp;ms scan. Replayed from a simulated line on a QNX&nbsp;8.0 virtual machine.</p>
-          <p class="lead lead-3d">I ported OpenPLC, the open-source runtime for a PLC (the computer that runs a machine), to QNX&nbsp;8.0. Terminate Conveyor&nbsp;1’s runtime and a separate QNX process turns its motor and gate off, then holds the belt until Start. Replayed from a simulated line on a QNX&nbsp;8.0 virtual machine.</p>
+          <p class="lead lead-ladder">Latcho is a port of OpenPLC, the open-source runtime for a PLC (the computer that runs a machine), to QNX&nbsp;8.0. Terminate Conveyor&nbsp;1’s runtime and a separate QNX process turns its motor and gate off within one 10&nbsp;ms scan. Replayed from a simulated line on a QNX&nbsp;8.0 virtual machine.</p>
+          <p class="lead lead-3d">Latcho is a port of OpenPLC, the open-source runtime for a PLC (the computer that runs a machine), to QNX&nbsp;8.0. Terminate Conveyor&nbsp;1’s runtime and a separate QNX process turns its motor and gate off, then holds the belt until Start. Replayed from a simulated line on a QNX&nbsp;8.0 virtual machine.</p>
           <div class="keys">
             <button type="button" class="btn btn-stop" data-act="terminate">Terminate the runtime</button>
             <button type="button" class="btn btn-line" data-act="start" aria-disabled="true">Start</button>
@@ -94,7 +94,6 @@
           <span class="coils" aria-hidden="true"><span class="coil" data-f="motor" data-on><i></i>Motor</span><span class="coil" data-f="gate"><i></i>Gate</span></span>
           <p class="tag" data-f-word data-level="none">Running</p>
         </div>
-        <p class="stage-note">Browser replay of recorded QNX outputs, not a live machine. Motion is animated.</p>
       </div>
     </div>
 
@@ -155,7 +154,7 @@
         <li class="m" data-prog="startup"><p class="m-name">Pump pair<small>Basil Saad Alqahtani, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="Motor_1"><i></i>Pump 1</span><span class="coil" data-out="Motor_2"><i></i>Pump 2</span></span></li>
         <li class="m" data-prog="elevator"><p class="m-name">Goods lift<small>lfoliveira08, MIT licence</small></p><span class="coils" aria-hidden="true"><span class="blk" data-num="PUB_CURRENT_FLOOR">Floor <b>0</b></span><span class="coil" data-out="CALL_FLOOR_1"><i></i>Call 1</span><span class="coil" data-out="CALL_FLOOR_2"><i></i>Call 2</span><span class="coil" data-out="CALL_FLOOR_3"><i></i>Call 3</span></span></li>
       </ol>
-      <figcaption id="floor-cap">Each row is one machine, and a filled circle is an active output replayed from a QNX&nbsp;8.0 virtual machine. Conveyor&nbsp;1 runs my sorting program, and the other ten replay published GitHub programs by the authors named, recorded in a separate run and played in loops. Every checked output was right at every scan, and this page is a browser replay, not a live QNX connection.</figcaption>
+      <figcaption id="floor-cap">Each row is one machine, and a filled circle is an output that is on, as recorded on a QNX&nbsp;8.0 virtual machine. Conveyor&nbsp;1 runs Latcho’s sorting program, and the other ten run published GitHub programs by the authors named, recorded in a separate run and played in loops. Every checked output was right at every scan.</figcaption>
     </figure>
   </section>
 
@@ -191,7 +190,7 @@
         </div>
       </div>
     </div>
-    <p class="fine">Each press shows one of the 205 measured times, replayed in your browser, not on a live QNX machine. Motion is animated from speeds and times measured on a simulated line in a QNX&nbsp;8.0 virtual machine.</p>
+    <p class="fine">Each press shows one of the 205 measured times.</p>
     <noscript><p class="fine">The moving line and the charts need JavaScript. The words and the measured figures are all here without it.</p></noscript>
   </section>
 
@@ -235,7 +234,7 @@
     <span class="no" aria-hidden="true">4</span>
     <div class="head">
       <h2 id="processes-h">A separate QNX resource manager shuts the outputs off</h2>
-      <p>I split the runtime, supervisor and output controller into separate QNX processes, and put the motor and gate behind a resource manager (a user-space process at <code>/dev/plc</code>). Because the runtime never maps the line’s memory, it can reach the outputs through that file alone. When the runtime terminates, the QNX kernel closes its connection and the resource manager shuts the motor and gate off.</p>
+      <p>Latcho splits the runtime, supervisor and output controller into separate QNX processes, and puts the motor and gate behind a resource manager (a user-space process at <code>/dev/plc</code>). Because the runtime never maps the line’s memory, it can reach the outputs through that file alone. When the runtime terminates, the QNX kernel closes its connection and the resource manager shuts the motor and gate off.</p>
     </div>
     <div class="wiring sheet" id="flow">
       <div class="mount-3d" data-3d="stops">
@@ -286,14 +285,14 @@
       </div>
       <canvas id="times" role="img" aria-label="Chart of 205 terminations by time to outputs off. 150 took 0.2 ms or less, 201 took under 0.5 ms, and four took between 2.1 and 4.1 ms. One scan is 10 ms."></canvas>
     </div>
-    <p class="fine" id="times-note">Measured on a simulated conveyor in a QNX&nbsp;8.0 virtual machine (QEMU) on my laptop, where host load shifts the slowest runs. Timing runs from terminating the runtime until the resource manager latches the motor off and the gate closed. The simulated belt stops on the next 1&nbsp;ms tick.</p>
+    <p class="fine" id="times-note">Measured on a simulated conveyor in a QNX&nbsp;8.0 virtual machine (QEMU) on the host laptop, where host load shifts the slowest runs. Timing runs from terminating the runtime until the resource manager latches the motor off and the gate closed. The simulated belt stops on the next 1&nbsp;ms tick.</p>
   </section>
 
   <section class="sec" id="load" aria-labelledby="load-h">
     <span class="no" aria-hidden="true">6</span>
     <div class="head">
       <h2 id="load-h">No late scans in 10&nbsp;minutes with every CPU busy</h2>
-      <p>I kept both CPUs of the virtual machine busy with work at priority 9, below OpenPLC’s scan at priority 48. Each mark below is one scan from that run. Any scan starting more than 15&nbsp;ms after the one before would show in red.</p>
+      <p>Both CPUs of the virtual machine were kept busy with work at priority 9, below OpenPLC’s scan at priority 48. Each mark below is one scan from that run. Any scan starting more than 15&nbsp;ms after the one before would show in red.</p>
     </div>
     <dl class="figs">
       <div><dt>Scans</dt><dd>60,347</dd></div>
@@ -306,7 +305,7 @@
   <section class="sec" id="contributions" aria-labelledby="upstream-h">
     <span class="no" aria-hidden="true">7</span>
     <div class="head">
-      <h2 id="upstream-h">I sent four pull requests and two issues upstream, all still open</h2>
+      <h2 id="upstream-h">Four pull requests and two issues are open upstream</h2>
       <p>Every patch needed to build and run OpenPLC on QNX is open upstream for review, along with a QNX ports build recipe. OpenPLC maintainers replied to both issues and invited pull requests.</p>
     </div>
     <div class="sheet parts">
@@ -332,7 +331,7 @@
     <span class="no" aria-hidden="true">8</span>
     <div class="head">
       <h2 id="try-h">Run the demo and check every measurement</h2>
-      <p>I built Latcho for controls integrators who put together small sorting lines, and for teaching labs for ladder logic. You can run the virtual machine demo on a Linux computer with a free QNX licence in about an hour, and inspect every measurement log in the repository. A Raspberry Pi bench build is included in the code, though it has not run on a Pi yet.</p>
+      <p>Latcho is built for controls integrators who put together small sorting lines, and for teaching labs for ladder logic. You can run the virtual machine demo on a Linux computer with a free QNX licence in about an hour, and inspect every measurement log in the repository. A Raspberry Pi bench build is included in the code, though it has not run on a Pi yet.</p>
     </div>
     <div class="try-acts"><a class="btn btn-ink" href="https://github.com/Zen-cronic/openplc-qnx#try-it">Read the setup steps</a><a class="btn btn-line" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/FACTS.md">See how it was measured</a></div>
   </section>
@@ -341,7 +340,7 @@
 <footer class="foot">
   <div class="frame foot-in">
     <div class="foot-grid">
-      <div class="foot-about"><p>Latcho is my open-source port of the OpenPLC runtime to QNX&nbsp;8.0, tested on a simulated sorting conveyor.</p><button type="button" class="btn btn-line btn-s" id="motion" aria-pressed="false">Pause all motion</button></div>
+      <div class="foot-about"><p>Latcho is an open-source port of the OpenPLC runtime to QNX&nbsp;8.0, tested on a simulated sorting conveyor.</p><button type="button" class="btn btn-line btn-s" id="motion" aria-pressed="false">Pause all motion</button></div>
       <div><h3>This page</h3><ul><li><a href="#floor">The floor</a></li><li><a href="#line">The line</a></li><li><a href="#program">Program</a></li><li><a href="#processes">How it stops</a></li><li><a href="#timing">Timing</a></li><li><a href="#load">Under load</a></li><li><a href="#contributions">Contributions</a></li></ul></div>
       <div><h3>Project</h3><ul><li><a href="https://github.com/Zen-cronic/openplc-qnx">Source code</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx#try-it">Setup steps</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/FACTS.md">Measurements</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/LICENSE">Licence, GPL-3.0</a></li></ul></div>
       <div><h3>Contributed to</h3><ul><li><a href="https://github.com/Autonomy-Logic/openplc-runtime">OpenPLC runtime</a></li><li><a href="https://github.com/qnx-ports/build-files">QNX ports, build files</a></li></ul></div>

@@ -2,9 +2,9 @@
 
 This guide walks you through building and running Latcho on a QNX 8.0 virtual machine from scratch (for the short version, see [Try it](../README.md#try-it) in the README). At the end, you will have the simulated sorting conveyor running locally, the operator screen live in your browser and the commands to repeat every measurement in FACTS.md.
 
-You need a Linux `x86_64` computer with KVM (Linux virtualisation), QEMU (the virtual machine emulator) and libvirt (for the `virbr0` network bridge the virtual machine joins). I use Ubuntu 24.04. Plan about an hour for your initial setup.
+You need a Linux `x86_64` computer with KVM (Linux virtualisation), QEMU (the virtual machine emulator) and libvirt (for the `virbr0` network bridge the virtual machine joins). The test host runs Ubuntu 24.04. Plan about an hour for your initial setup.
 
-1. **Install QNX SDP 8.0.** Get a free QNX Everywhere licence at https://www.qnx.com/products/everywhere/, install QNX Software Center, and install SDP (Software Development Platform) 8.0 (8.0.5 or later; I used 8.0.6) into `~/qnx800`. If you install it elsewhere, set `QNX_SDP`.
+1. **Install QNX SDP 8.0.** Get a free QNX Everywhere licence at https://www.qnx.com/products/everywhere/, install QNX Software Center, and install SDP (Software Development Platform) 8.0 (8.0.5 or later; built with 8.0.6) into `~/qnx800`. If you install it elsewhere, set `QNX_SDP`.
 2. **Build and boot a QEMU target.** In an empty folder outside this repository, run:
    ```bash
    source ~/qnx800/qnxsdp-env.sh

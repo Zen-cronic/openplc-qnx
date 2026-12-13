@@ -2,11 +2,11 @@
 
 Crashed factory software shouldn't keep a belt running. On QNX 8.0, the open-source OpenPLC runtime stays on time under load, and if it crashes, a QNX resource manager stops the belt.
 
-Latcho is my port of the OpenPLC runtime to QNX 8.0. OpenPLC is open-source software for a PLC (programmable logic controller, the computer that runs a machine). I run a sorting conveyor with it, and a separate process owns the motor and gate.
+Latcho is a port of the OpenPLC runtime to QNX 8.0. OpenPLC is open-source software for a PLC (programmable logic controller, the computer that runs a machine). Latcho runs a sorting conveyor, and a separate process owns the motor and gate.
 
 ![A simulated plant floor at night, with Conveyor 1 lit in the middle. Its PLC runtime runs on QNX 8.0: terminate it and the belt stops](docs/img/floor-hero.webp)
 
-I built it for controls integrators who put together small sorting and packaging lines, and for teaching labs for ladder logic (the drawing language most PLC programs are written in). Today it runs on a simulated conveyor in a QNX 8.0 virtual machine. Next is a Raspberry Pi 5 bench rig with a real gate servo ([docs/raspberry-pi.md](docs/raspberry-pi.md)). {PI_BENCH} Integrators can read the [one-page datasheet](docs/integrator-datasheet.md).
+Latcho is built for controls integrators who put together small sorting and packaging lines, and for teaching labs for ladder logic (the drawing language most PLC programs are written in). Today it runs on a simulated conveyor in a QNX 8.0 virtual machine. Next is a Raspberry Pi 5 bench rig with a real gate servo ([docs/raspberry-pi.md](docs/raspberry-pi.md)). {PI_BENCH} Integrators can read the [one-page datasheet](docs/integrator-datasheet.md).
 
 A PLC program runs in a repeating **scan** (read sensors, run every rule, set outputs), every 10 ms here. Each rule in a ladder program is a **rung**. Every measurement below comes from the simulated conveyor in a QNX 8.0 virtual machine:
 
@@ -93,7 +93,7 @@ The operator screen is then at `http://<target-ip>:8080/`. For the Raspberry Pi 
 
 ## Known limits
 
-The main limits to know up front. Every timing in this README is from a simulated line, on my own setup.
+The main limits to know up front. Every timing in this README is from a simulated line, on the test setup.
 
 - **The conveyor is simulated**, in a QNX 8.0 virtual machine on a laptop.
 - **The Raspberry Pi 5 bench build hasn't run on a Pi yet.** It has run only on the virtual machine.
@@ -104,7 +104,7 @@ The main limits to know up front. Every timing in this README is from a simulate
 <details>
 <summary>All known limits</summary>
 
-- On the Pi 5 bench rig the motor light, the gate servo and two break-beams are real. The belt, encoder and boxes stay simulated. The bench backend has run only against my stand-in for QNX's `rpi_gpio` (`qnx/tools/fake_rpi_gpio.c`), and guesses about `rpi_gpio` are marked `[unverified]` in `plant/pi_io.c`.
+- On the Pi 5 bench rig the motor light, the gate servo and two break-beams are real. The belt, encoder and boxes stay simulated. The bench backend has run only against a stand-in for QNX's `rpi_gpio` (`qnx/tools/fake_rpi_gpio.c`), and guesses about `rpi_gpio` are marked `[unverified]` in `plant/pi_io.c`.
 - On the bench, "gate closed" means the closed pulse was sent. The servo has no position feedback.
 - The 0.15 ms median is the time until lineplant sets a flag that keeps the motor and gate off. The simulated belt stops at the next 1 ms tick. Nothing certifies it ([what "safe" means here](FACTS.md#what-safe-means-here)).
 - With the laptop quiet: 0.099 to 0.155 ms over 15 terminations. With every laptop core busy and the VM idle: up to 3.61 ms. Every recorded termination is in the range, and the Pi's numbers will replace these ([Timing on QEMU](FACTS.md#timing-on-qemu)).
@@ -113,18 +113,18 @@ The main limits to know up front. Every timing in this README is from a simulate
 - `QNX_IO_DEVCTL=0` (shared memory again) and `QNX_SAFE_ON_CLOSE=0` (the supervisor alone makes the outputs safe, a median 0.68 ms, [F3a](FACTS.md#the-line)) turn the new paths off. `qnx/demo-sim.sh` passes either way.
 - Until 2026-12-09 the encoder rung tracked one box at a time. Now every box 45 mm or more behind the one ahead is diverted. The timer rung still tracks one box, as drawn ([F24](FACTS.md#the-line)).
 - A program change pauses the scan for about 0.6 s. The outputs hold and the belt keeps moving, so a box reaching the arrival beam then is missed. The change runs at priority 10, untested against load at 10 or above ([F6](FACTS.md#the-line), [F11](FACTS.md#real-time)).
-- Not every upstream test runs. The 25 host tests pass after two small patches, the Unity/CMock tests need Ceedling, which I haven't installed, and 4 of 73 Modbus cases fail the same way as on upstream's own development branch ([pull request 227](https://github.com/Autonomy-Logic/openplc-runtime/pull/227), [F27a](FACTS.md#the-port)).
+- Not every upstream test runs. The 25 host tests pass after two small patches, the Unity/CMock tests need Ceedling, which is not installed on the build host, and 4 of 73 Modbus cases fail the same way as on upstream's own development branch ([pull request 227](https://github.com/Autonomy-Logic/openplc-runtime/pull/227), [F27a](FACTS.md#the-port)).
 - One demo run in an earlier close-path set failed a check: the belt was held, but the supervisor's state read `RESTARTING`. Both causes were fixed and the set passed 7 of 7 ([runs that failed](FACTS.md#runs-that-failed)).
 - The rungs weren't drawn by hand in the Editor's window. `editor-projects/ldgen.py` writes them in the Editor's format, and the Editor's own CLI compiles them.
 - Without its web server the runtime logs a harmless `Log socket connection failed` each second. OpenPLC's Python plugins do run. Modbus has been read from, not written to. There's no EtherCAT.
-- Every timing here is this project's own, on my setup. None is a comparison with another operating system.
+- Every timing here is this project's own, on the test setup. None is a comparison with another operating system.
 - Built with an AI coding agent. Claude Code did most of the typing, and every claim had to survive a run on the QNX target ([how it was built](docs/how-it-works.md#how-this-was-built)).
 
 </details>
 
 ## Upstream contributions
 
-I sent three pull requests and two issues to OpenPLC ([PR 288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [PR 293](https://github.com/Autonomy-Logic/openplc-runtime/pull/293), [PR 290](https://github.com/Autonomy-Logic/openplc-runtime/pull/290), [286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)), plus a build recipe for QNX's open-source ports ([build-files PR 357](https://github.com/qnx-ports/build-files/pull/357)). All four pull requests are open. The OpenPLC project replied to both issues and invited a pull request on each, and all five patches are in those pull requests ([UPSTREAM.md](UPSTREAM.md), [F14](FACTS.md#the-port)).
+Three pull requests and two issues were sent to OpenPLC ([PR 288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [PR 293](https://github.com/Autonomy-Logic/openplc-runtime/pull/293), [PR 290](https://github.com/Autonomy-Logic/openplc-runtime/pull/290), [286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)), plus a build recipe for QNX's open-source ports ([build-files PR 357](https://github.com/qnx-ports/build-files/pull/357)). All four pull requests are open. The OpenPLC project replied to both issues and invited a pull request on each, and all five patches are in those pull requests ([UPSTREAM.md](UPSTREAM.md), [F14](FACTS.md#the-port)).
 
 ## Licence
 

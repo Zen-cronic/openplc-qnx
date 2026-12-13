@@ -1,6 +1,6 @@
 # The OpenPLC runtime on QNX 8.0: one page for integrators
 
-This one-page sheet is for machine builders and controls integrators deciding whether to test Latcho (my port of the open-source OpenPLC runtime to QNX 8.0). You get what works today, the measured scan and crash-stop numbers, security isolation, and what is not built yet. Every measured number comes from a simulated conveyor in a QNX 8.0 virtual machine on my laptop and links to [FACTS.md](../FACTS.md); the two placeholders in braces are hardware and soak results still to come.
+This one-page sheet is for machine builders and controls integrators deciding whether to test Latcho (a port of the open-source OpenPLC runtime to QNX 8.0). You get what works today, the measured scan and crash-stop numbers, security isolation, and what is not built yet. Every measured number comes from a simulated conveyor in a QNX 8.0 virtual machine on the host laptop and links to [FACTS.md](../FACTS.md); the two placeholders in braces are hardware and soak results still to come.
 
 ## What you get
 
@@ -13,7 +13,7 @@ This one-page sheet is for machine builders and controls integrators deciding wh
 
 | Target | Status |
 |---|---|
-| QNX OS 8.0 on x86_64, a QEMU virtual machine (SDP 8.0.5 or later, I used 8.0.6) | Everything on this page was measured here |
+| QNX OS 8.0 on x86_64, a QEMU virtual machine (SDP 8.0.5 or later, built with 8.0.6) | Everything on this page was measured here |
 | QNX OS 8.0 on aarch64le, Raspberry Pi 5 | Builds with 0 warnings ([F15](../FACTS.md#the-port)). Bench run pending: {PI_BENCH} |
 
 ## I/O and fieldbus
@@ -48,8 +48,8 @@ Here, "off" is a software latch in `lineplant` that holds the motor off and the 
 - **Not a safety function.** Nothing here is certified. On a real machine, the emergency stop and guarding stay in hardware.
 - **No hardware run yet.** Nothing has run on the Pi: {PI_BENCH}. There is no physical belt, and on the Pi bench the belt stays simulated.
 - **No restart for `lineplant` or the supervisor.** Nothing restarts either process if it exits, and what the Pi's pins do when `lineplant` exits is not tested yet ([P11](../FACTS.md#on-the-raspberry-pi-5)).
-- **Virtual-machine timing.** Load on my laptop shifts the guest's timings ([Timing on QEMU](../FACTS.md#timing-on-qemu)). Hardware runs on the Pi will replace these numbers.
-- **One maintainer.** The five patches live in this repository until upstream accepts them, and I build against a pinned upstream commit.
+- **Virtual-machine timing.** Load on the host laptop shifts the guest's timings ([Timing on QEMU](../FACTS.md#timing-on-qemu)). Hardware runs on the Pi will replace these numbers.
+- **One maintainer.** The five patches live in this repository until upstream accepts them, and the port builds against a pinned upstream commit.
 
 ## Try it in about an hour
 
