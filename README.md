@@ -79,21 +79,34 @@ The operator screen is then at `http://<target-ip>:8080/`. For the Raspberry Pi 
 
 ## Known limits
 
-- **The conveyor is simulated, and stays simulated on the Pi.** On the Pi 5 bench rig the motor light, the gate servo and two break-beams are real. The belt, encoder and boxes stay simulated. The bench backend builds but hasn't run on a Pi yet. It has run on the VM, against my own stand-in for QNX's `rpi_gpio` (`qnx/tools/fake_rpi_gpio.c`). Guesses about `rpi_gpio` are marked `[unverified]` in `plant/pi_io.c`.
-- **On the bench, "gate closed" means the closed pulse was sent.** The servo has no position feedback.
-- **"Safe" is a software latch.** The 0.15 ms median is the time until lineplant sets a flag that keeps the motor and gate off. The simulated belt stops at the next 1 ms tick. It is not a safety function and nothing certifies it. On a real machine the emergency stop stays in hardware ([what "safe" means here](FACTS.md#what-safe-means-here)).
-- **The timings come from a virtual machine on a laptop, and the laptop's load moves them.** With the laptop quiet, 0.099 to 0.155 ms over 15 terminations. With every laptop core busy and the VM idle, up to 3.61 ms. Every recorded termination is in the range ([Timing on QEMU](FACTS.md#timing-on-qemu)). The Pi's numbers will replace these.
-- **lineplant and the supervisor still run as root.** lineplant needs it to attach `/dev/plc`, the supervisor to start the runtime as another user. The runtime and the screen's server run as their own users ([F25, F26](FACTS.md#qnx-features-used)).
-- **A dead runtime's close is served at priority 10, not at the FIFO 49 I gave lineplant's `/dev/plc` thread.** QNX serves each message at its sender's priority, and the close comes from the dying process at 10. The load tests ran at 9. Work above 10 is untested ([F28](FACTS.md#qnx-features-used)).
-- **Two switches turn the new paths off:** `QNX_IO_DEVCTL=0` (shared memory again) and `QNX_SAFE_ON_CLOSE=0` (the supervisor alone makes the outputs safe, a median 0.68 ms, [F3a](FACTS.md#the-line)). `qnx/demo-sim.sh` passes either way.
-- **Until 2026-12-09 the encoder rung tracked one box at a time.** Each arrival now queues its own gate position, and every box 45 mm or more behind the one ahead is diverted. The timer rung still tracks one box, as drawn ([F24](FACTS.md#the-line)).
-- **The scan pauses for about 0.6 s during a program change.** The outputs hold and the belt keeps moving, but a box reaching the arrival beam then is missed. The change runs at QNX's ordinary priority, 10, and I haven't tested it against load at 10 or above ([F6](FACTS.md#the-line), [F11](FACTS.md#real-time)).
-- **Not every upstream test runs.** The 25 host tests pass after two small patches. The Unity/CMock tests need Ceedling, which I haven't installed. 4 of 73 Modbus test cases fail: the same 2 tests, in both copies of the plugin's test suite, failing the same way as on upstream's development branch ([pull request 227](https://github.com/Autonomy-Logic/openplc-runtime/pull/227), [F27a](FACTS.md#the-port)).
-- **One demo run in an earlier close-path set failed a check.** The belt was held, but the supervisor's state read `RESTARTING`. Both causes were fixed and the set passed 7 of 7 ([runs that failed](FACTS.md#runs-that-failed)).
-- **The rungs weren't drawn by hand in the Editor's window yet.** `editor-projects/ldgen.py` writes them in the Editor's format, and the Editor's own CLI compiles them.
-- **OpenPLC's web server doesn't run on QNX**, so the runtime logs a harmless `Log socket connection failed` each second. Its Python plugins do run. Modbus has been read from, not written to. There's no EtherCAT. Programs are compiled on the host and loaded with `qnx/load-program.sh`.
+The ones you'd hit first. Every timing in this README is from a simulated line, on my own setup.
+
+- **The conveyor is simulated**, in a QNX 8.0 virtual machine on a laptop.
+- **The Raspberry Pi 5 bench build hasn't run on a Pi yet.** It has run only on the virtual machine.
+- **OpenPLC's web server and upload page aren't ported.** Programs are compiled on the host and loaded with `qnx/load-program.sh`.
+- **The timings move with the laptop's load** ([Timing on QEMU](FACTS.md#timing-on-qemu)).
+- **"Safe" is a software latch, not a certified safety function.** On a real machine the emergency stop stays in hardware.
+
+<details>
+<summary>All known limits</summary>
+
+- On the Pi 5 bench rig the motor light, the gate servo and two break-beams are real. The belt, encoder and boxes stay simulated. The bench backend has run only against my stand-in for QNX's `rpi_gpio` (`qnx/tools/fake_rpi_gpio.c`), and guesses about `rpi_gpio` are marked `[unverified]` in `plant/pi_io.c`.
+- On the bench, "gate closed" means the closed pulse was sent. The servo has no position feedback.
+- The 0.15 ms median is the time until lineplant sets a flag that keeps the motor and gate off. The simulated belt stops at the next 1 ms tick. Nothing certifies it ([what "safe" means here](FACTS.md#what-safe-means-here)).
+- With the laptop quiet: 0.099 to 0.155 ms over 15 terminations. With every laptop core busy and the VM idle: up to 3.61 ms. Every recorded termination is in the range, and the Pi's numbers will replace these ([Timing on QEMU](FACTS.md#timing-on-qemu)).
+- lineplant and the supervisor still run as root, to attach `/dev/plc` and to start the runtime as another user. The runtime and the screen's server run as their own users ([F25, F26](FACTS.md#qnx-features-used)).
+- A dead runtime's close is served at the dying sender's priority, 10, not at the FIFO 49 of lineplant's `/dev/plc` thread. The load tests ran at 9, and work above 10 is untested ([F28](FACTS.md#qnx-features-used)).
+- `QNX_IO_DEVCTL=0` (shared memory again) and `QNX_SAFE_ON_CLOSE=0` (the supervisor alone makes the outputs safe, a median 0.68 ms, [F3a](FACTS.md#the-line)) turn the new paths off. `qnx/demo-sim.sh` passes either way.
+- Until 2026-12-09 the encoder rung tracked one box at a time. Now every box 45 mm or more behind the one ahead is diverted. The timer rung still tracks one box, as drawn ([F24](FACTS.md#the-line)).
+- A program change pauses the scan for about 0.6 s. The outputs hold and the belt keeps moving, so a box reaching the arrival beam then is missed. The change runs at priority 10, untested against load at 10 or above ([F6](FACTS.md#the-line), [F11](FACTS.md#real-time)).
+- Not every upstream test runs. The 25 host tests pass after two small patches, the Unity/CMock tests need Ceedling, which I haven't installed, and 4 of 73 Modbus cases fail the same way as on upstream's development branch ([pull request 227](https://github.com/Autonomy-Logic/openplc-runtime/pull/227), [F27a](FACTS.md#the-port)).
+- One demo run in an earlier close-path set failed a check: the belt was held, but the supervisor's state read `RESTARTING`. Both causes were fixed and the set passed 7 of 7 ([runs that failed](FACTS.md#runs-that-failed)).
+- The rungs weren't drawn by hand in the Editor's window. `editor-projects/ldgen.py` writes them in the Editor's format, and the Editor's own CLI compiles them.
+- Without its web server the runtime logs a harmless `Log socket connection failed` each second. OpenPLC's Python plugins do run. Modbus has been read from, not written to. There's no EtherCAT.
 - Every timing here is this project's own, on my setup. None is a comparison with another operating system.
-- **Built with an AI coding agent.** Claude Code did most of the typing, and every claim had to survive a run on the QNX target ([how it was built](docs/how-it-works.md#how-this-was-built)).
+- Built with an AI coding agent. Claude Code did most of the typing, and every claim had to survive a run on the QNX target ([how it was built](docs/how-it-works.md#how-this-was-built)).
+
+</details>
 
 ## Upstream contributions
 
