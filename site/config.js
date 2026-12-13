@@ -7,7 +7,7 @@ export const SITE = {
   // The state names, with the line under each. They appear on Conveyor 1's rung, under the first buttons and beside the line.
   STATES: {
         running: ['Running', 'The belt carries each box to the gate.'],
-    safe: ['Outputs off', 'The runtime was terminated. Motor off and gate closed'],
-    waiting: ['Waiting for Start', 'The controller is back. The belt stays stopped until you press Start.'],
+    safe: ['Outputs off', 'Runtime terminated. Motor off and gate closed'],
+    waiting: ['Waiting for Start', 'Runtime restarted. Belt held stopped until you press Start.'],
   },
 };
