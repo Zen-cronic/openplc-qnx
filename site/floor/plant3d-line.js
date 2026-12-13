@@ -34,7 +34,8 @@ export function createLine(parent, cfg, T, std, { reduced }) {
   // Boxes, in the operator screen's colours: white on the belt, dark when diverted, yellow when missed
   const boxes = new Map(), bodyGeo = (() => { const s = new THREE.Shape(), a = L / 2 - 2, b = BOX_W / 2 - 2; s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); const g = new THREE.ExtrudeGeometry(s, { depth: BOX_H - 4, bevelSize: 2, bevelThickness: 2, bevelSegments: 4 }); return g.rotateX(-Math.PI / 2).translate(0, 2 - BOX_H / 2, 0); })();
   const topGeo = new THREE.PlaneGeometry(L - 5, BOX_W - 5);
-  const LOOK = { missed: [T.warn, T.ink], diverted: ['#2C3337', T.box] };
+  // Diverted boxes are dark in every palette, so their numbers are white to read on the dark top
+  const LOOK = { missed: [T.warn, T.ink], diverted: ['#2C3337', '#FFFFFF'] };
   const number = (id, w, h, bg, fg) => textTexture(w * 8, h * 8, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = fg; g.font = `700 ${ch * (id > 99 ? 0.55 : 0.92)}px "Barlow Semi Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(id), cw / 2, ch * 0.55); });
   const unpaint = b => { for (const p of b.group.children) { p.material.map?.dispose(); p.material.dispose(); } };
   function paint(b, result) {

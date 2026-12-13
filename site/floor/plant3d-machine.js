@@ -52,7 +52,7 @@ export function buildMachine(scene, cfg, T, std) {
   const boltZ = (x, y, z, s = 1, r = 3.1) => { put(rod(r * 1.5, 1, 20), M.fastener, x, y, z + s * 0.5, QUARTER); put(hex(r, 2.8), M.fastener, x, y, z + s * 2.2, s * QUARTER); };
   const boltY = (x, y, z, r = 2.6) => { put(rod(r * 1.5, 0.8, 20), M.fastener, x, y + 0.4, z); put(hex(r, 2.4), M.fastener, x, y + 1.8, z); };
   const print = (text, w, h, x, y, z) => {
-    const map = textTexture(w * 8, h * 8, (g, cw, ch) => { g.fillStyle = T.ink; g.font = `600 ${ch * 0.86}px "Barlow Semi Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, cw / 2, ch * 0.54); });
+    const map = textTexture(w * 8, h * 8, (g, cw, ch) => { g.fillStyle = T.label ?? T.ink; g.font = `600 ${ch * 0.86}px "Barlow Semi Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, cw / 2, ch * 0.54); });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.position.set(x, y, z); m.receiveShadow = true; scene.add(m);
   };
