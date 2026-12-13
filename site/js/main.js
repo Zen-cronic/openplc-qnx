@@ -30,8 +30,10 @@ const prefers = matchMedia('(prefers-reduced-motion: reduce)');
 let still = prefers.matches, wake = 0;
 const poke = (ms = 1500) => { wake = performance.now() + ms; };
 
-const heroBelt = createDrawing($('#c1-belt'), line, true);
-heroBelt.draw(performance.now(), 0, true);
+// Conveyor 1's small belt is on the first screen only in the ladder version. With the 3D floor, the floor shows it.
+const ladderHero = root.dataset.hero === 'ladder';
+const heroBelt = ladderHero ? createDrawing($('#c1-belt'), line, true) : null;
+heroBelt?.draw(performance.now(), 0, true);
 // Everything below the first screen is built afterwards, one piece per task, so no single task holds up the page.
 // Each piece is drawn once when built, so a part that starts off screen is never seen half built.
 let drawing = null, progDrawing = null, plantDrawing = null, ladder = null, times = null, scans = null;
@@ -159,8 +161,8 @@ for (const a of links) spy.observe($(a.hash));
 const wIn = $('.w-in'), wOut = $('.w-out');
 let msg = 0;
 function drawFlow(dt) {
-  const live = line.scanning && !still;
-  if (live) msg = (msg + dt / 1000) % 1;
+  // The messages no longer travel along the wires: the page keeps motion to the line itself
+  const live = false;
   const a = msg < 0.5, k = a ? msg * 2 : msg * 2 - 1;
   wIn.toggleAttribute('data-go', live && a); wOut.toggleAttribute('data-go', live && !a);
   wIn.style.setProperty('--p', (1 - k).toFixed(3)); wOut.style.setProperty('--p', k.toFixed(3));
@@ -178,7 +180,7 @@ function frame(now) {
   if (!still || line.phase === 'safe') line.step(dt);
   const active = line.moving && !still || now < wake || line.phase === 'safe';
   if (vis.hero) {
-    if (active) { heroBelt.draw(now, dt, still); drawC1(); }
+    if (active && ladderHero) { heroBelt.draw(now, dt, still); drawC1(); }
     if (floor && (still || now - floorAt > 50)) { floorAt = now; floor.draw(now, still); }
   }
   if (vis.draw && active) drawing?.draw(now, dt, still);

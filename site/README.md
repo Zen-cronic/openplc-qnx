@@ -31,6 +31,12 @@ The page is drawn as a ladder diagram. Two power rails run down the sides and ea
 
 ## The shop floor
 
-The first screen lists eleven machines as rungs, and each output is a coil that fills blue when it is on. Conveyor 1 is this project's line from `js/line.js`. Each of the other ten replays one third-party program's outputs, recorded scan by scan on the QNX virtual machine (`floor/recordings/third-party/`), in a loop at the recorded scan time (`js/floor.js`). The rung names each program's author and licence. The page says it is a replay and not connected to a QNX machine.
+The first screen comes in three versions, picked with `?hero=` in the address. They exist so the look can be compared, and only one should ship.
 
-The rungs are plain markup, so the first paint already has the whole floor and nothing moves when the recordings arrive. The replay updates about 20 times a second, only while the floor is on screen, and holds one fixed moment while the page stands still. `floor/` still holds the 3D floor from `hmi/shopfloor.html` (copied by `scripts/site-floor.sh`), which this page no longer loads.
+- `?hero=center` (the default): the 3D floor is the main picture, framed by the rails, with Conveyor 1's Motor and Gate coils and its state beside it. Those follow the frame's own Conveyor 1.
+- `?hero=bg`: the 3D floor fills the first screen behind the headline, under a scrim in the page colour, and plays at half speed. On phones it sits below the headline instead.
+- `?hero=ladder`: the eleven machines as rungs beside the headline, with Conveyor 1's small belt from `js/line.js`.
+
+The 3D floor is `floor/`, a copy of `hmi/shopfloor.html` made by `scripts/site-floor.sh`. `js/floor3d.js` loads it the same way the earlier page did: a still picture paints first, the frame loads only after the page has loaded and gone quiet on a large screen with a mouse when motion is allowed, and phones, reduced motion and Save-Data get a "Play the 3D floor" button. The frame draws nothing while it is out of view, while the tab is hidden or while "Pause all motion" is on. The page hides the frame's own labels and buttons, because it shows its own words.
+
+Below the floor, the other ten machines are listed as rungs. Each names its program's author and licence, and each output is a coil that fills blue when it is on. They replay the third-party recordings made scan by scan on the QNX virtual machine (`floor/recordings/third-party/`), moving on to the next moment only every 3 s, and hold still while the page stands still (`js/floor.js`). The page says it is a replay and not connected to a QNX machine.

@@ -11,10 +11,16 @@
 <meta name="theme-color" content="#F4F6F8">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/LeagueGothic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/Epilogue-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Epilogue-var.woff2" as="font" type="font/woff2" crossorigin media="(min-width: 721px)">
 <link rel="stylesheet" href="styles.css">
-<script>document.documentElement.classList.add('js');</script>
+<script>
+// ?hero=center (the default), ?hero=bg or ?hero=ladder picks how the first screen shows the shop floor
+(() => { const r = document.documentElement, h = new URLSearchParams(location.search).get('hero'); r.classList.add('js'); r.dataset.hero = ['bg', 'center', 'ladder'].includes(h) ? h : 'center'; })();
+</script>
+<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="img/floor-tall-780.webp" fetchpriority="high">
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/floor3d.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -42,17 +48,40 @@
   <div class="rails" aria-hidden="true"><i></i><i></i></div>
   <section class="sec hero" id="floor" aria-labelledby="headline">
     <span class="no" aria-hidden="true">1</span>
-    <div class="hero-text">
-      <h1 id="headline"><span>Terminate the</span> <span>PLC runtime.</span> <span>The belt stops.</span></h1>
-      <p class="lead">A PLC is the controller that runs a machine, and the runtime is its software. This is OpenPLC, ported to QNX&nbsp;8.0. Terminate Conveyor&nbsp;1’s runtime, and its motor and gate go off within one 10&nbsp;ms scan.</p>
-      <div class="keys">
-        <button type="button" class="btn btn-stop" data-act="terminate">Terminate the runtime</button>
-        <button type="button" class="btn btn-line" data-act="start" aria-disabled="true">Start</button>
+    <div class="hero-top">
+      <div class="hero-text">
+        <h1 id="headline"><span>Terminate the</span> <span>PLC runtime.</span> <span>The belt stops.</span></h1>
+        <div class="hero-copy">
+          <p class="lead lead-ladder">A PLC is the controller that runs a machine, and the runtime is its software. This is OpenPLC, ported to QNX&nbsp;8.0. Terminate Conveyor&nbsp;1’s runtime, and its motor and gate go off within one 10&nbsp;ms scan.</p>
+          <p class="lead lead-3d">A PLC is the controller that runs a machine, and the runtime is its software. Every machine on this floor replays outputs recorded from OpenPLC, ported to QNX&nbsp;8.0. Watch Conveyor&nbsp;1: its runtime is terminated, the motor stops and the gate closes, and it waits for Start.</p>
+          <div class="keys">
+            <button type="button" class="btn btn-stop" data-act="terminate">Terminate the runtime</button>
+            <button type="button" class="btn btn-line" data-act="start" aria-disabled="true">Start</button>
+          </div>
+          <div class="keys-3d"><a class="btn btn-stop" href="#line">Terminate the runtime yourself</a></div>
+          <p class="say" aria-live="polite"><b data-word>Running</b> <span data-line>The belt carries each box to the gate.</span></p>
+        </div>
       </div>
-      <p class="say" aria-live="polite"><b data-word>Running</b> <span data-line>The belt carries each box to the gate.</span></p>
+      <div class="stage-wrap">
+        <div class="floor-stage" id="floor-stage">
+          <picture>
+            <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-tall-780.webp">
+            <img class="floor-poster" src="img/floor-wide-1880.webp" srcset="img/floor-wide-1200.webp 1200w, img/floor-wide-1880.webp 1880w, img/floor-wide-2880.webp 2880w" sizes="100vw" width="1880" height="626" fetchpriority="high" alt="A simulated factory floor with eleven machines. Conveyor 1, in the middle, is wired to a controller cabinet.">
+          </picture>
+          <button type="button" class="btn btn-line btn-s floor-play" id="floor-play" hidden>Play the 3D floor</button>
+          <p class="floor-note" id="floor-note" hidden>This browser can’t draw the 3D floor, so this is a still picture of it.</p>
+        </div>
+        <div class="c1-read" aria-label="Conveyor 1 on the floor">
+          <p class="c1-read-name">Conveyor&nbsp;1<small>This project’s own program</small></p>
+          <span class="coils" aria-hidden="true"><span class="coil" data-f="motor" data-on><i></i>Motor</span><span class="coil" data-f="gate"><i></i>Gate</span></span>
+          <p class="tag" data-f-word data-level="none">Running</p>
+        </div>
+        <p class="stage-note">A replay of recordings, not connected to a QNX machine. Motion is animated.</p>
+      </div>
     </div>
 
     <figure class="sheet floor" aria-labelledby="floor-cap">
+      <p class="rungs-h">The other ten machines on the floor, and who wrote their programs</p>
       <ol class="rungs" aria-label="Eleven machines and the people who wrote their programs">
         <li class="m c1" id="c1">
           <p class="m-name">Conveyor&nbsp;1<small>This project’s own program</small></p>
@@ -148,7 +177,7 @@
       <div class="wire wire-plant" aria-hidden="true"></div>
       <div class="node node-plant" data-node="plant"><h3>Simulated conveyor</h3><div class="draw-p" id="draw-plant"></div><dl><div><dt>Motor</dt><dd data-say="motor">On</dd></div><div><dt>Gate</dt><dd data-say="gate">Closed</dd></div></dl></div>
     </div>
-    <div class="flow-act"><button type="button" class="btn btn-stop" data-act="line">Terminate the runtime</button><p class="fine">Every 10&nbsp;ms the runtime reads the inputs and sends back the outputs. The messages are drawn 100 times slower.</p></div>
+    <div class="flow-act"><button type="button" class="btn btn-stop" data-act="line">Terminate the runtime</button><p class="fine">Every 10&nbsp;ms the runtime reads the inputs and sends back the outputs.</p></div>
     <ol class="steps" id="steps">
       <li data-step="1"><b>0 ms</b><span>The runtime is terminated. It gets no chance to clean up.</span></li>
       <li data-step="2"><b>0.151 ms, median</b><span>Its connection closes. The resource manager stops the motor and closes the gate.</span></li>
