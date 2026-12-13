@@ -99,4 +99,4 @@ Three pull requests and two issues to OpenPLC ([PR 288](https://github.com/Auton
 
 ## Licence
 
-GPL-3.0-only, the same as OpenPLC Runtime. The STruC++ runtime headers used by the program modules carry their runtime exception. The 3D view uses three.js 0.187.0, vendored unchanged in `hmi/vendor/three/` under its MIT licence. The diagram's fonts, Saira Semi Condensed, Literata and Martian Mono, are under the Open Font License (`docs/architecture/fonts/`).
+GPL-3.0-only, the same as OpenPLC Runtime. The STruC++ runtime headers used by the program modules carry their runtime exception. The 3D view uses three.js 0.187.0, vendored unchanged in `hmi/vendor/three/` under its MIT licence.
