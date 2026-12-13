@@ -166,9 +166,9 @@ async function main() {
   const stationViews = scene.stations.map(s => s.program);
   const route = ['line', ...stationViews, ...TOUR, 'floor'].filter(v => scene.views.includes(v));
   const count = Object.keys(recs).length;
-  const stationCredit = records ? " Four stations at the front show this project's own records: Modbus reads, process permissions, a kernel trace and a soak test." : '';
+  // The title plate already says what the machines and stations are. The credits name where the programs come from.
   $('credits').replaceChildren(
-    el('p', `${count === 10 ? 'Ten' : count} machines replay open-source PLC programs from GitHub. Each card names its author and licence.${stationCredit}`),
+    el('p', `The ${count === 10 ? 'ten' : count} machines' programs are open source, from GitHub. Each card names its author and licence.`),
     el('p', `Recorded one after another on the QNX virtual machine and played back in loops. Motion is animated. ${feed.recordedAt ? 'Conveyor 1 replays a separate recorded run of the controller.' : 'The controller runs Conveyor 1 live.'}`));
   // On a tall screen the machine plates scroll above the credits, so they need its height.
   new ResizeObserver(([e]) => root.style.setProperty('--credits-h', `${Math.ceil(e.borderBoxSize[0].blockSize)}px`)).observe($('credits'));
