@@ -12,7 +12,7 @@
   "counts": [
     { "value": "141 of 141", "label": "Terminations passed in the soak test so far", "item": "soak", "status": "interim", "date": "13 Dec" },
     { "value": "13 of 13", "label": "Privilege checks as expected", "item": "access", "status": "passed", "date": "12 Dec" },
-    { "value": "0 of 541", "label": "Modbus reads left without an answer", "item": "modbus", "status": "passed", "date": "12 Dec" },
+    { "value": "541 of 541", "label": "Modbus reads answered", "item": "modbus", "status": "passed", "date": "12 Dec" },
     { "value": "10 of 10", "label": "Programs by other people right at every scan", "item": "sorting", "status": "passed", "date": "8 Dec" }
   ],
   "groups": [
@@ -47,7 +47,7 @@
       "name": "Operator screen over Modbus",
       "verdict": "Every Modbus read got an answer while the line ran.",
       "rows": [
-        { "category": "Reads while the line ran, every 20 ms", "result": "541 reads in 12 s, 0 without an answer", "status": "passed", "date": "12 Dec" },
+        { "category": "Reads while the line ran, every 20 ms", "result": "541 of 541 reads answered, in 12 s", "status": "passed", "date": "12 Dec" },
         { "category": "Upstream's Modbus tests on QNX", "result": "69 of 73 pass. The 4 failures are the same 2 tests in two folders, not QNX-specific by code reading", "status": "checked", "date": "12 Dec" }
       ],
       "records": ["modbus"],

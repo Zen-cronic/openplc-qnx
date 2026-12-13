@@ -105,42 +105,67 @@ function Card({ item, data, onClose, onRecord, zoomed, onZoom, cardRef, c1, line
   );
 }
 
+// The status word a list row shows. Only words that carry meaning: Passed, So far and Finding, one hue each.
+const LIST_STATUS = ['finding', 'interim', 'passed'];
+const listStatus = it => LIST_STATUS.find(s => it.rows.some(r => r.status === s));
+// "All MIT licence except Centrifuge, Apache-2.0", read from the recordings, not written by hand
+function licenceLine(list) {
+  const count = new Map();
+  for (const it of list) if (it.licence) count.set(it.licence, (count.get(it.licence) ?? 0) + 1);
+  const [main] = [...count].sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (!main) return '';
+  const rest = list.filter(it => it.licence && it.licence !== main);
+  return rest.length ? `All ${main} licence except ${rest.map(it => `${it.name}, ${it.licence}`).join(' and ')}.` : `All ${main} licence.`;
+}
+
 function Overview({ data, items, onPick, onClose }) {
   const ref = useRef();
   useEffect(() => { const d = ref.current; d.showModal(); const c = () => onClose(); d.addEventListener('close', c); return () => d.removeEventListener('close', c); }, [onClose]);
-  const severity = ['finding', 'interim', 'passed', 'checked', 'recorded'];
-  const groups = [
-    { title: 'Conveyor 1 and its records', ids: ['line', 'controller', 'soak', 'trace', 'access', 'modbus'] },
-    { title: `Programs by other people, recorded on QNX and replayed. All ten passed the check at every scan, ${data.machine_rows.check_date}.`, chips: false, ids: MACHINES.filter(m => m.group === 'recorded').map(m => m.id) },
-    { title: 'Scenery, moving on a loop with no PLC behind it', ids: MACHINES.filter(m => m.group === 'scenery').map(m => m.id) },
-  ];
+  const pick = id => { ref.current.close(); onPick(id); };
+  const get = ids => ids.map(id => items.get(id)).filter(Boolean);
+  const records = get(['line', 'controller', 'soak', 'trace', 'access', 'modbus']);
+  const recorded = get(MACHINES.filter(m => m.group === 'recorded').map(m => m.id));
+  const scenery = get(MACHINES.filter(m => m.group === 'scenery').map(m => m.id));
+  const names = scenery.map((it, i) => (i ? it.name.charAt(0).toLowerCase() + it.name.slice(1) : it.name));
   return (
     <dialog className="pl-overview" ref={ref} aria-labelledby="pl-ov-h">
       <header><h2 id="pl-ov-h">All machines</h2><button type="button" className="pl-btn" onClick={() => ref.current.close()}>Close</button></header>
       <div className="pl-counts">
         {data.counts.map(c => (
-          <button key={c.item} type="button" className="pl-count" onClick={() => { ref.current.close(); onPick(c.item); }}>
-            <b>{c.value}</b><span>{c.label}</span><Pill row={c} pills={data.pills} />
+          <button key={c.item} type="button" className="pl-count" onClick={() => pick(c.item)}>
+            <b>{c.value}</b><span>{c.label}</span>
           </button>
         ))}
       </div>
-      {groups.map(g => (
-        <section key={g.title}>
-          <h3>{g.title}</h3>
-          <div className="pl-tiles">
-            {g.ids.map(id => {
-              const it = items.get(id); if (!it) return null;
-              const status = severity.find(s => it.rows.some(r => r.status === s)), row = status ? it.rows.find(r => r.status === status) : null;
-              return (
-                <button key={id} type="button" className="pl-tile" onClick={() => { ref.current.close(); onPick(id); }}>
-                  <b>{it.name}</b><span>{it.group === 'scenery' ? 'Scenery, no PLC' : it.group === 'recorded' ? it.rows[0]?.result : it.kind}</span>
-                  {row && g.chips !== false && <Pill row={row} pills={data.pills} />}
+      <section>
+        <h3>Conveyor 1 and its records</h3>
+        <ul className="pl-list">
+          {records.map(it => {
+            const st = listStatus(it);
+            return (
+              <li key={it.id}>
+                <button type="button" onClick={() => pick(it.id)}>
+                  <b>{it.name}</b><span>{it.kind}</span>
+                  {st && <i className="pl-word" data-status={st}>{data.pills[st]}</i>}
                 </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section>
+        <h3>Programs by other people, recorded on QNX and replayed</h3>
+        <ul className="pl-list pl-list-2">
+          {recorded.map(it => (
+            <li key={it.id}><button type="button" onClick={() => pick(it.id)}><b>{it.name}</b><span>by {it.author}</span></button></li>
+          ))}
+        </ul>
+        <p className="pl-note">All ten matched the expected values at every scan on QNX. {licenceLine(recorded)}</p>
+      </section>
+      <section>
+        <h3>Scenery</h3>
+        <p className="pl-note">{names.join(', ')}. They move on a loop with no PLC behind them.</p>
+      </section>
     </dialog>
   );
 }
@@ -204,6 +229,11 @@ export function App({ data, replay, programs, opts }) {
   const [focus, setFocus] = useState(null);
   const items = useMemo(() => buildItems(data, MACHINES, programs), [data, programs]);
   const coarse = useMemo(() => matchMedia('(pointer: coarse)').matches, []);
+  // The wheel zooms only while the plant has focus (a click on it or Tab), so the page still scrolls past it
+  const [engaged, setEngaged] = useState(false);
+  const [look, setLook] = useState(null);
+  const [resetKey, setResetKey] = useState(0);
+  const rig = useRef(null);
   const playing = !paused && !reduced && visible;
   world.selected = selected;
 
@@ -240,6 +270,22 @@ export function App({ data, replay, programs, opts }) {
     };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, [selected, overview, record, clear]);
+  // Keys while the plant has focus: arrows turn and tilt, Shift with an arrow or W, A, S, D moves along the floor,
+  // + and - zoom, Home or 0 goes back to the whole floor. Not inside the card or a dialog, where keys do their usual work.
+  const onKey = e => {
+    if (e.target.closest('.pl-card, dialog') || e.altKey || e.ctrlKey || e.metaKey || !rig.current) return;
+    const r = rig.current, turn = Math.PI / 12, tilt = 0.12, k = e.key;
+    const home = () => { setTouring(false); clear(); setLook(null); setResetKey(n => n + 1); };
+    const act = {
+      ArrowLeft: () => (e.shiftKey ? r.pan(-1, 0) : r.orbit(turn)), ArrowRight: () => (e.shiftKey ? r.pan(1, 0) : r.orbit(-turn)),
+      ArrowUp: () => (e.shiftKey ? r.pan(0, 1) : r.tilt(-tilt)), ArrowDown: () => (e.shiftKey ? r.pan(0, -1) : r.tilt(tilt)),
+      a: () => r.pan(-1, 0), d: () => r.pan(1, 0), w: () => r.pan(0, 1), s: () => r.pan(0, -1),
+      '+': () => r.zoom(0.8), '=': () => r.zoom(0.8), '-': () => r.zoom(1.25), _: () => r.zoom(1.25),
+      Home: home, 0: home,
+    }[k.length === 1 ? k.toLowerCase() : k] ?? null;
+    if (!act) return;
+    e.preventDefault(); setTouring(false); world.userMoved = true; act();
+  };
   // Tour: Conveyor 1 first, then its records, then the plant. Any click on the floor stops it.
   useEffect(() => {
     if (!touring) return;
@@ -258,7 +304,11 @@ export function App({ data, replay, programs, opts }) {
   };
   const item = selected && items.get(selected);
   return (
-    <div className="pl-root" ref={root} data-layout={layout} data-selected={selected || ''} data-still={playing ? '' : '1'}>
+    <div className="pl-root" ref={root} data-layout={layout} data-selected={selected || ''} data-still={playing ? '' : '1'}
+      tabIndex={0} role="group" aria-roledescription="3D view" aria-label="Plant floor. Arrow keys turn the view, Shift and an arrow moves it, plus and minus zoom, Tab moves between machines."
+      onKeyDown={onKey} onFocus={() => setEngaged(true)}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setEngaged(false); }}
+      onPointerDown={e => { if (e.target.closest('.pl-canvas') && document.activeElement !== root.current) root.current.focus({ preventScroll: true }); }}>
       <Canvas className="pl-canvas" dpr={[1, 1.5]} frameloop={!visible ? 'never' : playing ? 'always' : 'demand'} shadows={{ type: THREE.PCFShadowMap }} flat
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         camera={{ position: restOf(layout, opts.frame).pos, fov: restOf(layout, opts.frame).fov, near: 0.5, far: 160 }}
@@ -266,7 +316,8 @@ export function App({ data, replay, programs, opts }) {
         onPointerMissed={() => { if (selected) { setTouring(false); clear(); } }}>
         <Clock replay={replay} playing={playing} onC1={onC1} />
         <Plant onPick={userPick} />
-        <CameraRig view={view} layout={layout} reduced={reduced} shift={opts.shift ?? 0} frame={opts.frame} />
+        <CameraRig view={view} layout={layout} reduced={reduced} shift={opts.shift ?? 0} frame={opts.frame}
+          look={look} resetKey={resetKey} zoom={engaged || coarse} apiRef={rig} />
         <Projector tags={tags} leader={leader} cardRef={cardRef} layout={layout} />
       </Canvas>
 
@@ -277,7 +328,7 @@ export function App({ data, replay, programs, opts }) {
           return (
             <button key={m.id} type="button" className="pl-tag" data-group={m.group} data-shown={shown(m.id) ? '1' : ''} data-sel={selected === m.id ? '1' : ''}
               ref={n => n ? tags.current.set(m.id, n) : tags.current.delete(m.id)}
-              onFocus={() => setFocus(m.id)} onBlur={() => setFocus(null)} onMouseEnter={() => setFocus(m.id)} onClick={() => userPick(m.id)}>
+              onFocus={e => { setFocus(m.id); if (e.target.matches(':focus-visible') && !selected) setLook(m.id); }} onBlur={() => setFocus(null)} onMouseEnter={() => setFocus(m.id)} onClick={() => userPick(m.id)}>
               <span className="pl-tag-name">{m.tag && !(selected === m.id || focus === m.id) ? m.tag : it.name}</span>
               {m.id === 'line' && c1 && <span className="pl-tag-state" data-level={c1.level}>{stateWord(c1)}</span>}
               <span className="pl-tag-line">{hoverLine(m.id, m.group)}</span>
@@ -301,7 +352,8 @@ export function App({ data, replay, programs, opts }) {
         {reducedPref && <button type="button" className="pl-btn" aria-pressed={motionAsked} onClick={() => setMotionAsked(v => !v)}>{motionAsked ? 'Hold still' : 'Play'}</button>}
       </div>
       <div className="pl-hint">
-        <p>{coarse ? 'Drag to turn. Tap a machine.' : 'Drag to turn. Click a machine. Esc to go back.'}</p>
+        <p>{coarse ? 'Drag to turn. Pinch to zoom. Tap a machine.' : 'Drag to turn, right-drag to move. Click a machine. Esc to go back.'}</p>
+        {!coarse && <p>{engaged ? 'Scroll to zoom. Arrow keys turn, Shift and arrow keys move, Home goes back.' : 'Click the floor to zoom with the scroll wheel and use the arrow keys.'}</p>}
         {opts.note !== false && <p>A replay in your browser, not a live QNX machine.</p>}
       </div>
       {opts.status !== false && !selected && <C1State replay={replay} playing={playing} still={!playing} />}

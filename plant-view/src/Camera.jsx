@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei/core/OrbitControls.js';
-import { byId } from './layout.js';
+import { byId, PLANT } from './layout.js';
 import { world } from './world.js';
 import { ease } from './geo.js';
 
@@ -31,7 +31,20 @@ export function viewOf(id, layout, camera) {
   return { pos: pos.toArray(), target: target.toArray(), fov: REST[layout].fov };
 }
 
-export function CameraRig({ view, layout, reduced, onSettle, shift = 0, frame }) {
+// Where the camera may go: above the floor, inside the side and back walls, and not so far out that the plant is lost.
+// The front of the hall is open, so the camera may stand in front of it.
+const LIMIT = {
+  target: { x: PLANT.w / 2 - 4, zMin: -PLANT.d / 2 + 3, zMax: PLANT.d / 2 - 3 },
+  cam: { x: PLANT.w / 2 - 1.5, zMin: -PLANT.d / 2 + 1.5, zMax: PLANT.d / 2 + 26, yMin: 1.5 },
+  dist: [3.5, 42], polar: [0.3, 1.25],
+};
+const clampV = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function keepInside(pos, target) {
+  target.x = clampV(target.x, -LIMIT.target.x, LIMIT.target.x); target.z = clampV(target.z, LIMIT.target.zMin, LIMIT.target.zMax); target.y = clampV(target.y, 0, 3);
+  pos.x = clampV(pos.x, -LIMIT.cam.x, LIMIT.cam.x); pos.z = clampV(pos.z, LIMIT.cam.zMin, LIMIT.cam.zMax); pos.y = Math.max(LIMIT.cam.yMin, pos.y);
+}
+
+export function CameraRig({ view, layout, reduced, onSettle, shift = 0, frame, look, resetKey = 0, zoom = false, apiRef }) {
   const { camera, invalidate, size } = useThree();
   // On the landing page the headline covers the left of the floor, so the resting view is drawn shifted right by
   // this share of the width. With a machine open, the card takes the right side, so the shift eases to two thirds and
@@ -60,7 +73,43 @@ export function CameraRig({ view, layout, reduced, onSettle, shift = 0, frame })
     }
     flight.current = { from, to: { pos: new THREE.Vector3(...goal.pos), target: new THREE.Vector3(...goal.target) }, fov0: camera.fov, fov1: goal.fov, t: 0, ms: 950 };
     invalidate();
-  }, [view, layout, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view, layout, reduced, resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A short eased move from where the camera is, or a jump under reduced motion
+  const moveTo = (pos, target, ms = 280) => {
+    keepInside(pos, target);
+    if (reduced || !controls.current) {
+      camera.position.copy(pos); controls.current?.target.copy(target); controls.current?.update(); flight.current = null; invalidate(); return;
+    }
+    flight.current = { from: { pos: camera.position.clone(), target: controls.current.target.clone() }, to: { pos, target }, fov0: camera.fov, fov1: camera.fov, t: 0, ms };
+    invalidate();
+  };
+  // The keyboard's moves: turn round the point the camera looks at, tilt, move along the floor, zoom
+  useEffect(() => {
+    if (!apiRef) return;
+    const here = () => {
+      const f = flight.current, target = (f ? f.to.target : controls.current.target).clone(), pos = (f ? f.to.pos : camera.position).clone();
+      return { pos, target, sph: new THREE.Spherical().setFromVector3(pos.clone().sub(target)) };
+    };
+    const place = (target, sph) => target.clone().add(new THREE.Vector3().setFromSpherical(sph));
+    apiRef.current = {
+      orbit(d) { const { target, sph } = here(); sph.theta += d; moveTo(place(target, sph), target); },
+      tilt(d) { const { target, sph } = here(); sph.phi = clampV(sph.phi + d, LIMIT.polar[0], LIMIT.polar[1]); moveTo(place(target, sph), target); },
+      zoom(k) { const { target, sph } = here(); sph.radius = clampV(sph.radius * k, LIMIT.dist[0], LIMIT.dist[1]); moveTo(place(target, sph), target); },
+      pan(right, ahead) {
+        const { pos, target, sph } = here(), step = Math.max(1.2, sph.radius * 0.14);
+        const fwd = target.clone().sub(pos).setY(0).normalize(), side = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+        const d = side.multiplyScalar(right * step).add(fwd.multiplyScalar(ahead * step));
+        moveTo(pos.add(d), target.add(d));
+      },
+    };
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  // Keyboard focus on a machine's label brings that machine to the middle of the view, at the same distance and angle
+  useEffect(() => {
+    const m = look && byId.get(look);
+    if (!m || !controls.current) return;
+    const target = new THREE.Vector3(m.x, 0.6, m.z), pos = camera.position.clone().add(target.clone().sub(controls.current.target));
+    moveTo(pos, target, 420);
+  }, [look]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrame((_, delta) => {
     const f = flight.current; if (!f) return;
     f.t += Math.min(delta, 0.05) * 1000;
@@ -71,8 +120,16 @@ export function CameraRig({ view, layout, reduced, onSettle, shift = 0, frame })
     controls.current.update();
     if (k >= 1) { flight.current = null; onSettle?.(); } else invalidate();
   });
+  // Dragging and zooming stay inside the same limits
+  const onChange = () => {
+    const c = controls.current; if (!c || flight.current) return;
+    const p = camera.position, t = c.target, before = p.clone().add(t);
+    keepInside(p, t);
+    if (!p.clone().add(t).equals(before)) c.update();
+  };
   return (
-    <OrbitControls ref={controls} makeDefault enableZoom={false} enablePan={false} enableDamping dampingFactor={0.12} rotateSpeed={0.45}
-      minPolarAngle={0.45} maxPolarAngle={1.15} onStart={() => { flight.current = null; world.userMoved = true; }} />
+    <OrbitControls ref={controls} makeDefault enableZoom={zoom} enablePan screenSpacePanning={false} enableDamping dampingFactor={0.12} rotateSpeed={0.45}
+      zoomSpeed={0.6} panSpeed={0.8} minDistance={LIMIT.dist[0]} maxDistance={LIMIT.dist[1]} minPolarAngle={LIMIT.polar[0]} maxPolarAngle={LIMIT.polar[1]}
+      onChange={onChange} onStart={() => { flight.current = null; world.userMoved = true; }} />
   );
 }

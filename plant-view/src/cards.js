@@ -31,6 +31,7 @@ export function buildItems(data, machines, programs) {
       const loop = doc ? doc.scans * doc.scan_ms / 1000 : 0;
       items.set(m.id, {
         id: m.id, group: 'recorded', name: src.name || m.name || m.id, kind: src.kind,
+        author: doc?.author, licence: doc?.licence,
         verdict: shared.verdict ?? `Every recorded output was right at every scan on QNX: ${src.check}.`,
         rows: [
           ...(doc ? [{ category: 'Program', result: `“${doc.program}” by ${doc.author}, ${doc.licence} licence` }] : []),
