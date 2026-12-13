@@ -46,7 +46,7 @@ if [ -z '${PLANT_ONLY:-}' ]; then
   if [ '${SUPERVISOR:-1}' = 1 ]; then (bin/linesup -l plc_main.log -- bin/plc_main --print-logs > sup.log 2>&1 &)
   else (bin/plc_main --print-logs > plc_main.log 2>&1 &); fi
 fi
-(bin/hmi-server -b $BIND -p $PORT -r hmi > hmi.log 2>&1 &); sleep 0.3
+(bin/hmi-server -b $BIND -p $PORT -r hmi -u ${HMI_USER:-plchmi} > hmi.log 2>&1 &); sleep 0.3
 grep '^plant' /dev/plc"
     if [ -n "${PLANT_ONLY:-}" ]; then echo "lineplant alone on $T (no runtime: jog= and swing= work)"
     else echo "line up on $T with $PROG; operator screen at http://$QNX_TARGET_IP:$PORT/"; fi ;;

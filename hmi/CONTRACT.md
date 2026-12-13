@@ -129,25 +129,25 @@ Every field below is already in `/api/state` or `/api/config`. `boxes[].lane` an
 
 | What it moves | Field | Unit and range | Where it comes from |
 |---|---|---|---|
-| Belt surface marks, rollers | `belt.pos_mm` | mm of belt travel since lineplant started, one decimal, only increases | lineplant tick, `plant/lineplant.c:128` (sim and bench); on a real belt (`plant = pi`) from the encoder. Sent by `hmi-server/hmi_server.c:79` |
+| Belt surface marks, rollers | `belt.pos_mm` | mm of belt travel since lineplant started, one decimal, only increases | lineplant tick, `plant/lineplant.c:128` (sim and bench); on a real belt (`plant = pi`) from the encoder. Sent by `hmi-server/hmi_server.c:86` |
 | Motor light | `belt.running` | `true` while the motor output is on | the output the plant applied after the supervisor's override, `plant/lineplant.c:295`; cleared by the safe latch, `include/line.h:232` |
-| Each box | `boxes[].id` | integer from 1, unique per lineplant run | `plant/lineplant.c:78`, sent at `hmi-server/hmi_server.c:96-98` |
+| Each box | `boxes[].id` | integer from 1, unique per lineplant run | `plant/lineplant.c:78`, sent at `hmi-server/hmi_server.c:103-105` |
 | | `boxes[].pos_mm` | mm, leading edge past the arrival beam; starts at `box_start_mm` (-20) | `plant/lineplant.c:134`; frozen once the box leaves the belt (`:346`, `:363`) |
-| | `boxes[].lane` | `belt`, `chute`, `off_end` | `hmi-server/hmi_server.c:96` from `on_belt` (`plant/lineplant.c:347`, `:363`) and `result` |
+| | `boxes[].lane` | `belt`, `chute`, `off_end` | `hmi-server/hmi_server.c:103` from `on_belt` (`plant/lineplant.c:347`, `:363`) and `result` |
 | | `boxes[].result` | `pending`, `diverted`, `missed`, `passed` | `plant/lineplant.c:344-360` |
-| Gate paddle | `gate.cmd` | `divert` (across the belt) or `home` (clear) | the gate output after the override, `plant/lineplant.c:296`; cleared by the safe latch, `include/line.h:233`. Sent at `hmi-server/hmi_server.c:85-87` |
-| | `gate_swing_ms` (config) | ms, 0 in the simulation | `config/line.conf`, sent at `hmi-server/hmi_server.c:218`; lineplant's own model at `plant/lineplant.c:302` |
+| Gate paddle | `gate.cmd` | `divert` (across the belt) or `home` (clear) | the gate output after the override, `plant/lineplant.c:296`; cleared by the safe latch, `include/line.h:233`. Sent at `hmi-server/hmi_server.c:92-94` |
+| | `gate_swing_ms` (config) | ms, 0 in the simulation | `config/line.conf`, sent at `hmi-server/hmi_server.c:222`; lineplant's own model at `plant/lineplant.c:302` |
 | Arrival beam | `sensors.arrival` | `true` while a box blocks it | `plant/lineplant.c:140` (the simulated beam the PLC sees) |
 | Gate beam | `sensors.gate` | `true` while a box blocks it | `plant/lineplant.c:141` |
 | Real beams (bench only) | `real_beams.arrival`, `real_beams.gate` | `true` while a hand blocks the Pi's real beam; `false` on `sim` | `plant/lineplant.c:248` |
-| Runtime state | `plc.state` | `RUNNING`, `STOPPED`, `TRANSITIONING`, `FAULT` | the runtime's report, `plant/lineplant.c:504`; `FAULT` from the close handler, `plant/lineplant.c:446`, or when the pid is gone, `hmi-server/hmi_server.c:70` |
-| Outputs held safe | `supervisor.state`, `supervisor.last_event` | `OK`, `SAFE_STATE`, `RESTARTING`; free text | `supervisor/linesup.c:133` and the lines around it; `hmi-server/hmi_server.c:100-101` |
-| Simulated or real | `plant` (config) | `sim`, `bench`, `pi` | `config/line.conf`, `hmi-server/hmi_server.c:218` |
+| Runtime state | `plc.state` | `RUNNING`, `STOPPED`, `TRANSITIONING`, `FAULT` | the runtime's report, `plant/lineplant.c:504`; `FAULT` from the close handler, `plant/lineplant.c:446`, or when the pid is gone, `hmi-server/hmi_server.c:77` |
+| Outputs held safe | `supervisor.state`, `supervisor.last_event` | `OK`, `SAFE_STATE`, `RESTARTING`; free text | `supervisor/linesup.c:131` and the lines around it; `hmi-server/hmi_server.c:107-108` |
+| Simulated or real | `plant` (config) | `sim`, `bench`, `pi` | `config/line.conf`, `hmi-server/hmi_server.c:222` |
 | Geometry | `sensor_to_gate_mm`, `divert_window_mm`, `box_len_mm`, `belt_len_mm`, `infeed_mm`, `box_start_mm` (config) | mm | `config/line.conf` |
 
 The moment, as on the operator screen (`#plant3d[data-state]`): `waiting-start` when `supervisor.state` is `SAFE_STATE`, `plc.state` is `RUNNING`, `belt.running` is false and `supervisor.last_event` says "until Start"; `safe-state` when `supervisor.state` is `SAFE_STATE` or `plc.state` is `FAULT`; then `restarting`, `switching` (`TRANSITIONING`), `stopped`, `running`; `stale` after `staleAfterS` (3 s) with no update; `connecting` before the first.
 
-Update rate: the server sends a state event when the document changes, at most 20 a second (`hmi-server/hmi_server.c:142`), and at least once a second (`:135`). The plant itself moves every 1 ms (`plant/lineplant.c:378`), and the page plays about 90 ms behind the newest document, so a 3D frame shows the belt up to about 150 ms (30 mm at 200 mm/s) behind the plant. `t_ms` is the controller's clock; use differences only.
+Update rate: the server sends a state event when the document changes, at most 20 a second (`hmi-server/hmi_server.c:149`), and at least once a second (`:135`). The plant itself moves every 1 ms (`plant/lineplant.c:378`), and the page plays about 90 ms behind the newest document, so a 3D frame shows the belt up to about 150 ms (30 mm at 200 mm/s) behind the plant. `t_ms` is the controller's clock; use differences only.
 
 Do not drive motion from `belt.speed_mm_s`. It is an estimate over the last 100 plant ticks (`plant/lineplant.c:321`): it decays for 100 ms after a stop (133.3 in the terminated example below, with the belt already stopped), and on the QEMU VM it reads high when ticks run late (262.6 and 346.5 against a nominal 200 in this run). `pos_mm` is the plant's own position.
 

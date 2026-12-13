@@ -100,7 +100,7 @@ export QNX_IO_DEVCTL=$DEVCTL QNX_SAFE_ON_CLOSE=$SAFE_ON_CLOSE
 (bin/lineplant -c config/line.conf > plant.log 2>&1 &); sleep 0.3
 if [ $SUP = 1 ]; then (bin/linesup -l plc_main.log -- bin/plc_main --print-logs > sup.log 2>&1 &)
 else (bin/plc_main --print-logs > plc_main.log 2>&1 &); fi
-(bin/hmi-server -b $IP -p $PORT -r hmi > hmi.log 2>&1 &)"
+(bin/hmi-server -b $IP -p $PORT -r hmi -u ${HMI_USER:-plchmi} > hmi.log 2>&1 &)"
 wait_for '.plc.state == "RUNNING" and .belt.running' 10 || { say "line did not come up"; r "tail -20 plc_main.log"; exit 1; }
 say "line up: $(field '"PLC " + .plc.state + ", program " + .plc.program + ", belt " + (.belt.speed_mm_s|tostring) + " mm/s"')"
 if [ "$DEVCTL" != 0 ]; then

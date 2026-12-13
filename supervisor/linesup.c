@@ -23,14 +23,12 @@
  * usage: linesup [-l <log file>] [-s <control socket>] -- <plc_main path> [args...]
  *        (run from the runtime's directory; socket default run/plc_runtime.socket) */
 #include "line.h"
+#include "runas.h"
 #include <signal.h>
 #include <spawn.h>
 #include <dirent.h>
-#include <grp.h>
 #include <libgen.h>
-#include <pwd.h>
 #include <sys/neutrino.h>
-#include <sys/procmgr.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -150,23 +148,12 @@ static int runtime_cred(const char *log)
         printf("linesup: QNX_IO_DEVCTL=0 maps the line's block (mode 0600, root): the runtime runs as root\n");
         return 0;
     }
-    struct passwd *pw = getpwnam(user);
-    if (!pw) { fprintf(stderr, "linesup: runtime_user %s: no such user\n", user); return -1; }
-    if (pw->pw_uid == 0) return 0;
-    run_uid = pw->pw_uid;
-    run_gid = pw->pw_gid;
-    /* The runtime inherits the supervisor's supplementary groups: give it only its
-     * own. Root's access does not depend on its groups, so linesup loses nothing. */
-    if (setgroups(1, &run_gid) == -1) { perror("linesup: setgroups"); return -1; }
-    /* Allowed to non-root, inherited across the spawn: PRIORITY for 1-99 only, and
-     * MEM_LOCK. The child gets the default non-root set for every other ability. */
-    int rc = procmgr_ability(0,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AOP_INHERIT_YES | PROCMGR_AID_PRIORITY,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_SUBRANGE | PROCMGR_AOP_INHERIT_YES | PROCMGR_AID_PRIORITY,
-        (uint64_t)1, (uint64_t)99,
-        PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AOP_INHERIT_YES | PROCMGR_AID_MEM_LOCK,
-        PROCMGR_AID_EOL);
-    if (rc != EOK) { fprintf(stderr, "linesup: procmgr_ability: %s\n", strerror(rc)); return -1; }
+    int r = runas_lookup(user, &run_uid, &run_gid);
+    if (r == -1) { fprintf(stderr, "linesup: runtime_user %s: no such user\n", user); return -1; }
+    if (r == 0) return 0;
+    /* only its own group; PRIORITY (1-99) and MEM_LOCK for non-root, inherited (include/runas.h) */
+    int rc = runas_prepare(run_gid);
+    if (rc != EOK) { fprintf(stderr, "linesup: runtime abilities: %s\n", strerror(rc)); return -1; }
     /* What the runtime writes: its log and its run folder (control socket, watchdog marker). */
     int fd = open(log, O_WRONLY | O_CREAT | O_APPEND, 0644);
     if (fd == -1 || fchown(fd, run_uid, run_gid) == -1) { fprintf(stderr, "linesup: %s: %s\n", log, strerror(errno)); return -1; }
@@ -253,12 +240,8 @@ int main(int argc, char **argv)
         posix_spawnattr_setschedpolicy(&sa, SCHED_FIFO);
         posix_spawnattr_setschedparam(&sa, &rsp);
         posix_spawnattr_setflags(&sa, POSIX_SPAWN_SETSCHEDULER | POSIX_SPAWN_SETSCHEDPARAM);
-        if (drop) {   /* real, effective and saved ids all become the runtime's, before it runs */
-            uint32_t xf = 0;
-            posix_spawnattr_getxflags(&sa, &xf);
-            posix_spawnattr_setcred(&sa, run_uid, run_gid);
-            posix_spawnattr_setxflags(&sa, xf | POSIX_SPAWN_SETCRED);
-        }
+        if (drop)   /* real, effective and saved ids all become the runtime's, before it runs */
+            runas_spawnattr(&sa, run_uid, run_gid);
         s->spawn_ns = line_now_ns();
         held_note = 0;   /* each restart announces its own hold, or the line stays RESTARTING */
         state(SUP_RESTARTING, nstart > 1 ? "restarting the runtime" : "starting the runtime");

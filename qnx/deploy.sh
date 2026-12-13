@@ -5,7 +5,7 @@
 #                                     logged in as root, and plant = pi in the Pi's copy of config/line.conf
 #   QNX_BOARD=pi PLANT=bench qnx/deploy.sh   the same, with plant = bench (the bench rig)
 # Target layout: $QNX_TARGET_DIR/{bin,lib,plugins,programs,run,build,config,hmi}
-# Creates the runtime's user (runtime_user in config/line.conf) on the target if it is missing.
+# Creates the runtime's user (runtime_user in config/line.conf) and the screen server's (plchmi) if missing.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$ROOT/qnx/env.sh"
@@ -48,14 +48,16 @@ if [ -d "$ROOT/config" ]; then
     fi
 fi
 if [ -d "$ROOT/hmi" ]; then scp -q -r "${O[@]}" "$ROOT"/hmi/. $T:$D/hmi/; fi
-# The runtime's own user (runtime_user in line.conf, default plc): created once, with
-# no password and no shell, so nobody logs in as it. uid and gid 1100 unless taken.
+# The line's own users, created once, with no password and no shell, so nobody logs in as
+# them: the runtime's (runtime_user in line.conf, default plc; uid 1100 unless taken) and
+# the operator screen's server (plchmi). root in either place keeps that process root.
 RU=$(awk '$1 == "runtime_user" {print $3}' "$ROOT/config/line.conf"); RU=${RU:-plc}
-if [ "$RU" != root ]; then
-    ssh "${O[@]}" $T "grep -q '^$RU:' /etc/passwd && exit 0
+for u in "$RU" "${HMI_USER:-plchmi}"; do
+    [ "$u" = root ] && continue
+    ssh "${O[@]}" $T "grep -q '^$u:' /etc/passwd && exit 0
 id=1100; while grep -q \"^[^:]*:[^:]*:\$id:\" /etc/passwd /etc/group; do id=\$((id + 1)); done
-echo \"$RU::\$id:\" >> /etc/group
-echo \"$RU:x:\$id:\$id:OpenPLC runtime:$D:/bin/false\" >> /etc/passwd
-echo \"created user $RU (uid \$id) for the runtime\""
-fi
+echo \"$u::\$id:\" >> /etc/group
+echo \"$u:x:\$id:\$id:OpenPLC line:$D:/bin/false\" >> /etc/passwd
+echo \"created user $u (uid \$id)\""
+done
 echo "deployed $CPU build to $T:$D (plant = $PLANT)"
