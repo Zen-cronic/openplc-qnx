@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<title>How Latcho runs on QNX 8.0</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  The architecture diagram, in the site's B2 Night floor palette and fonts. One source for every size:
+    docs/architecture.png                        1600 x 1000, for the README
+    docs/architecture/architecture-1800x1200.png  the Devpost gallery plate and story image
+    docs/architecture/architecture-1920x1080.png  the film
+    docs/architecture/steps/step-N.png            1920 x 1080 film frames, frame N shows steps 1 to N
+  ?step=N shows steps 1 to N only (0 shows the parts without any step). Render with docs/architecture/render.mjs.
+  Every label is checked against FACTS.md: F3 (0.15 ms), F8 (10 ms scan), F9 (FIFO 48, 98, 99), F13 (v4.4.0),
+  F17 (resource manager), F18 (1 ms pulse, FIFO 60), F19 (5 ms pulse, FIFO 50), F21 (two devctl() per scan),
+  F22 (io_close_ocb), F25 (user plc), F27 (Modbus over io-sock), F28 (tracelogger), F29 (secpol types).
+-->
+<style>
+  @font-face { font-family: "Saira Semi Condensed"; src: url("fonts/SairaSemiCondensed-Regular.woff") format("woff"); font-weight: 400; }
+  @font-face { font-family: "Saira Semi Condensed"; src: url("fonts/SairaSemiCondensed-Medium.woff") format("woff"); font-weight: 500 700; }
+  @font-face { font-family: "Literata"; src: url("fonts/Literata.woff") format("woff"); font-weight: 200 900; }
+  @font-face { font-family: "Martian Mono"; src: url("fonts/MartianMono.woff") format("woff"); font-weight: 100 800; font-stretch: 75% 112.5%; }
+  :root {
+    --page: #1E1C1B; --panel: #282625; --panel-2: #33302E; --band: #121110;
+    --ink: #F2EEE8; --muted: #C4BDB4; --rule: #4A4643; --rule-strong: #9A938B;
+    --wire: #3F86D9; --sleeve: #ECE7E0; --on-sleeve: #121110; --sleeve-dim: #8F877F;
+    --alarm-mark: #FF8A85; --warn-fill: #FFD84A; --key: #ECE7E0; --key-edge: #8F877F; --brand-sig: #FF5A4F;
+    --f-display: "Saira Semi Condensed", "Literata"; --f-text: "Literata", "Saira Semi Condensed"; --f-num: "Martian Mono", "Literata";
+  }
+  html, body { margin: 0; height: 100%; background: var(--page); }
+  body { display: grid; place-items: center; overflow: hidden; }
+  svg { width: 100vw; height: 100vh; display: block; }
+  .d { font-family: var(--f-display); font-weight: 500; fill: var(--ink); }
+  .t { font-family: var(--f-text); font-weight: 380; fill: var(--ink); }
+  .m { font-family: var(--f-num); font-weight: 500; font-stretch: 87.5%; fill: var(--ink); }
+  .mut { fill: var(--muted); }
+  .cap { font-family: var(--f-display); font-weight: 500; fill: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .box { fill: var(--panel-2); stroke: var(--rule-strong); stroke-width: 1.5; }
+  .out { fill: var(--panel); stroke: var(--rule-strong); stroke-width: 1.5; }
+  .sec { fill: none; stroke: var(--rule-strong); stroke-width: 1.25; stroke-dasharray: 7 5; }
+  .wire { fill: none; stroke: var(--wire); stroke-width: 4; stroke-linejoin: round; }
+  .red { fill: none; stroke: var(--alarm-mark); stroke-width: 6; stroke-linejoin: round; }
+  .icon { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: square; }
+  .hide { visibility: hidden; }
+</style>
+</head>
+<body>
+<svg id="d" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet" role="img"
+  aria-labelledby="d-title d-desc" xmlns="http://www.w3.org/2000/svg">
+  <title id="d-title">How Latcho runs on QNX 8.0</title>
+  <desc id="d-desc">The OpenPLC Editor on your computer compiles the ladder program. On the QNX 8.0 target, plc_main (the OpenPLC v4.4.0 runtime, user plc) sends two devctl() messages per scan to lineplant, the resource manager on /dev/plc that owns the outputs of the simulated line. When plc_main is terminated, the kernel closes its /dev/plc connection and lineplant turns the outputs off, a median 0.15 ms later on the simulated line. linesup restarts the runtime, and the belt waits until a person presses Start on the operator screen.</desc>
+  <rect width="1600" height="1000" fill="var(--page)"/>
+
+  <!-- Title -->
+  <text class="d" x="40" y="70" font-size="46">How Latcho runs on QNX 8.0</text>
+  <text class="t mut" x="40" y="106" font-size="21">Inside the target, each block is its own QNX process. The red path is how the outputs go off when the runtime is terminated.</text>
+
+  <!-- Your computer -->
+  <text class="cap" x="40" y="172" font-size="17">On your computer</text>
+  <rect class="out" x="40" y="188" width="260" height="214"/>
+  <g class="icon" transform="translate(62 210)">
+    <path d="M0 0V52M88 0V52"/><path d="M0 26H22M66 26H88"/><path d="M28 12V40M38 12V40"/><path d="M38 26H50"/>
+    <path d="M56 14C50 20 50 32 56 38M66 14C72 20 72 32 66 38" stroke-width="2.5"/>
+  </g>
+  <text class="d" x="62" y="304" font-size="26">OpenPLC Editor</text>
+  <text class="t mut" font-size="18"><tspan x="62" y="336">Draws the ladder program</tspan><tspan x="62" y="361">and compiles it for QNX</tspan></text>
+
+  <rect class="out" x="40" y="760" width="260" height="122"/>
+  <g class="icon" transform="translate(62 782)"><rect x="0" y="0" width="40" height="28"/><path d="M8 9H32M8 19H24"/></g>
+  <text class="d" x="116" y="805" font-size="24">Modbus client</text>
+  <text class="t mut" font-size="18"><tspan x="62" y="842">Reads the motor and gate</tspan><tspan x="62" y="866">coils and the beams</tspan></text>
+
+  <!-- The target -->
+  <rect x="340" y="140" width="930" height="836" fill="var(--panel)" stroke="var(--rule)" stroke-width="1.5"/>
+  <text class="d" x="366" y="180" font-size="26">QNX 8.0 target</text>
+  <text class="t mut" x="540" y="180" font-size="18">a QEMU virtual machine today</text>
+  <rect class="sec" x="1000" y="164" width="30" height="20"/>
+  <text class="t mut" x="1040" y="180" font-size="17">the process's secpol type</text>
+
+  <!-- plc_main -->
+  <rect class="sec" x="370" y="214" width="360" height="314"/>
+  <rect class="box" x="380" y="224" width="340" height="294"/>
+  <text class="m" x="400" y="266" font-size="25">plc_main</text>
+  <text class="t" font-size="19"><tspan x="400" y="298">OpenPLC v4.4.0 runtime</tspan><tspan x="400" y="324" class="mut">Runs as user plc, not root</tspan></text>
+  <g font-size="17">
+    <line x1="400" y1="344" x2="700" y2="344" stroke="var(--rule)"/>
+    <text class="t mut" x="400" y="370">Scan task</text><text class="m" x="700" y="370" text-anchor="end">FIFO 48</text>
+    <line x1="400" y1="382" x2="700" y2="382" stroke="var(--rule)"/>
+    <text class="t mut" x="400" y="408">I/O dispatcher</text><text class="m" x="700" y="408" text-anchor="end">FIFO 98</text>
+    <line x1="400" y1="420" x2="700" y2="420" stroke="var(--rule)"/>
+    <text class="t mut" x="400" y="446">Watchdog</text><text class="m" x="700" y="446" text-anchor="end">FIFO 99</text>
+  </g>
+  <rect x="380" y="462" width="340" height="56" fill="var(--panel)" stroke="var(--rule-strong)" stroke-width="1.5"/>
+  <text class="t" x="400" y="496" font-size="17">OpenPLC's Modbus TCP server plugin</text>
+
+  <!-- lineplant -->
+  <rect class="sec" x="920" y="214" width="320" height="314"/>
+  <rect class="box" x="930" y="224" width="300" height="294"/>
+  <text class="m" x="950" y="266" font-size="25">lineplant</text>
+  <text class="t" font-size="19"><tspan x="950" y="298">Resource manager</tspan><tspan x="950" y="324">on /dev/plc. Owns the</tspan><tspan x="950" y="350">motor and gate outputs</tspan></text>
+  <text class="t mut" x="950" y="384" font-size="17">1 ms timer pulse, FIFO 60</text>
+  <!-- the simulated conveyor -->
+  <g transform="translate(950 404)">
+    <rect x="0" y="34" width="250" height="26" rx="13" fill="var(--band)" stroke="var(--rule-strong)" stroke-width="1.5"/>
+    <circle cx="13" cy="47" r="7" fill="none" stroke="var(--rule-strong)" stroke-width="1.5"/>
+    <circle cx="237" cy="47" r="7" fill="none" stroke="var(--rule-strong)" stroke-width="1.5"/>
+    <rect x="44" y="18" width="18" height="16" fill="var(--sleeve)"/><rect x="104" y="18" width="18" height="16" fill="var(--sleeve)"/>
+    <path d="M160 6V34" stroke="var(--ink)" stroke-width="2"/><path d="M160 6H184" stroke="var(--ink)" stroke-width="4"/>
+    <rect x="206" y="4" width="34" height="26" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.5"/>
+    <text class="t mut" x="0" y="94" font-size="16">The simulated conveyor</text>
+  </g>
+
+  <!-- linesup -->
+  <rect class="sec" x="430" y="598" width="300" height="164"/>
+  <rect class="box" x="440" y="608" width="280" height="144"/>
+  <text class="m" x="460" y="648" font-size="23">linesup</text>
+  <text class="t" font-size="18"><tspan x="460" y="678">The supervisor. A 5 ms</tspan><tspan x="460" y="702">watchdog pulse, FIFO 50.</tspan><tspan x="460" y="726" class="mut">Restarts the runtime.</tspan></text>
+
+  <!-- hmi-server -->
+  <rect class="sec" x="920" y="598" width="320" height="164"/>
+  <rect class="box" x="930" y="608" width="300" height="144"/>
+  <text class="m" x="950" y="648" font-size="23">hmi-server</text>
+  <text class="t" font-size="18"><tspan x="950" y="678">Serves the operator</tspan><tspan x="950" y="702">screen and the line state</tspan><tspan x="950" y="726" class="mut">Runs as its own user</tspan></text>
+
+
+  <!-- secpol types, printed on each process's dashed boundary -->
+  <g class="m" font-size="14" style="fill: var(--muted)">
+    <rect x="606" y="205" width="112" height="18" fill="var(--panel)"/><text x="712" y="219" text-anchor="end">plc_main_t</text>
+    <rect x="1118" y="205" width="112" height="18" fill="var(--panel)"/><text x="1228" y="219" text-anchor="end">lineplant_t</text>
+    <rect x="620" y="589" width="100" height="18" fill="var(--panel)"/><text x="718" y="603" text-anchor="end">linesup_t</text>
+    <rect x="1100" y="589" width="130" height="18" fill="var(--panel)"/><text x="1228" y="603" text-anchor="end">hmi_server_t</text>
+  </g>
+  <!-- io-sock and tracelogger -->
+  <rect class="box" x="380" y="806" width="200" height="64"/>
+  <text class="m" x="398" y="834" font-size="19">io-sock</text>
+  <text class="t mut" x="398" y="858" font-size="16">QNX's network stack</text>
+  <rect class="box" x="1000" y="806" width="230" height="64"/>
+  <text class="m" x="1018" y="834" font-size="19">tracelogger</text>
+  <text class="t mut" x="1018" y="858" font-size="16">Records the kernel trace</text>
+
+  <!-- kernel -->
+  <rect x="380" y="896" width="850" height="56" fill="var(--band)" stroke="var(--rule-strong)" stroke-width="1.5"/>
+  <text class="d" x="400" y="932" font-size="22">QNX 8.0 microkernel</text>
+
+  <!-- Outside: the operator screen and the person -->
+  <text class="cap" x="1300" y="604" font-size="17">In your browser</text>
+  <rect class="out" x="1300" y="620" width="260" height="122"/>
+  <g transform="translate(1320 642)">
+    <rect x="0" y="0" width="44" height="32" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+    <rect x="7" y="8" width="18" height="6" fill="var(--sleeve)"/><rect x="7" y="18" width="30" height="6" fill="var(--sleeve-dim)"/>
+  </g>
+  <text class="d" x="1376" y="666" font-size="24">Operator screen</text>
+  <text class="t mut" font-size="18"><tspan x="1320" y="704">Shows the line live</tspan><tspan x="1320" y="728">and has the Start key</tspan></text>
+
+  <!-- Step 1: compile -->
+  <g data-step="1">
+    <path class="wire" d="M300 290H380"/>
+    <rect x="296" y="286" width="8" height="8" fill="var(--wire)"/><rect x="376" y="286" width="8" height="8" fill="var(--wire)"/>
+  </g>
+
+  <!-- Step 2: two devctl() messages per scan -->
+  <g data-step="2">
+    <path class="wire" d="M720 290H930"/><path class="wire" d="M720 330H930"/>
+    <g class="sleeve" data-x="825" data-y="310" data-text="2 devctl() per scan"></g>
+    <path d="M1080 518V528" stroke="none"/>
+  </g>
+
+  <!-- Step 3: the screen and Modbus read the line -->
+  <g data-step="3">
+    <path class="wire" d="M1080 518V608"/>
+    <g class="sleeve" data-x="1080" data-y="563" data-text="line state, Start"></g>
+    <path class="wire" d="M1230 680H1300"/>
+    <path class="wire" d="M405 518V806"/>
+    <path class="wire" d="M380 838H300"/>
+  </g>
+
+  <!-- Step 4: terminated, the kernel closes its files, lineplant turns the outputs off -->
+  <g data-step="4">
+    <path class="wire" d="M1130 870V896" stroke-dasharray="4 4"/>
+    <path class="red" d="M720 440H780V924H880V451H930"/>
+    <g class="sleeve red-sleeve" data-x="830" data-y="790" data-text="median 0.15 ms" data-text2="simulated line"></g>
+    <text class="t" x="900" y="930" font-size="18" style="fill: var(--alarm-mark)">closes plc_main's files</text>
+    <g class="sleeve red-sleeve" data-x="780" data-y="560" data-text="kill -9"></g>
+  </g>
+
+  <!-- Step 5: linesup restarts the runtime -->
+  <g data-step="5">
+    <path class="wire" d="M600 518V608"/>
+    <g class="sleeve" data-x="600" data-y="563" data-text="restarts it as plc"></g>
+  </g>
+
+  <!-- Step 6: a person decides -->
+  <g data-step="6">
+    <rect x="1300" y="768" width="260" height="184" fill="var(--panel)" stroke="var(--warn-fill)" stroke-width="2.5"/>
+    <text class="cap" x="1320" y="800" font-size="16" style="fill: var(--warn-fill)">A person decides</text>
+    <g transform="translate(1320 818)" fill="none" stroke="var(--ink)" stroke-width="2.5">
+      <circle cx="18" cy="12" r="10"/><path d="M0 52C0 34 8 28 18 28S36 34 36 52"/>
+    </g>
+    <rect x="1376" y="826" width="110" height="44" fill="var(--key)"/>
+    <rect x="1376" y="865" width="110" height="5" fill="var(--key-edge)"/>
+    <text class="d" x="1431" y="855" font-size="20" text-anchor="middle" style="fill: var(--on-sleeve)">Start</text>
+    <text class="t" font-size="17"><tspan x="1320" y="906">The belt stays stopped</tspan><tspan x="1320" y="930">until someone presses Start</tspan></text>
+    <path d="M1430 742V768" stroke="var(--warn-fill)" stroke-width="2.5"/>
+  </g>
+
+  <!-- What happens, step by step -->
+  <text class="cap" x="1300" y="172" font-size="17">What happens</text>
+  <g id="steps"></g>
+  <g id="tags"></g>
+</svg>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('d');
+const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); (parent || svg).appendChild(n); return n; };
+
+// The legend: one line per step, in the order the film reveals them
+const STEPS = [
+  ['The Editor compiles the', 'ladder program.'],
+  ['Each 10 ms scan, plc_main', 'swaps I/O with lineplant.'],
+  ['The operator screen and a', 'Modbus client read the line.'],
+  ['plc_main is terminated. The', 'kernel closes its files and', 'lineplant turns outputs off.'],
+  ['linesup restarts the runtime.'],
+  ['The belt waits until a person', 'presses Start.'],
+];
+// Where each step's number sits on the drawing
+const TAGS = [[340, 252], [825, 262], [1265, 650], [830, 860], [462, 563], [1530, 800]];
+
+function tag(n, x, y, parent) {
+  const g = el('g', {}, parent);
+  el('rect', { x: x - 15, y: y - 15, width: 30, height: 30, fill: 'var(--page)', stroke: 'var(--ink)', 'stroke-width': 1.5 }, g);
+  const t = el('text', { x, y: y + 6, 'text-anchor': 'middle', class: 'm', 'font-size': 16 }, g); t.textContent = n;
+  return g;
+}
+
+function sleeve(g) {
+  const x = +g.dataset.x, y = +g.dataset.y, red = g.classList.contains('red-sleeve');
+  const lines = [g.dataset.text, g.dataset.text2].filter(Boolean);
+  const texts = lines.map((s, i) => { const t = el('text', { class: 'm', 'font-size': 15, 'text-anchor': 'middle', x, y: 0 }, g); t.textContent = s; t.style.fill = 'var(--on-sleeve)'; return t; });
+  const w = Math.max(...texts.map(t => t.getComputedTextLength())) + 26, h = lines.length * 20 + 16;
+  const r = el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 9, fill: red ? 'var(--alarm-mark)' : 'var(--sleeve)' }, g);
+  g.insertBefore(r, texts[0]);
+  el('rect', { x: x - w / 2 + 4, y: y + h / 2 - 3, width: w - 8, height: 2, fill: 'rgb(0 0 0 / 0.18)' }, g);
+  texts.forEach((t, i) => t.setAttribute('y', y - h / 2 + 8 + 15 + i * 20));
+}
+
+document.fonts.ready.then(() => {
+  const step = new URLSearchParams(location.search).get('step');
+  const upto = step === null ? 99 : +step;
+  const legend = document.getElementById('steps'), tags = document.getElementById('tags');
+  let y = 206;
+  STEPS.forEach((lines, i) => {
+    const g = el('g', { 'data-step': i + 1 }, legend);
+    tag(i + 1, 1315, y + 1, g);
+    const t = el('text', { class: 't', 'font-size': 17 }, g);
+    lines.forEach((s, j) => { const sp = el('tspan', { x: 1342, y: y + 7 + j * 23 }, t); sp.textContent = s; });
+    y += lines.length * 23 + 18;
+    const p = el('g', { 'data-step': i + 1 }, tags); tag(i + 1, TAGS[i][0], TAGS[i][1], p);
+  });
+  document.querySelectorAll('.sleeve').forEach(sleeve);
+  document.querySelectorAll('[data-step]').forEach(n => { if (+n.dataset.step > upto) n.classList.add('hide'); });
+  document.documentElement.dataset.ready = '1';
+});
+</script>
+</body>
+</html>
