@@ -10,6 +10,8 @@
 #   MODBUS=1                           also run OpenPLC's Modbus TCP server (port 5020; qnx/modbus.sh deploy first)
 #   QNX_SECPOL=1                       on an image with a QNX security policy: start each process as its own
 #                                      security type (lineplant_t, linesup_t, hmi_server_t; plc_main_t via linesup)
+#   CORE_LIMIT=<n>                     ulimit -c for the runtime (0: no core file when it crashes; the VM's /data
+#                                      has less free space than a plc_main core)
 #   LINEPLANT=<path>                   start this lineplant (in the line's folder) instead of bin/lineplant
 #   PLANT_OVERRIDE=sim|pi|bench        give lineplant PLANT=..., over the target's line.conf
 #                                      (qnx/demo-pi.sh DRY=1 PLANT=bench uses both on the VM)
@@ -51,6 +53,7 @@ export QNX_SAFE_ON_CLOSE=${QNX_SAFE_ON_CLOSE:-1} QNX_IO_DEVCTL=${QNX_IO_DEVCTL:-
 ($PENV$TP$LP -c config/line.conf > plant.log 2>&1 &); sleep 0.5
 pidin -f an | grep -q -E '(bin|benchtest)/lineplant' || { echo 'lineplant did not start:'; cat plant.log; exit 1; }
 if [ -z '${PLANT_ONLY:-}' ]; then
+  ${CORE_LIMIT:+ulimit -c $CORE_LIMIT;}
   if [ '${SUPERVISOR:-1}' = 1 ]; then ($TS bin/linesup -l plc_main.log -- bin/plc_main --print-logs > sup.log 2>&1 &)
   else (bin/plc_main --print-logs > plc_main.log 2>&1 &); fi
 fi
