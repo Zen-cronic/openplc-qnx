@@ -15,5 +15,6 @@ services.
   (root and group 1100, `rw-rw----`), and its start-up line in `plant.log` says which path it took.
   Which security types may open it is the `channel_connect:lineplant_t` ability: `plc_main_t`,
   `hmi_server_t` and `user_root_t` have it, `linesup_t` does not, and `QNX_SECPOL=1
-  qnx/privilege-check.sh` checks both sides. Built 2026-12-13, not yet run on the enforcing image.
+  qnx/privilege-check.sh` checks both sides. Run on a rebuilt enforcing image on 2026-12-14:
+  `docs/evidence/secpol-resmgr-2026-12-14.txt` (F31).
 - Without `QNX_SECPOL`, nothing changes and the stock image runs as before.
