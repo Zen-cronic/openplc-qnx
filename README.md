@@ -20,7 +20,7 @@ Beyond cars, QNX says it is pursuing robotics, industrial automation and other s
 
 ![The line's operator screen, live from the QNX target: the encoder rung has just diverted a box on target, after the timer rung missed one by 75 mm](docs/hmi-live.png)
 
-## For judges
+## QNX features used
 
 | QNX feature | What it does in this port | Where | Our number (simulated line, QEMU) |
 |---|---|---|---|
@@ -113,7 +113,7 @@ BCM GPIO numbers, as in `config/line.conf`; the header pin is the physical pin o
 
 | Part | Wire | Pi 5 header pin | GPIO | `line.conf` |
 |---|---|---|---|---|
-| Motor light | GPIO 19 to a 330 Ω resistor, to the LED's long leg; the short leg to ground | 35, ground 39 | 19 | `pin_motor_pwm` |
+| Motor light | GPIO 19 to a 220 Ω resistor (330 Ω also works), to the LED's long leg; the short leg to ground | 35, ground 39 | 19 | `pin_motor_pwm` |
 | MG90S gate servo | signal (orange) | 12 | 18 | `pin_servo` |
 | | power (red), ground (brown) | its own 5 V 2 A wall supply (5.5 × 2.1 mm plug) through a barrel-to-screw-terminal jack: + to red, − to brown, and − also to Pi ground (pin 34). **Never the Pi's 5 V pins (2 and 4)** | | |
 | Arrival break-beam | receiver signal | 15 | 22 | `pin_arrival` |

@@ -137,7 +137,7 @@ step3_bench() {
     if out=$(r "$G out $IN1 0 && $G bump $IN1 400 && sleep 0.3 && $G bump $IN1 400 && sleep 0.3 && $G bump $IN1 400 && $G fn $IN1" 2>&1); then
         echo "$out" | sed 's/^/        /'
         if confirm "Did the LED blink 3 times?"; then pass "output: GPIO $IN1 toggles the LED"
-        else fail "output: rpi_gpio took the writes but the LED stayed dark: check GPIO $IN1 -> header pin 35 -> 330 ohm -> LED long leg, short leg -> GND (pin 39)"; fi
+        else fail "output: rpi_gpio took the writes but the LED stayed dark: check GPIO $IN1 -> header pin 35 -> 220 ohm (or 330) -> LED long leg, short leg -> GND (pin 39)"; fi
     else fail "output: rpi_gpio refused: $out"; fi
 }
 

@@ -28,7 +28,7 @@
  *                   (or servo_drive = pulse: servo_thread times the pulses itself)
  *
  * plant = bench (the bench rig: the belt simulated, these pins real):
- *   pin_motor_pwm   an LED with a 330 ohm resistor, on/off: lit = motor on
+ *   pin_motor_pwm   an LED with a 220 ohm resistor (330 also works), on/off: lit = motor on
  *   pin_servo       the MG90S, as above
  *   pin_arrival, pin_gate_beam   as above; lineplant starts a simulated box at a
  *                   real arrival break and logs a real gate break
