@@ -6,7 +6,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { box, cyl, merged, damp } from './geo.js';
 import { mats, setBase, C } from './mats.js';
-import { world, out } from './world.js';
+import { world, out, int16 } from './world.js';
 import { beltFrame, beltTexture, noRay } from './parts.jsx';
 
 const tmp = new THREE.Object3D();
@@ -128,13 +128,14 @@ export function PumpPair({ position }) {
     </group>
   );
 }
-// Tank: a sight glass shows the recorded level (raw 0 to 200). Its test ends on out-of-range values, shown empty.
+// Tank: a sight glass shows the recorded level on a 0 to 200 scale (the program switches at 100 and 150). Its test ends on
+// out-of-range values, 32767 and -5, which read as full and empty, as the card's number says.
 export function Tank({ position }) {
   const m = mats('tank'), P = 'tank';
   const pump = useLamp(m, 'pump', () => out(P, 'pump_out'), C.green);
   const level = useRef();
   const g = useMemo(() => merged([cyl(1.1, 3.4, 0, 2.1, 0, 28), cyl(0.9, 0.2, 0, 3.9, 0, 24), ...[0, 1, 2, 3].map(i => box(0.1, 0.5, 0.1, Math.cos(i * 1.57 + 0.78) * 0.9, 0.25, Math.sin(i * 1.57 + 0.78) * 0.9))]), []);
-  useFrame(() => { const raw = out(P, 'level_hmi'), k = raw > 1000 ? 0 : Math.min(1, raw / 200); if (level.current) { level.current.scale.y = Math.max(0.01, k); level.current.position.y = 0.6 + 1.5 * k; } });
+  useFrame(() => { const raw = int16(out(P, 'level_hmi')), k = Math.min(1, Math.max(0, raw / 200)); if (level.current) { level.current.scale.y = Math.max(0.01, k); level.current.position.y = 0.6 + 1.5 * k; } });
   return (
     <group position={position}>
       <mesh geometry={g} material={m.body} castShadow receiveShadow raycast={noRay} />

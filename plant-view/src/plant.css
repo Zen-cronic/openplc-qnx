@@ -135,6 +135,8 @@
 .pl-outs li b { margin-left: auto; font-weight: 700; }
 .pl-outs li:not([data-on="1"]):not([data-num="1"]) b { color: var(--pl-muted); font-weight: 500; }
 .pl-outs li[data-num="1"] i { visibility: hidden; }
+.pl-outs li[data-wide="1"] { grid-column: 1 / -1; flex-wrap: wrap; }
+.pl-outs li[data-wide="1"] small { flex-basis: 100%; padding-left: 1.45rem; color: var(--pl-warn); font: 500 1rem/1.2 var(--pl-display); }
 .pl-more .pl-watch { margin: 0 0 0.6rem; }
 .pl-more .pl-c1-count { margin: 0 0 0.4rem !important; }
 

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { MACHINES, byId } from './layout.js';
-import { world, out } from './world.js';
+import { world, out, int16 } from './world.js';
 import { C } from './mats.js';
 import { Plant } from './Plant.jsx';
 import { CameraRig, restOf } from './Camera.jsx';
@@ -71,7 +71,8 @@ const OUTPUTS = {
   sorting: [['CONV_MOTOR_1', 'Belts'], ['REJECT_SOL', 'Reject'], ['FAULT_LAMP', 'Fault lamp']],
   garage: [['motor_up', 'Up'], ['motor_down', 'Down'], ['open_lamp', 'Open lamp'], ['shut_lamp', 'Shut lamp'], ['ajar_lamp', 'Ajar lamp']],
   semaforo: [['H1', 'Red'], ['H2', 'Yellow'], ['H3', 'Green'], ['H4', 'Walk']],
-  tank: [['level_hmi', 'Level', 'num'], ['pump_out', 'Pump']],
+  // The tank program declares its level as INT with no unit, so the card shows the signed raw value. Its gauge reads 0 to 200.
+  tank: [['level_hmi', 'Level, raw value', 'int16'], ['pump_out', 'Pump']],
   inspection: [['green_out', 'Pass lamp'], ['red_out', 'Fail lamp']],
   centrifuge: [['bCentrifugeStatus', 'Status lamp']],
   conveyor: [['Warning_Horn', 'Horn'], ['Motor', 'Motor'], ['Run_Lamp', 'Run lamp']],
@@ -81,7 +82,7 @@ const OUTPUTS = {
 // A recorded machine's outputs now, On or Off (or the number, for a level or a floor), from its recording
 function Outputs({ id, playing }) {
   const list = OUTPUTS[id] ?? [];
-  const read = () => list.map(([k, , num]) => (num ? Number(out(id, k)) : !!out(id, k)));
+  const read = () => list.map(([k, , num]) => (num === 'int16' ? int16(Number(out(id, k))) : num ? Number(out(id, k)) : !!out(id, k)));
   const [on, set] = useState(read);
   useEffect(() => {
     let raf, last = '';
@@ -93,7 +94,7 @@ function Outputs({ id, playing }) {
   return (
     <div className="pl-outs">
       <p className="pl-outs-h">Outputs now</p>
-      <ul>{list.map(([k, label, num], i) => <li key={k} data-on={on[i] && !num ? '1' : ''} data-num={num ? '1' : ''}><i aria-hidden="true" />{label}<b>{num ? on[i] : on[i] ? 'On' : 'Off'}</b></li>)}</ul>
+      <ul>{list.map(([k, label, num], i) => <li key={k} data-on={on[i] && !num ? '1' : ''} data-num={num ? '1' : ''} data-wide={num === 'int16' ? '1' : ''}><i aria-hidden="true" />{label}<b>{num ? on[i] : on[i] ? 'On' : 'Off'}</b>{num === 'int16' && (on[i] < 0 || on[i] > 200) && <small>A test value out of range</small>}</li>)}</ul>
     </div>
   );
 }

@@ -460,7 +460,8 @@ export function tankUnit(kit, T, G) {
     name: 'Tank', program: 'tank', trend: [['Pump', 'pump_out', 'bit'], ['Level, raw value', 'level_hmi', 'num', [0, 200]]],
     anchor: new THREE.Vector3(0, 3200, 0), look: { x: 0, z: 300, d: 8000, y: 1400 },
     update(sig) { return pump(sig('pump_out')); },
-    values: sig => { const v = sig('level_hmi'); return [['Pump', on(sig('pump_out'))], ['Level, raw value', v > 200 ? `${v}, from a test value out of range` : String(v)]]; },
+    // level_hmi is an INT in the program, recorded as an unsigned word, so 65531 is -5
+    values: sig => { const w = sig('level_hmi'), v = w >= 32768 ? w - 65536 : w; return [['Pump', on(sig('pump_out'))], ['Level, raw value', v > 200 || v < 0 ? `${v}, from a test value out of range` : String(v)]]; },
   };
 }
 

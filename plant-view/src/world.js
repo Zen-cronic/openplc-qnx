@@ -16,3 +16,5 @@ export function out(program, name) {
   if (!r) return 0;
   return r.get(name, r.scanAt(world.t * 1000));
 }
+// A recorded 16-bit word the program declares as INT. The recording stores the word unsigned, so -5 arrives as 65531.
+export const int16 = v => (v >= 32768 ? v - 65536 : v);

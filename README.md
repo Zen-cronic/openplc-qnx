@@ -4,7 +4,7 @@ Crashed factory software shouldn't keep a belt running. On QNX 8.0, the open-sou
 
 Latcho is a port of the OpenPLC runtime to QNX 8.0. OpenPLC is open-source software for a PLC (programmable logic controller, the computer that runs a machine). Latcho runs a sorting conveyor, and a separate process owns the motor and gate.
 
-![A simulated plant floor at night, with Conveyor 1 lit in the middle. Its PLC runtime runs on QNX 8.0: terminate it and the belt stops](docs/img/floor-hero.webp)
+![The landing page: a simulated plant floor at night, with Conveyor 1 lit in the middle and its tag reading Outputs off. Its PLC runtime runs on QNX 8.0: terminate it and the belt stops](docs/img/floor-hero.webp)
 
 Latcho is built for controls integrators who put together small sorting and packaging lines, and for teaching labs for ladder logic (the drawing language most PLC programs are written in). Today it runs on a simulated conveyor in a QNX 8.0 virtual machine. Next is a Raspberry Pi 5 bench rig with a real gate servo ([docs/raspberry-pi.md](docs/raspberry-pi.md)). {PI_BENCH} Integrators can read the [one-page datasheet](docs/integrator-datasheet.md).
 
