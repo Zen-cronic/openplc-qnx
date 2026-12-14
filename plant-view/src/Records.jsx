@@ -20,8 +20,8 @@ const FACES = {
   access: g => { g.strokeStyle = C.green; g.lineWidth = 4; for (let r = 0; r < 13; r++) { const y = 10 + r * 13.5; g.fillStyle = C.rule; g.fillRect(52, y + 3, 180, 6); g.beginPath(); g.moveTo(20, y + 5); g.lineTo(26, y + 10); g.lineTo(36, y); g.stroke(); } },
   // Kernel trace: a busy trace that drops when the runtime is terminated, then a flat line
   trace: g => { g.fillStyle = C.light; g.fillRect(0, 0, 256, 192); g.strokeStyle = C.dark; g.lineWidth = 3; g.beginPath(); let y = 70; g.moveTo(8, y); for (let x = 8; x < 150; x += 6) { y = 70 + ((x * 37) % 23) - 11; g.lineTo(x, y); } g.lineTo(156, 150); g.lineTo(248, 150); g.stroke(); g.strokeStyle = C.red; g.lineWidth = 2; g.beginPath(); g.moveTo(152, 20); g.lineTo(152, 175); g.stroke(); },
-  // Soak board: one mark per termination so far
-  soak: g => { for (let i = 0; i < 141; i++) { g.fillStyle = C.green; g.fillRect(12 + (i % 16) * 14.5, 14 + Math.floor(i / 16) * 18, 10, 12); } },
+  // Soak board: one mark per termination, 423 in 27 columns
+  soak: g => { for (let i = 0; i < 423; i++) { g.fillStyle = C.green; g.fillRect(12 + (i % 27) * 8.6, 12 + Math.floor(i / 27) * 10.6, 6, 8); } },
 };
 
 export function Station({ id, position }) {

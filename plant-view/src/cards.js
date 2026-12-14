@@ -2,12 +2,12 @@
 // file). The verdict is the data's own one-line verdict, with a fallback taken from the same rows. Scenery has no rows.
 export const SCENERY_VERDICT = 'Scenery. It moves on a loop in your browser, and no PLC drives it.';
 const VERDICT = {
-  line: 'Terminated 141 times in the stop test so far, and the outputs went safe every time.',
+  line: 'Terminated 423 times in the 36-hour stop test, and the outputs went safe every time.',
   controller: 'Runs the OpenPLC runtime on QNX 8.0 as its own user, not root.',
   modbus: 'All 541 Modbus reads got an answer while the line ran.',
   access: 'All 13 privilege checks came out as expected.',
   trace: 'Outputs went safe 0.179 ms after the runtime was terminated, in this kernel trace.',
-  soak: '141 of 141 terminations passed so far, with one open finding on late scans.',
+  soak: '423 of 423 terminations passed in 36 hours, with one open finding on late scans.',
 };
 // Hover line under the name: status in words
 export function hoverLine(id, group) {
