@@ -194,7 +194,7 @@ function actionFor(item, data) {
     return link('Open the record on GitHub', data.repo + data.records[item.records[0]].file, 'control primary');
   }
   return location.pathname.endsWith('/floor/')
-    ? link('Terminate the runtime yourself', '../#line', 'control primary')
+    ? link('Open the termination demo', '../#line', 'control primary')
     : link('Open the operator screen', './', 'control primary');
 }
 
@@ -271,7 +271,7 @@ export async function createCards({ root, scene, tags, setView, stopTour, time, 
   const word = id => root.ownerDocument.getElementById(id)?.textContent.trim() || '';
   function watchLine() {
     if (!watch) return;
-    const text = `Watch the belt: ${[word('status-word'), word('status-line')].filter(Boolean).map(t => /[.!?]$/.test(t) ? t : `${t}.`).join(' ')}`;
+    const text = `Conveyor 1 now: ${[word('status-word'), word('status-line')].filter(Boolean).map(t => /[.!?]$/.test(t) ? t : `${t}.`).join(' ')}`;
     if (watch.textContent !== text) watch.textContent = text;
   }
   new ResizeObserver(() => refresh?.resize()).observe(card);

@@ -113,7 +113,10 @@ function contactShadows({ floor, model }, m) {
 function conveyor(view, frameBench) {
   const { model, T, M, std, signal, aim, w, h } = view;
   const tall = !frameBench && matchMedia('(max-width: 720px)').matches;
-  const machine = createLine(model, cfg, { ink: T.ink, box: T.sheet, warn: T.sheet, lamp: T.power }, std, { reduced: false });
+  // Words printed on the light steel (Bin, Belt end, the name plate) take whichever of the page's ink and ground is darker
+  const lum = hex => { const n = parseInt(String(hex).replace('#', ''), 16); return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); };
+  const label = lum(T.ink) < lum(T.bg) ? T.ink : T.bg;
+  const machine = createLine(model, cfg, { ink: T.ink, box: T.sheet, warn: T.sheet, lamp: T.power, label }, std, { reduced: false });
   const { m, boxes } = machine;
   const crop = frameBench?.(view, m);
   // Allow room for both the side labels and the full run from infeed to tray.

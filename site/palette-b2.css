@@ -5,8 +5,9 @@
    ?palette=current drops data-palette and shows the earlier light drawing-paper look.
    Red is two colours here: #C8202A as a fill (white words on it pass AA) and #FF8A85 for red lines and marks on the dark
    page, where the darker red is under 3:1. Red words are never drawn on the dark page.
-   img/floor-b2-*.webp are stills of the B2 floor for the first paint. Take them again whenever the floor, its camera or
-   its labels change (site/README.md says how). */
+   img/floor-plant-*.webp are stills of the 3D plant (plant/plant.js) for the first paint, for reduced motion and for
+   browsers without WebGL. Take them again whenever the plant, its camera or its labels change (site/README.md says how).
+   img/floor-b2-*.webp are the earlier floor's stills, which the page no longer shows. */
 
 @font-face { font-family: "Saira Semi Condensed"; src: url("fonts/r2/SairaSemiCondensed-Regular.woff") format("woff"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Saira Semi Condensed"; src: url("fonts/r2/SairaSemiCondensed-Medium.woff") format("woff"); font-weight: 500 700; font-display: swap; }
@@ -50,8 +51,8 @@ html[data-palette="b2"][data-phase="waiting"] { --state: var(--yellow); --on-sta
 .brand-desc { grid-area: desc; font: 400 0.8125rem/1.1 var(--f-t); color: var(--muted); white-space: nowrap; }
 html:not([data-palette="b2"]) .brand { --brand-sig: var(--red); }
 
-/* Keys: the main action is a light key with a hard lower edge, square corners */
-[data-palette="b2"] .btn { border-radius: 1px; font-family: var(--f-d); font-weight: 500; font-size: 1.0625rem; }
+/* Keys: the main action is a light key with a hard lower edge. Corners come from the radius scale in styles.css. */
+[data-palette="b2"] .btn { font-family: var(--f-d); font-weight: 500; font-size: 1.0625rem; }
 [data-palette="b2"] .btn-s { font-size: 1rem; }
 [data-palette="b2"] .btn-stop:not([aria-disabled="true"]) { background: var(--key); border-color: var(--key); color: var(--on-key); box-shadow: inset 0 -5px 0 var(--key-edge); }
 [data-palette="b2"] .btn-stop:not([aria-disabled="true"]):hover { background: var(--key-hover); border-color: var(--key-hover); }
