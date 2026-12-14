@@ -63,10 +63,12 @@ function trace({ site, events, unit }) {
 }
 
 // The soak: how many terminations passed, the three things a pass checks, and where the run was when its numbers were copied
+// (once the run has ended, the note sits under the start of the full bar)
 function soak({ site, status, at, values }) {
   const [[passLabel, passValue], ...rest] = values;
   const t = key => Date.parse(site[key]);
   const done = pct(t('copied') - t('start'), t('end') - t('start'));
+  const atPad = t('copied') >= t('end') ? '0' : done;
   const checks = site.checks.map(c => `<li>${escape(c)}</li>`).join('');
   const pairs = rest.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('');
   return [
@@ -76,7 +78,7 @@ function soak({ site, status, at, values }) {
     `<figure class="st-fig st-run" aria-label="${escape(`${site.start_label}. ${status}. ${at}.`)}">`
       + `<span class="st-row" aria-hidden="true"><span>${escape(site.start_label)}</span><span class="st-end">${escape(status)}</span></span>`
       + `<span class="st-track"><span class="st-band" style="width:${done}"></span><i class="st-dot" style="left:${done}"></i></span>`
-      + `<span class="st-row" aria-hidden="true"><span class="station-at" style="padding-left:${done}">${escape(at)}</span></span></figure>`,
+      + `<span class="st-row" aria-hidden="true"><span class="station-at" style="padding-left:${atPad}">${escape(at)}</span></span></figure>`,
     `<dl class="station-values">${pairs}</dl>`,
     `<p class="st-note">${escape(site.late)}</p>`,
   ];
@@ -87,7 +89,7 @@ const draw = { modbus, access, trace, soak };
 function station(id) {
   const record = stations[id];
   const parts = [`<h3 class="m-name">${escape(record.name)}</h3>`, ...draw[id](record)];
-  const paths = id === 'soak' ? [] : record.source.match(/docs\/evidence\/[\w-]+\.txt/g) || [];
+  const paths = record.source.match(/docs\/evidence\/[\w-]+\.txt/g) || [];
   if (paths.length) {
     const links = paths.map((path, i) =>
       `<a class="btn btn-line btn-s" href="${escape(repo + path)}">${i ? 'Read the security policy record' : 'Read the record'}</a>`);

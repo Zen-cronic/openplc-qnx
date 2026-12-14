@@ -1,5 +1,5 @@
 {
-  "about": "The four stations on the floor that show the larger-user build. Every number and every step here is copied from the evidence file named in its 'source'. Nothing is measured live. After the soak ends (Mon 2026-12-14 09:30 EST), update only the 'soak' block: 'hero', 'status', 'at', the four values, 'lines' if the check changed, and 'source'. The 'site' block in each station is the landing page's short version (scripts/site-stations.mjs). Update it with the rest of the block.",
+  "about": "The four stations on the floor that show the larger-user build. Every number and every step here is copied from the evidence file named in its 'source'. Nothing is measured live. The 'site' block in each station is the landing page's short version (scripts/site-stations.mjs). Update it with the rest of the block.",
   "modbus": {
     "source": "docs/evidence/modbus-2026-12-12.txt, section 2 (host client qnx/tools/modbus_read.py reading coils 0-1 and discrete inputs 0-2 every 20 ms, 2026-12-12 20:33:30 to 20:33:41 EST); test counts from FACTS F27 and F27a",
     "name": "Operator screen over Modbus",
@@ -280,37 +280,37 @@
     }
   },
   "soak": {
-    "source": "suite hackathons/qnx-2026/state.md, decisions log 2026-12-13 ~09:37 EST (soak at 12.00 h on build 86586a7, started Sat 2026-12-12 21:36:37 EST); late scans per the 02:40 and 09:37 entries; qnx/soak.py describes each check. Replace with docs/evidence/soak-*.txt once it is merged after the soak ends",
+    "source": "docs/evidence/soak-36h-2026-12-14.txt (the 36-hour stop test on build 86586a7, Sat 2026-12-12 21:36:37 to Mon 2026-12-14 09:30:01 EST) and FACTS.md F30. qnx/soak.py describes each check",
     "name": "Stop test board",
-    "hero": "141 of 141 terminations passed so far in the stop test",
-    "status": "Running until Mon 14 Dec, 9:30 am EST",
-    "at": "Numbers 12 h into the run, Sun 13 Dec, 9:37 am EST",
+    "hero": "423 of 423 terminations passed in the 36-hour stop test",
+    "status": "Ended Mon 14 Dec, 9:30 am EST",
+    "at": "Final numbers after 35.9 hours",
     "values": [
       [
         "Terminations passed",
-        "141 of 141"
+        "423 of 423"
       ],
       [
         "Outputs safe in",
-        "0.120 to 0.762 ms"
+        "0.096 to 0.762 ms"
       ],
       [
         "Scans, one every 10 ms",
-        "4,265,052"
+        "12,799,006"
       ],
       [
         "Late scans",
-        "225 so far"
+        "233"
       ]
     ],
     "lines": [
-      "A stop test started Sat 12 Dec at 9:36 pm EST with both CPUs of the QNX virtual machine busy. Every 5 minutes it terminates the runtime.",
+      "A stop test ran from Sat 12 Dec, 9:36 pm EST to Mon 14 Dec, 9:30 am EST, 35.9 hours, with both CPUs of the QNX virtual machine busy. Every 5 minutes it terminated the runtime.",
       "A termination passes when the outputs go safe, the belt stays stopped until Start, and the line runs again after Start.",
-      "225 scans so far came late, more than 15 ms after the one before. 223 of them came before 2:40 am EST Sun, while heavy work ran on the laptop that hosts the virtual machine. Cause not yet confirmed.",
-      "The board shows the numbers last copied from the run, with the time they were copied."
+      "233 of 12,799,006 scans came late, more than 15 ms after the one before. 223 of them came from about 11:08 pm Sat to 12:50 am Sun EST, while heavy work ran on the laptop that hosts the virtual machine. Cause not confirmed.",
+      "The board shows the run's final numbers, copied from its record."
     ],
     "site": {
-      "line": "Every 5 minutes the test terminates the runtime, with both CPUs of the QNX virtual machine busy.",
+      "line": "Every 5 minutes for 35.9 hours, the test terminated the runtime, with both CPUs of the QNX virtual machine busy.",
       "checks": [
         "Outputs safe",
         "Belt stopped until Start",
@@ -318,9 +318,9 @@
       ],
       "start": "2026-12-12T21:36:37-05:00",
       "start_label": "Started Sat 12 Dec, 9:36 pm EST",
-      "end": "2026-12-14T09:30:00-05:00",
-      "copied": "2026-12-13T09:37:00-05:00",
-      "late": "A late scan comes more than 15 ms after the one before. 223 of them came before 2:40 am EST Sun, during heavy work on the host laptop. Cause not yet confirmed."
+      "end": "2026-12-14T09:30:01-05:00",
+      "copied": "2026-12-14T09:30:01-05:00",
+      "late": "A late scan comes more than 15 ms after the one before. 223 of the 233 came from about 11:08 pm Sat to 12:50 am Sun EST, during heavy work on the host laptop. Cause not confirmed."
     }
   }
 }

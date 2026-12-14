@@ -32,7 +32,7 @@ This one-page sheet is for machine builders and controls integrators deciding wh
 | The backup path: the supervisor, the process that restarts the runtime, turns them off on its own | median 0.68 ms ([F3a](../FACTS.md#the-line)) |
 | The supervisor restarts the runtime, and the simulated belt stays stopped until a person presses Start | stayed stopped in 7 of 7 runs ([F4](../FACTS.md#the-line)), scanning again about 1.7 s later ([F11](../FACTS.md#real-time)) |
 | The runtime hangs instead | the supervisor stops it when no scan has reported for 50 ms. Not timed |
-| Long run, terminated every 5 minutes | {SOAK} |
+| Long run, terminated every 5 minutes for 35.9 hours with both VM CPUs busy | 423 of 423 terminations passed: outputs off in a median 0.138 ms (0.096 to 0.762 ms), belt held until Start, running again after Start. 233 of 12,799,006 scans came late (more than 15 ms after the one before), 223 of them in under two hours of heavy work on the host laptop. Cause not confirmed ([F30](../FACTS.md#real-time)) |
 
 Here, "off" is a software latch in `lineplant` that holds the motor off and the gate closed until a person presses Start. [FACTS.md](../FACTS.md#what-safe-means-here) explains exactly what the latch does.
 

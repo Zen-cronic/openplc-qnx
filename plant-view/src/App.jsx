@@ -190,7 +190,7 @@ function Overview({ data, items, onPick, onClose }) {
             );
           })}
         </ul>
-        <p className="pl-note">Passed: the check is finished and passed. So far: the stop test, which terminates the runtime again and again, is still running. Finding: a problem it found that is still open. Rows without a word are records with nothing to pass or fail.</p>
+        <p className="pl-note">Passed: the check is finished and passed. Finding: a problem a check found that is still open. Rows without a word are records with nothing to pass or fail.</p>
       </section>
       <section>
         <h3>Programs by other people, recorded on QNX and replayed</h3>
