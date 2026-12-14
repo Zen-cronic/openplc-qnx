@@ -33,11 +33,28 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
 slay -f -s KILL lineplant 2>/dev/null; sleep 0.5
 pidin -f an | grep -q -E "bin/(linesup|plc_main|lineplant|hmi-server)" || exit 0
 echo "line processes still running"; exit 1'
+# /data on the VM is a small QNX6 (power-safe) file system. QNX6 keeps the blocks of a
+# deleted or replaced file until its next snapshot, so a copy that replaces files needs
+# room for both versions; sync takes the snapshot. need_space <KB> <what>: sync, then stop
+# with a clear message if the target has less than that free (plus 1 MB of margin).
+need_space() {
+    local free
+    free=$(ssh "${O[@]}" $T "sync; df -k $D | tail -1" | awk '{print $4}')
+    if [ "${free:-0}" -lt $(( $1 + 1024 )) ]; then
+        echo "not enough free space on $T:$D for $2: ${free:-?} KB free, $1 KB needed plus 1 MB margin" >&2
+        echo "see what is using it with: ssh $T 'du -sk $D/* /data/*'" >&2
+        exit 1
+    fi
+}
 ssh "${O[@]}" $T "mkdir -p $D/bin $D/lib $D/plugins $D/programs $D/run $D/build $D/config $D/hmi; rm -rf $D/.incoming; mkdir -p $D/.incoming"
+need_space "$(du -sk "$S"/bin "$S"/lib "$S"/plugins "$S"/programs | awk '{s += $1} END {print s}')" "the build"
 # Copy beside the live files, then rename into place: a rename works even while
 # an old process still has the previous image mapped.
 scp -q -r "${O[@]}" "$S"/bin "$S"/lib "$S"/plugins "$S"/programs $T:$D/.incoming/
 ssh "${O[@]}" $T "cd $D/.incoming && for d in bin lib plugins programs; do for f in \$d/*; do mv -f \$f $D/\$f; done; done; cd $D && rm -rf .incoming"
+# The files just replaced still hold their blocks until the next snapshot: free them
+# before the screen's files are copied over their old copies.
+need_space "$(du -sk "$ROOT"/config "$ROOT"/hmi 2>/dev/null | awk '{s += $1} END {print s}')" "the config and the operator screen"
 if [ -d "$ROOT/config" ]; then
     scp -q "${O[@]}" "$ROOT"/config/* $T:$D/config/
     # The target's copy says which plant it drives; the repo's copy stays sim.
