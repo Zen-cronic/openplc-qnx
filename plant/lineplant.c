@@ -49,7 +49,7 @@ struct plc_ocb;
 #include <sys/iofunc.h>   /* after IOFUNC_OCB_T, before dispatch.h: sets RESMGR_OCB_T */
 #include <sys/dispatch.h>
 #include <sys/neutrino.h>
-
+#include "secpol_attach.h" /* QNX_SECPOL=1: /dev/plc attached through the security policy */
 /* One open of /dev/plc. The owner is tracked by this pointer, not by pid:
  * io_close_ocb runs once per OCB, when the last fd sharing it closes. */
 struct plc_ocb {
@@ -705,8 +705,7 @@ int main(int argc, char **argv)
     /* /dev/plc is read-write for root and the runtime's group only (runtime_user in
      * line.conf). Any other user is refused at open(), before a message reaches us. */
     iofunc_attr_init(&attr, S_IFCHR | 0660, NULL, NULL);
-    attr.uid = 0;
-    attr.gid = 0;
+    attr.uid = attr.gid = 0;
     if (strcmp(s->cfg.runtime_user, "root")) {
         struct passwd *pw = getpwnam(s->cfg.runtime_user);
         if (!pw) {
@@ -717,7 +716,8 @@ int main(int argc, char **argv)
         attr.gid = pw->pw_gid;
     }
     attr.mount = &mountpoint;
-    if (resmgr_attach(dpp, &rattr, LINE_DEV, _FTYPE_ANY, 0, &connect_funcs, &io_funcs, &attr) == -1) {
+    if (secpol_attach(dpp, &rattr, LINE_DEV, &connect_funcs, &io_funcs, &attr) == -1 &&
+        resmgr_attach(dpp, &rattr, LINE_DEV, _FTYPE_ANY, 0, &connect_funcs, &io_funcs, &attr) == -1) {
         perror("resmgr_attach " LINE_DEV);
         return 1;
     }

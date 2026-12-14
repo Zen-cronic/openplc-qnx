@@ -44,10 +44,11 @@ The security calls the code makes:
 | Call | What it does here | Where |
 |---|---|---|
 | secpol types | Confines each process to its own security policy type (`plc_main_t`, `lineplant_t`, `linesup_t`, `hmi_server_t`), enforced on a second QEMU image | `qnx/secpol/line.policy`, [run](docs/evidence/secpol-2026-12-12.txt), [F29](FACTS.md#qnx-features-used) |
+| `secpol_resmgr_attach()` | On the policy image, lets the policy set `/dev/plc`'s owner, group and mode when lineplant binds the path. The policy also decides which types may open it, and the supervisor's type is refused | `include/secpol_attach.h:51`, `plant/lineplant.c:719`, [run](docs/evidence/secpol-resmgr-2026-12-14.txt), [F31](FACTS.md#qnx-features-used) |
 | `secpol_posix_spawnattr_settypeid()` | Locks the runtime into its policy type at launch: linesup assigns `plc_main_t` before the spawned process starts | `include/runas.h:70-79` |
 | `posix_spawnattr_setcred()` | Drops root at launch: sets the spawned runtime's user credentials to `plc` | `include/runas.h:62`, [F25](FACTS.md#qnx-features-used) |
-| `procmgr_ability()` | Grants the non-root runtime priorities 1 to 99 and memory locking (pinning RAM in place), while a test process asking for I/O privileges is refused | `include/runas.h:47`, `qnx/tools/privcheck.c:81`, [F26](FACTS.md#qnx-features-used) |
-| `resmgr_attach()` | Restricts `/dev/plc` to root and the `plc` group (read-write) when lineplant binds the device path | `plant/lineplant.c:720` |
+| `procmgr_ability()` | Grants the non-root runtime priorities 1 to 99 and memory locking (pinning RAM in place), while a test process asking for I/O privileges is refused | `include/runas.h:47`, `qnx/tools/privcheck.c:101`, [F26](FACTS.md#qnx-features-used) |
+| `resmgr_attach()` | Restricts `/dev/plc` to root and the `plc` group (read-write) when lineplant binds the device path, on the stock image | `plant/lineplant.c:720` |
 
 Latcho runs other people's programs too: 10 of 10 OpenPLC projects published on GitHub ran on QNX with every checked output right at every scan ([F23](FACTS.md#the-port)). The full table, with every number's range, is in [docs/how-it-works.md](docs/how-it-works.md#qnx-features-used-in-full).
 

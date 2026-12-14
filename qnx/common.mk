@@ -138,7 +138,7 @@ build/bin/plcio_rm: $(QNX_DIR)/tools/plcio_rm.c
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) -o $@ $<
 
-build/bin/lineplant: $(REPO_ROOT)/plant/lineplant.c $(PI_SRCS) $(REPO_ROOT)/plant/pi_io.h $(REPO_ROOT)/include/line.h | $(if $(PI_ON),rpi_gpio_ready)
+build/bin/lineplant: $(REPO_ROOT)/plant/lineplant.c $(PI_SRCS) $(REPO_ROOT)/plant/pi_io.h $(REPO_ROOT)/include/line.h $(REPO_ROOT)/include/secpol_attach.h | $(if $(PI_ON),rpi_gpio_ready)
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) $(LINE_INC) $(PI_FLAGS) -o $@ $(REPO_ROOT)/plant/lineplant.c $(PI_SRCS) -lm
 
@@ -165,7 +165,7 @@ BENCH_FLAGS = -DPLANT_PI -I$(RPI_GPIO_INC)
 .PHONY: benchtest
 benchtest: build/benchtest/lineplant build/benchtest/linekill build/benchtest/fake_rpi_gpio
 
-build/benchtest/lineplant: $(REPO_ROOT)/plant/lineplant.c $(REPO_ROOT)/plant/pi_io.c $(REPO_ROOT)/plant/pi_io.h $(REPO_ROOT)/include/line.h | rpi_gpio_ready
+build/benchtest/lineplant: $(REPO_ROOT)/plant/lineplant.c $(REPO_ROOT)/plant/pi_io.c $(REPO_ROOT)/plant/pi_io.h $(REPO_ROOT)/include/line.h $(REPO_ROOT)/include/secpol_attach.h | rpi_gpio_ready
 	@mkdir -p $(dir $@)
 	$(CC_Q) $(QFLAGS) $(LINE_INC) $(BENCH_FLAGS) -o $@ $(REPO_ROOT)/plant/lineplant.c $(REPO_ROOT)/plant/pi_io.c -lm
 
