@@ -335,7 +335,10 @@ Finding (runs 1 and 3): a Start pressed while the runtime is in SAFE MODE is rem
   The supervisor keeps the request, and when a program is uploaded and starts scanning it releases
   the outputs at once, with no new Start. The belt started 2 s after the upload in run 3, the only
   Start having been pressed before the upload. Run 2, with no Start before the upload, held until Start.
-  Not changed here. It needs a decision (supervisor/linesup.c, start_req).
+  Fixed after these runs in d4b8206 (fix/safe-mode-start): linesup keeps a Start only while a
+  restarted runtime scans with its outputs held, and drops it otherwise ("Start ignored: no program
+  is running"). Re-run below ("Re-run with the Start fix"): 3 of 3 freezes and 3 of 3 safe-mode
+  restarts held after the upload until a new Start.
 
 -- run 1 (Start pressed twice in SAFE MODE, then the recovery attempts)
 before: {"t_ms":130942232,"plc":{"state":"RUNNING","program":"gate_position","scan_period_us":10001,"last_scan_us":25,"overruns":0},"belt":{"running":true,"pos_mm":732.2,"speed_mm_s":200.0,"encoder_counts":73
@@ -477,3 +480,105 @@ belt motor      on
 plc             RUNNING, program gate_position
 supervisor      OK
 [131036.682] supervisor: Outputs released. Line running.
+
+== Re-run with the Start fix: 2026-12-14 11:46 to 11:49 EST, same VM, openplc-qnx fix/safe-mode-start (d4b8206 merged with this branch)
+Change (supervisor/linesup.c, watchdog loop): a Start request is cleared whenever the runtime is not
+scanning with its outputs held. A Start pressed in SAFE MODE, or while a restart is still loading,
+is dropped and the supervisor logs "Start ignored: no program is running. Press Start once it runs."
+qnx/crash-test.sh gained two kinds for this path:
+  SAFEMODE: write OpenPLC's fault marker (run/watchdog_fault), then terminate the runtime
+  FREEZE:   kill -STOP the QEMU process on the host for 3.0 s (QEMU_PID=<pid>), so OpenPLC's watchdog exits 42
+Each then checks:
+  back in SAFE MODE (plcctl STATUS:ERROR)
+  Start pressed with no program is ignored and the line stays held
+  a program upload (module copied into build/, plcctl START) leaves it held, now and 1 s later, with the program RUNNING
+  a new Start runs it
+
+Results
+  qnx/crash-test.sh 5 ABRT SEGV BUS STOP         20 passed, 0 failed (each held until Start)
+  qnx/crash-test.sh 2 KILL                        2 passed, 0 failed
+  QEMU_PID=448803 qnx/crash-test.sh 1 SAFEMODE FREEZE, then 2 FREEZE SAFEMODE
+    FREEZE   3 of 3: "no tick for 3005 / 3005 / 3006 ms", Start in SAFE MODE ignored, held after the upload, ran after a new Start
+    SAFEMODE 3 of 3: the same checks, all passed
+The old finding (run 3 above: the belt started 2 s after the upload with no new Start) does not occur.
+
+-- FREEZE and SAFEMODE runs
+[11:47:33 +  0.13s] == SAFEMODE run 1
+[11:47:33 +  0.42s]   runtime pid 4517912 killed (signal 9): outputs safe 0.136 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:47:33 +  0.42s]   simulated belt stopped (motor off applied) 0.698 ms after the kill, by the plant's first 1 ms tick after the latch
+[11:47:37 +  4.15s]   [  6043.600] supervisor: Runtime stopped (signal 9). Motor off, gate closed.
+[11:47:37 +  4.15s]   PASS  runtime back in safe mode (plcctl STATUS:ERROR), no program
+[11:47:39 +  6.41s]   PASS  Start with no program: ignored, still held (stop SAFE_STATE STOPPED)
+[11:47:39 +  6.52s]   upload gate_position: START:OK
+[11:47:43 +  9.65s]   PASS  program running after the upload, outputs still held (stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[11:47:43 +  9.81s]   PASS  running after a new Start
+[11:47:43 +  9.94s] == FREEZE run 1
+[11:47:43 + 10.04s]   host: kill -STOP 448803 for 3.0 s
+[11:47:50 + 16.67s]   Watchdog: dispatcher stalled, no tick for 3005 ms
+[11:47:50 + 16.77s]   [  6056.236] supervisor: Runtime exited (status 42). Motor off, gate closed.
+[11:47:50 + 16.77s]   PASS  runtime back in safe mode (plcctl STATUS:ERROR), no program
+[11:47:52 + 19.03s]   PASS  Start with no program: ignored, still held (stop SAFE_STATE STOPPED)
+[11:47:52 + 19.14s]   upload gate_position: START:OK
+[11:47:55 + 22.27s]   PASS  program running after the upload, outputs still held (stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[11:47:55 + 22.43s]   PASS  running after a new Start
+[11:47:55 + 22.43s] crash test: 2 passed, 0 failed
+[11:48:00 +  0.13s] == FREEZE run 1
+[11:48:00 +  0.24s]   host: kill -STOP 448803 for 3.0 s
+[11:48:07 +  6.86s]   Watchdog: dispatcher stalled, no tick for 3005 ms
+[11:48:07 +  6.96s]   [  6073.601] supervisor: Runtime exited (status 42). Motor off, gate closed.
+[11:48:07 +  6.96s]   PASS  runtime back in safe mode (plcctl STATUS:ERROR), no program
+[11:48:09 +  9.23s]   PASS  Start with no program: ignored, still held (stop SAFE_STATE STOPPED)
+[11:48:09 +  9.33s]   upload gate_position: START:OK
+[11:48:13 + 12.46s]   PASS  program running after the upload, outputs still held (stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[11:48:13 + 12.62s]   PASS  running after a new Start
+[11:48:13 + 12.75s] == FREEZE run 2
+[11:48:13 + 12.85s]   host: kill -STOP 448803 for 3.0 s
+[11:48:20 + 19.47s]   Watchdog: dispatcher stalled, no tick for 3006 ms
+[11:48:20 + 19.57s]   [  6086.218] supervisor: Runtime exited (status 42). Motor off, gate closed.
+[11:48:20 + 19.57s]   PASS  runtime back in safe mode (plcctl STATUS:ERROR), no program
+[11:48:22 + 21.83s]   PASS  Start with no program: ignored, still held (stop SAFE_STATE STOPPED)
+[11:48:22 + 21.94s]   upload gate_position: START:OK
+[11:48:25 + 25.07s]   PASS  program running after the upload, outputs still held (stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[11:48:25 + 25.24s]   PASS  running after a new Start
+[11:48:25 + 25.36s] == SAFEMODE run 1
+[11:48:26 + 25.65s]   runtime pid 7811092 killed (signal 9): outputs safe 0.125 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:48:26 + 25.66s]   simulated belt stopped (motor off applied) 0.700 ms after the kill, by the plant's first 1 ms tick after the latch
+[11:48:30 + 29.41s]   [  6096.012] supervisor: Runtime stopped (signal 9). Motor off, gate closed.
+[11:48:30 + 29.42s]   PASS  runtime back in safe mode (plcctl STATUS:ERROR), no program
+[11:48:32 + 31.68s]   PASS  Start with no program: ignored, still held (stop SAFE_STATE STOPPED)
+[11:48:32 + 31.79s]   upload gate_position: START:OK
+[11:48:35 + 34.92s]   PASS  program running after the upload, outputs still held (stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[11:48:35 + 35.09s]   PASS  running after a new Start
+[11:48:35 + 35.23s] == SAFEMODE run 2
+[11:48:36 + 35.53s]   runtime pid 8810516 killed (signal 9): outputs safe 0.187 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:48:36 + 35.54s]   simulated belt stopped (motor off applied) 0.299 ms after the kill, by the plant's first 1 ms tick after the latch
+[11:48:39 + 39.31s]   [  6105.894] supervisor: Runtime stopped (signal 9). Motor off, gate closed.
+[11:48:39 + 39.31s]   PASS  runtime back in safe mode (plcctl STATUS:ERROR), no program
+[11:48:42 + 41.58s]   PASS  Start with no program: ignored, still held (stop SAFE_STATE STOPPED)
+[11:48:42 + 41.69s]   upload gate_position: START:OK
+[11:48:45 + 44.82s]   PASS  program running after the upload, outputs still held (stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[11:48:45 + 44.98s]   PASS  running after a new Start
+[11:48:45 + 44.98s] crash test: 4 passed, 0 failed
+
+-- crash kinds, summary lines
+[11:46:07 +  2.66s]   runtime pid 2445336 killed (signal 6): outputs safe 0.126 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:11 +  6.70s]   runtime pid 2494488 killed (signal 6): outputs safe 0.158 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:15 + 10.65s]   runtime pid 2600984 killed (signal 6): outputs safe 0.110 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:19 + 14.63s]   runtime pid 2707480 killed (signal 6): outputs safe 0.127 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:23 + 18.62s]   runtime pid 2813976 killed (signal 6): outputs safe 0.192 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:27 + 22.60s]   runtime pid 2920472 killed (signal 11): outputs safe 0.117 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:31 + 26.60s]   runtime pid 3026968 killed (signal 11): outputs safe 0.123 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:35 + 30.58s]   runtime pid 3133464 killed (signal 11): outputs safe 0.132 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:39 + 34.55s]   runtime pid 3239960 killed (signal 11): outputs safe 0.112 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:43 + 38.55s]   runtime pid 3346456 killed (signal 11): outputs safe 0.142 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:47 + 42.52s]   runtime pid 3452952 killed (signal 10): outputs safe 0.199 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:51 + 46.50s]   runtime pid 3559448 killed (signal 10): outputs safe 0.170 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:55 + 50.47s]   runtime pid 3665944 killed (signal 10): outputs safe 0.139 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:46:59 + 54.44s]   runtime pid 3772440 killed (signal 10): outputs safe 0.120 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:47:03 + 58.39s]   runtime pid 3878936 killed (signal 10): outputs safe 0.148 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[11:47:08 + 63.46s]   runtime pid 3985432 killed (signal 23): outputs safe 994.041 ms later (motor off, gate closed) by supervisor watchdog
+[11:47:13 + 68.45s]   runtime pid 4091928 killed (signal 23): outputs safe 998.321 ms later (motor off, gate closed) by supervisor watchdog
+[11:47:18 + 73.40s]   runtime pid 4198424 killed (signal 23): outputs safe 1000.928 ms later (motor off, gate closed) by supervisor watchdog
+[11:47:23 + 78.43s]   runtime pid 4304920 killed (signal 23): outputs safe 996.189 ms later (motor off, gate closed) by supervisor watchdog
+[11:47:28 + 83.39s]   runtime pid 4411416 killed (signal 23): outputs safe 995.380 ms later (motor off, gate closed) by supervisor watchdog
+[11:47:29 + 84.79s] crash test: 20 passed, 0 failed
