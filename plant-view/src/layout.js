@@ -11,7 +11,7 @@ export const MACHINES = [
   { id: 'modbus', group: 'project', station: true, x: -3.6, z: 7.2, rotY: 0, hit: [1.1, 1.7, 0.7], tagY: 2.0, tag: 'Modbus reads' },
   { id: 'access', group: 'project', station: true, x: -1.2, z: 7.2, rotY: 0, hit: [1.1, 1.7, 0.7], tagY: 2.0, tag: 'Permissions' },
   { id: 'trace', group: 'project', station: true, x: 1.2, z: 7.2, rotY: 0, hit: [1.1, 1.7, 0.7], tagY: 2.0, tag: 'Kernel trace' },
-  { id: 'soak', group: 'project', station: true, x: 3.6, z: 7.2, rotY: 0, hit: [1.1, 1.7, 0.7], tagY: 2.0, tag: 'Soak test' },
+  { id: 'soak', group: 'project', station: true, x: 3.6, z: 7.2, rotY: 0, hit: [1.1, 1.7, 0.7], tagY: 2.0, tag: 'Stop test' },
   // Scenery lines
   { id: 'junction', group: 'scenery', x: -5.6, z: 3.2, rotY: 0, hit: [5.4, 1.4, 9.4], tagY: 2.0, name: 'Junction with a diverter', kind: 'Carton line' },
   { id: 'packing', group: 'scenery', x: 5.2, z: 3.0, rotY: 0, hit: [2.6, 2.4, 10.4], tagY: 2.8, name: 'Case packer and tape sealer', kind: 'Assembly line' },

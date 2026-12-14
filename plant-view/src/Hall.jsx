@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { useMemo } from 'react';
 import { box, cyl, merged } from './geo.js';
 import { mats, C } from './mats.js';
-import { PLANT, AISLES, COLUMNS, AGV_LOOP } from './layout.js';
+import { PLANT, AISLES, COLUMNS, AGV_LOOP, MACHINES } from './layout.js';
 import { noRay } from './parts.jsx';
 
 // Yellow and black striping as one texture, for edges around transfers, the robot gate and the dock
@@ -54,8 +54,10 @@ export function Hall() {
       for (let s = 0; s <= len; s += 3) { const k = s / len; hangers.push(cyl(0.02, 1.6, x1 + (x2 - x1) * k, 6.2, z1 + (z2 - z1) * k, 6)); }
     };
     tray(-5, -6.0, 7.5, -6.0); tray(-5, -6.0, -5, 1.0); tray(7.5, -6.0, 7.5, 1.0); tray(-5, 1.0, -22, 1.0); tray(7.5, 1.0, 22, 1.0); tray(-2.2, -6.0, -2.2, 0.4);
+    // A painted work zone under each machine, a step lighter than the floor, so every machine stands on its own patch
+    const pads = MACHINES.filter(mm => !mm.moving && mm.id !== 'racks' && mm.id !== 'garage').map(mm => box(mm.hit[0] + 0.7, 0.004, mm.hit[2] + 0.7, mm.x, 0.0045, mm.z));
     return {
-      lines: merged(lines), cols: merged(cols), guards: merged(guards), walls: merged([...walls, ...ribs]), foot: merged(foot),
+      pads: merged(pads), lines: merged(lines), cols: merged(cols), guards: merged(guards), walls: merged([...walls, ...ribs]), foot: merged(foot),
       trays: merged([...trays, ...hangers]), cable: merged(cable),
     };
   }, []);
@@ -63,7 +65,7 @@ export function Hall() {
   const stripeMat = useMemo(() => m.custom('stripe', '#ffffff', 'std', { map: stripe, roughness: 0.7 }), [m, stripe]);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow raycast={noRay} material={m.custom('slab', C.floor, 'std', { roughness: 0.95 })}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow raycast={noRay} material={m.custom('slab', C.page, 'std', { roughness: 0.95 })}>
         <planeGeometry args={[PLANT.w, PLANT.d]} />
       </mesh>
       {AISLES.map(([x, z, w, d], i) => (
@@ -71,6 +73,7 @@ export function Hall() {
           <planeGeometry args={[w, d]} />
         </mesh>
       ))}
+      <mesh geometry={g.pads} material={m.custom('pad', C.walk, 'std', { roughness: 0.95 })} receiveShadow raycast={noRay} />
       <mesh geometry={g.lines} material={m.yellow} raycast={noRay} />
       {STRIPES.map(([x, z, len, along], i) => {
         const t = stripe.clone(); t.repeat.set(len / 0.6, 1); t.needsUpdate = true;

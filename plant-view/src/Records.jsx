@@ -65,6 +65,9 @@ export function Controller({ position }) {
       <mesh position={[-0.24, 1.6, 0.33]} material={m.screen} raycast={noRay}><boxGeometry args={[0.3, 0.2, 0.01]} /></mesh>
       <mesh position={[0.24, 1.6, 0.34]} material={lamp} raycast={noRay}><cylinderGeometry args={[0.05, 0.05, 0.03, 14]} /></mesh>
       <mesh position={[0.24, 1.6, 0.34]} rotation={[Math.PI / 2, 0, 0]} material={lamp} raycast={noRay}><cylinderGeometry args={[0.05, 0.05, 0.02, 14]} /></mesh>
+      {/* A beacon on the roof in the same colour, so the runtime's state reads from the whole floor */}
+      <mesh position={[-0.25, 2.25, 0]} material={m.dark} raycast={noRay}><cylinderGeometry args={[0.15, 0.15, 0.06, 18]} /></mesh>
+      <mesh position={[-0.25, 2.4, 0]} material={lamp} raycast={noRay}><cylinderGeometry args={[0.13, 0.13, 0.24, 18]} /></mesh>
     </group>
   );
 }

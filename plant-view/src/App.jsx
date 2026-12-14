@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { MACHINES, byId } from './layout.js';
-import { world } from './world.js';
+import { world, out } from './world.js';
 import { C } from './mats.js';
 import { Plant } from './Plant.jsx';
 import { CameraRig, restOf } from './Camera.jsx';
@@ -65,26 +65,62 @@ function Pill({ row, pills }) {
   return <span className="pl-pill" data-status={row.status}>{pills[row.status]} {row.date}</span>;
 }
 
-function Card({ item, data, onClose, onRecord, zoomed, onZoom, cardRef, c1, lineHref }) {
+// The friendly name of each recorded output, as the landing page's machine list names them
+const OUTPUTS = {
+  packaging: [['Motor_1', 'Belt'], ['Linear_actuator', 'Pusher'], ['Filling_Process', 'Filling'], ['LED', 'Lamp']],
+  sorting: [['CONV_MOTOR_1', 'Belts'], ['REJECT_SOL', 'Reject'], ['FAULT_LAMP', 'Fault lamp']],
+  garage: [['motor_up', 'Up'], ['motor_down', 'Down'], ['open_lamp', 'Open lamp'], ['shut_lamp', 'Shut lamp'], ['ajar_lamp', 'Ajar lamp']],
+  semaforo: [['H1', 'Red'], ['H2', 'Yellow'], ['H3', 'Green'], ['H4', 'Walk']],
+  tank: [['level_hmi', 'Level', 'num'], ['pump_out', 'Pump']],
+  inspection: [['green_out', 'Pass lamp'], ['red_out', 'Fail lamp']],
+  centrifuge: [['bCentrifugeStatus', 'Status lamp']],
+  conveyor: [['Warning_Horn', 'Horn'], ['Motor', 'Motor'], ['Run_Lamp', 'Run lamp']],
+  startup: [['Motor_1', 'Pump 1'], ['Motor_2', 'Pump 2']],
+  elevator: [['PUB_CURRENT_FLOOR', 'Floor', 'num'], ['PUB_ELEVATOR_MOVING', 'Moving'], ['CALL_FLOOR_1', 'Call 1'], ['CALL_FLOOR_2', 'Call 2'], ['CALL_FLOOR_3', 'Call 3']],
+};
+// A recorded machine's outputs now, On or Off (or the number, for a level or a floor), from its recording
+function Outputs({ id, playing }) {
+  const list = OUTPUTS[id] ?? [];
+  const read = () => list.map(([k, , num]) => (num ? Number(out(id, k)) : !!out(id, k)));
+  const [on, set] = useState(read);
+  useEffect(() => {
+    let raf, last = '';
+    const tick = () => { const v = read(), key = v.join(); if (key !== last) { last = key; set(v); } if (playing) raf = requestAnimationFrame(tick); };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [id, playing]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!list.length) return null;
+  return (
+    <div className="pl-outs">
+      <p className="pl-outs-h">Outputs now</p>
+      <ul>{list.map(([k, label, num], i) => <li key={k} data-on={on[i] && !num ? '1' : ''} data-num={num ? '1' : ''}><i aria-hidden="true" />{label}<b>{num ? on[i] : on[i] ? 'On' : 'Off'}</b></li>)}</ul>
+    </div>
+  );
+}
+
+function Card({ item, data, onClose, onRecord, zoomed, onZoom, cardRef, c1, lineHref, playing }) {
   const head = useRef();
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, [item.id]);
   const action = item.action === 'github' && item.records?.[0]
     ? <a className="pl-btn pl-primary" href={data.repo + data.records[item.records[0]].file}>Open the record on GitHub</a>
-    : item.action === 'try' ? <a className="pl-btn pl-primary" href={lineHref}>Terminate the runtime yourself</a> : null;
+    : item.action === 'try' ? <a className="pl-btn pl-primary" href={lineHref}>Open the termination demo</a> : null;
+  const kind = item.group === 'scenery' ? `Scenery, ${item.kind.toLowerCase()}` : item.group === 'recorded' && item.author ? `Program by ${item.author}` : item.kind;
+  const hasMore = item.rows.length > 0 || item.id === 'line';
   return (
     <aside className="pl-card" ref={cardRef} aria-labelledby="pl-card-name" data-group={item.group}>
       <header>
-        <p className="pl-kind">{item.group === 'scenery' ? `Scenery, ${item.kind.toLowerCase()}` : item.kind}</p>
+        <p className="pl-kind">{kind}</p>
         <h2 id="pl-card-name" tabIndex={-1} ref={head}>{item.name}</h2>
         <button type="button" className="pl-btn" onClick={onClose}>Close</button>
       </header>
       <div className="pl-body">
+        {(item.id === 'line' || item.id === 'controller') && c1}
+        {item.group === 'recorded' && <Outputs id={item.id} playing={playing} />}
         <p className="pl-verdict">{item.verdict}</p>
-        {item.id === 'line' && <p className="pl-watch">Watch the belt: when the runtime is terminated, the motor stops, the gate closes, and the belt waits until the recorded run presses Start, about 6 s later. The lines beside it keep moving.</p>}
-        {item.id === 'line' && c1}
-        {item.rows.length > 0 && (
+        {hasMore && (
           <details className="pl-more">
-          <summary>Test records</summary>
+          <summary>Check results and records</summary>
+          {item.id === 'line' && <p className="pl-watch">When the runtime is terminated, the motor stops, the gate closes, and the belt waits until the recorded run presses Start, about 6 s later. The lines beside it keep moving.</p>}
           <dl className="pl-rows">
             {item.rows.map((r, i) => (
               <div key={i}><dt>{r.category}</dt><dd>{r.result}</dd><Pill row={r} pills={data.pills} /></div>
@@ -153,7 +189,7 @@ function Overview({ data, items, onPick, onClose }) {
             );
           })}
         </ul>
-        <p className="pl-note">Passed: the check is finished and passed. So far: the soak test, which terminates the runtime again and again, is still running. Finding: a problem it found that is still open. Rows without a word are records with nothing to pass or fail.</p>
+        <p className="pl-note">Passed: the check is finished and passed. So far: the stop test, which terminates the runtime again and again, is still running. Finding: a problem it found that is still open. Rows without a word are records with nothing to pass or fail.</p>
       </section>
       <section>
         <h3>Programs by other people, recorded on QNX and replayed</h3>
@@ -191,16 +227,33 @@ function Record({ data, id, onClose }) {
   );
 }
 
-// Conveyor 1's state in the page's words, from the recording
-function C1State({ replay, playing, still }) {
+// Conveyor 1's state in the page's words, from the recording. 'big' is the card's state block: the state word large,
+// one line under it, and the motor and gate. The box count goes in the card's expand.
+const SUB = { alarm: 'The controller has stopped.', info: 'The controller is back. A person must press Start.' };
+function useC1(replay, playing) {
   const [s, set] = useState(null);
   useEffect(() => {
     let raf, last = '';
-    const tick = () => { const v = world.c1; if (v) { const key = v.words.word + v.words.line + v.diverted; if (key !== last) { last = key; set({ ...v.words, diverted: v.diverted }); } } raf = requestAnimationFrame(tick); };
-    if (playing) tick(); else { const v = world.c1 || replay?.at(world.c1Offset); if (v) set({ ...v.words, diverted: v.diverted }); }
+    const read = v => ({ ...v.words, diverted: v.diverted, motor: !!v.frame[2], gate: !!v.frame[3] });
+    const tick = () => { const v = world.c1; if (v) { const key = v.words.word + v.words.line + v.diverted + v.frame[2] + v.frame[3]; if (key !== last) { last = key; set(read(v)); } } raf = requestAnimationFrame(tick); };
+    if (playing) tick(); else { const v = world.c1 || replay?.at(world.c1Offset); if (v) set(read(v)); }
     return () => cancelAnimationFrame(raf);
   }, [playing, replay]);
+  return s;
+}
+function C1State({ replay, playing, still, big }) {
+  const s = useC1(replay, playing);
   if (!s) return null;
+  if (big) return (
+    <div className="pl-state" data-level={s.level} aria-live="polite">
+      <p className="pl-state-word"><i aria-hidden="true" />{stateWord(s)}</p>
+      <p className="pl-state-line">{s.level === 'none' ? (still ? `A still picture of the recorded run, ${Math.round(world.c1Offset / 1000 + world.t)} s in.` : `Boxes sent to the chute so far: ${s.diverted}`) : SUB[s.level] ?? s.line}</p>
+      <ul className="pl-coils">
+        <li data-on={s.motor ? '1' : ''}>{s.motor ? 'Motor on' : 'Motor off'}</li>
+        <li data-on={s.gate ? '1' : ''}>{s.gate ? 'Gate open' : 'Gate closed'}</li>
+      </ul>
+    </div>
+  );
   return (
     <div className="pl-c1" data-level={s.level} aria-live="polite">
       <p><b>Conveyor 1: {s.word}.</b>{s.line && !still ? ` ${s.line}` : ''}</p>
@@ -209,7 +262,6 @@ function C1State({ replay, playing, still }) {
     </div>
   );
 }
-
 export function App({ data, replay, programs, opts }) {
   const root = useRef(), cardRef = useRef(), leader = useRef(), tags = useRef(new Map());
   const reducedQ = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), []);
@@ -328,7 +380,7 @@ export function App({ data, replay, programs, opts }) {
         {MACHINES.map(m => {
           const it = items.get(m.id); if (!it) return null;
           return (
-            <button key={m.id} type="button" className="pl-tag" data-group={m.group} data-shown={shown(m.id) ? '1' : ''} data-sel={selected === m.id ? '1' : ''}
+            <button key={m.id} type="button" className="pl-tag" data-id={m.id} data-group={m.group} data-shown={shown(m.id) ? '1' : ''} data-sel={selected === m.id ? '1' : ''}
               ref={n => n ? tags.current.set(m.id, n) : tags.current.delete(m.id)}
               onFocus={e => { setFocus(m.id); if (e.target.matches(':focus-visible') && !selected) setLook(m.id); }} onBlur={() => setFocus(null)} onMouseEnter={() => setFocus(m.id)} onClick={() => userPick(m.id)}>
               <span className="pl-tag-name">{m.tag && !(selected === m.id || focus === m.id) ? m.tag : it.name}</span>
@@ -362,7 +414,7 @@ export function App({ data, replay, programs, opts }) {
 
       {item && <Card item={item} data={data} cardRef={cardRef} onClose={() => { setTouring(false); clear(); }} onRecord={setRecord}
         zoomed={view === selected} onZoom={() => setView(v => (v === selected ? 'floor' : selected))} lineHref={opts.lineHref ?? '#line'}
-        c1={<C1State replay={replay} playing={playing} still={!playing} />} />}
+        playing={playing} c1={<C1State replay={replay} playing={playing} still={!playing} big />} />}
       {overview && <Overview data={data} items={items} onPick={userPick} onClose={() => setOverview(false)} />}
       {record && <Record data={data} id={record} onClose={() => setRecord(null)} />}
       {opening && <div className="pl-opening" role="status"><p>{opening}</p><i /></div>}

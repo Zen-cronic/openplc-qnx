@@ -18,7 +18,8 @@ function make(color, kind = 'std', extra = {}) {
   return m;
 }
 const KINDS = {
-  steel: [C.steel, 'std', { metalness: 0.35, roughness: 0.5 }], steelLight: [C.steelLight, 'std', { metalness: 0.3, roughness: 0.5 }],
+  // Low metalness: with no environment map, metal reads dark on the night floor, so frames would sink into it
+  steel: [C.steel, 'std', { metalness: 0.12, roughness: 0.55 }], steelLight: [C.steelLight, 'std', { metalness: 0.1, roughness: 0.55 }],
   body: [C.body], light: [C.light], dark: [C.dark, 'std', { roughness: 0.6 }], belt: [C.belt, 'std', { roughness: 0.9 }],
   beltLine: [C.beltLine], box: [C.box, 'std', { roughness: 0.85 }], tape: [C.tape], yellow: [C.yellow, 'std', { roughness: 0.55 }],
   red: [C.red], blue: [C.blue], wire: [C.wire, 'std', { roughness: 0.6 }], rule: [C.rule], screen: ['#121110', 'std', { roughness: 0.3, metalness: 0.1 }],

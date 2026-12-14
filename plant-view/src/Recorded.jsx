@@ -17,7 +17,7 @@ function useLamp(m, key, on, colour) {
   useFrame(() => { const v = !!on(); if (v !== last.current) { last.current = v; setBase(mat, v ? colour : C.lampOff); } });
   return mat;
 }
-function Lamp({ mat, position, r = 0.07 }) {
+function Lamp({ mat, position, r = 0.1 }) {
   return <mesh position={position} material={mat} raycast={noRay}><cylinderGeometry args={[r, r, 0.08, 12]} /></mesh>;
 }
 // A belt whose motor is one output. Its cartons move only while that output is on.

@@ -51,9 +51,6 @@
 .pl-c1[data-level="info"] { border-color: var(--pl-info); }
 .pl-c1-count { color: var(--pl-muted); font-size: 0.875rem; margin-top: 0.2rem !important; }
 .pl-c1-count b { font: 600 0.9375rem/1 var(--pl-num); color: var(--pl-ink); }
-.pl-card .pl-c1 { position: static; max-width: none; margin: 0.75rem 0; padding: 0.5rem 0 0.5rem 0.75rem; background: none; border: 0; border-radius: 0; border-left: 3px solid var(--pl-rule-strong); }
-.pl-card .pl-c1[data-level="alarm"] { border-left-color: var(--pl-alarm); }
-.pl-card .pl-c1[data-level="info"] { border-left-color: var(--pl-info); }
 .pl-more { margin-top: 0.75rem; border-top: 1px solid var(--pl-rule); }
 .pl-more summary { cursor: pointer; padding: 0.7rem 0; font: 500 1.0625rem/1.2 var(--pl-display); }
 .pl-more summary:hover { color: #FFFFFF; }
@@ -66,9 +63,9 @@
 .pl-tag::after { content: ""; width: 3px; height: 1.1rem; background: var(--pl-wire); order: 3; }
 .pl-tag-name { order: 1; font: 600 0.8125rem/1 var(--pl-num); font-stretch: 87.5%; text-transform: uppercase; letter-spacing: 0.02em; color: var(--pl-on-sleeve);
   background: var(--pl-sleeve); padding: 0.42rem 0.7rem 0.4rem; border-radius: var(--pl-r-m); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18); white-space: nowrap; }
-.pl-tag-state { order: 2; font: 500 0.8125rem/1 var(--pl-display); padding: 0.3rem 0.5rem; border-radius: var(--pl-r-s); background: var(--pl-band); color: var(--pl-ink); box-shadow: inset 0 -3px 0 var(--pl-lamp); }
+.pl-tag-state { order: 2; font: 600 1.5rem/1 var(--pl-display); padding: 0.4rem 0.7rem 0.45rem; border-radius: var(--pl-r-s); background: var(--pl-band); color: var(--pl-ink); box-shadow: inset 0 -3px 0 var(--pl-lamp); }
 .pl-tag-state[data-level="alarm"] { background: var(--pl-alarm); color: #FFFFFF; box-shadow: none; }
-.pl-tag-state[data-level="info"] { box-shadow: inset 0 -3px 0 var(--pl-info); }
+.pl-tag-state[data-level="info"] { background: var(--pl-info); color: var(--pl-on-key) !important; box-shadow: none; }
 .pl-tag-state[data-level="warn"] { box-shadow: inset 0 -3px 0 var(--pl-warn); }
 .pl-tag-line { order: 2; display: none; font: 400 0.8125rem/1.2 var(--pl-text); color: var(--pl-ink); background: var(--pl-band); padding: 0.25rem 0.5rem; border-radius: var(--pl-r-s); white-space: nowrap; }
 .pl-tag[data-shown="1"], .pl-tag[data-hover="1"], .pl-tag:focus-visible, .pl-tag:hover { opacity: 1; }
@@ -78,20 +75,22 @@
 .pl-root[data-selected]:not([data-selected=""]) .pl-tag:not([data-sel="1"]):not(:hover):not(:focus-visible) { opacity: 0; }
 .pl-root[data-selected]:not([data-selected=""]) .pl-tag[data-sel="1"] { opacity: 1; }
 .pl-tag[data-group="project"]:not([data-sel="1"]) .pl-tag-name { font-size: 0.75rem; }
+/* Conveyor 1's sleeve and its state read first, from the whole floor */
+.pl-tag[data-id="line"] .pl-tag-name { font-size: 1.0625rem; padding: 0.5rem 0.85rem 0.48rem; }
 .pl-root[data-selected]:not([data-selected=""]) .pl-top { display: none; }
 
 .pl-leader { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
-.pl-leader line { stroke: var(--pl-info); stroke-width: 1.5; visibility: hidden; }
+.pl-leader line { stroke: var(--pl-muted); stroke-width: 1.5; visibility: hidden; }
 
 /* The card */
-.pl-card { position: absolute; z-index: 5; right: calc(var(--pl-edge, 0px) + clamp(1rem, 2vw, 1.75rem)); top: 4.6rem; width: min(24rem, 36vw); max-height: calc(100% - 6rem);
+.pl-card { position: absolute; z-index: 5; right: calc(var(--pl-edge, 0px) + clamp(1rem, 2vw, 1.75rem)); top: 4.6rem; width: min(27rem, 38vw); max-height: calc(100% - 6rem);
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--pl-panel); border: 1px solid var(--pl-rule-strong); border-radius: var(--pl-r-l); overflow: hidden; }
 .pl-card header { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; padding: 1rem 1.25rem 0.5rem; }
 .pl-card header .pl-btn { grid-row: 1 / span 2; grid-column: 2; align-self: start; min-height: 2.2rem; }
-.pl-kind { margin: 0; color: var(--pl-muted); font-size: 0.9375rem; }
-.pl-card h2 { margin: 0.1rem 0 0; font: 500 1.9rem/1.05 var(--pl-display); }
+.pl-kind { margin: 0; color: var(--pl-muted); font-size: 1.0625rem; }
+.pl-card h2 { margin: 0.1rem 0 0; font: 600 2.5rem/1.05 var(--pl-display); }
 .pl-body { overflow: auto; padding: 0 1.25rem 0.5rem; }
-.pl-verdict { margin: 0.5rem 0 0; font: 500 1.125rem/1.3 var(--pl-display); color: var(--pl-ink); }
+.pl-verdict { margin: 0.75rem 0 0; font: 500 1.25rem/1.3 var(--pl-display); color: var(--pl-ink); }
 .pl-watch { margin: 0.6rem 0 0; color: var(--pl-ink); }
 .pl-card[data-group="scenery"] .pl-verdict { color: var(--pl-muted); }
 .pl-rows { margin: 0.75rem 0 0; }
@@ -108,6 +107,36 @@
 .pl-root .pl-record-btn { width: 100%; justify-content: flex-start; margin: 0.5rem 0 0.75rem; white-space: normal; text-align: left; line-height: 1.2; }
 .pl-card footer { display: flex; gap: 0.6rem; padding: 0.75rem 1.25rem 1rem; border-top: 1px solid var(--pl-rule); }
 .pl-card footer .pl-primary { flex: 1; }
+
+/* The card's state block: Conveyor 1's state in large type, one meaning per colour. Green running, red outputs off,
+   blue waiting for Start, yellow a warning. The motor and the gate under it. */
+/* Running is a plain section under a rule. Outputs off and Waiting for Start fill with their colour, as signals. */
+.pl-state { margin: 0.75rem 0 0; padding: 0.75rem 0 0.2rem; border-top: 1px solid var(--pl-rule); }
+.pl-state p { margin: 0; }
+.pl-state-word { display: flex; align-items: center; gap: 0.6rem; font: 600 2.25rem/1.05 var(--pl-display); }
+.pl-state-word i { flex: none; width: 1.1rem; height: 1.1rem; border-radius: var(--pl-r-xs); background: var(--pl-lamp); }
+.pl-state-line { margin-top: 0.4rem !important; font: 500 1.125rem/1.3 var(--pl-display); }
+.pl-state[data-level="alarm"], .pl-state[data-level="info"] { padding: 0.8rem 0.95rem 0.9rem; border: 0; border-radius: var(--pl-r-m); }
+.pl-state[data-level="alarm"] { background: var(--pl-alarm); color: #FFFFFF; }
+.pl-state[data-level="alarm"] .pl-state-word i { background: #FFFFFF; }
+.pl-state[data-level="info"] { background: var(--pl-info); color: var(--pl-on-key); }
+.pl-state[data-level="info"] .pl-state-word i { background: var(--pl-on-key); }
+.pl-state[data-level="warn"] .pl-state-word i { background: var(--pl-warn); }
+.pl-coils, .pl-outs ul { list-style: none; margin: 0.65rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.pl-coils li { padding: 0.3rem 0.6rem; border-radius: var(--pl-r-s); background: var(--pl-band); color: var(--pl-ink); font: 500 1.0625rem/1.1 var(--pl-display); }
+.pl-state[data-level="none"] .pl-coils li, .pl-state[data-level="warn"] .pl-coils li { background: var(--pl-panel-2); }
+/* A recorded machine's outputs now: a lamp square, the output's name and On or Off */
+.pl-outs { margin: 0.75rem 0 0; padding: 0.75rem 0 0.2rem; border-top: 1px solid var(--pl-rule); }
+.pl-outs-h { margin: 0; color: var(--pl-muted); font-size: 1rem; }
+.pl-outs ul { margin-top: 0.45rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 0.9rem; }
+.pl-outs li { display: flex; align-items: center; gap: 0.5rem; font: 500 1.25rem/1.15 var(--pl-display); }
+.pl-outs li i { flex: none; width: 0.95rem; height: 0.95rem; border-radius: var(--pl-r-xs); background: #5A524D; }
+.pl-outs li[data-on="1"] i { background: var(--pl-lamp); }
+.pl-outs li b { margin-left: auto; font-weight: 700; }
+.pl-outs li:not([data-on="1"]):not([data-num="1"]) b { color: var(--pl-muted); font-weight: 500; }
+.pl-outs li[data-num="1"] i { visibility: hidden; }
+.pl-more .pl-watch { margin: 0 0 0.6rem; }
+.pl-more .pl-c1-count { margin: 0 0 0.4rem !important; }
 
 /* Overview and paper records */
 .pl-root dialog { max-width: min(68rem, calc(100vw - 2rem)); max-height: calc(100dvh - 5rem); margin: auto; overflow: auto; padding: 0; border: 1px solid var(--pl-rule-strong); border-radius: var(--pl-r-l); background: var(--pl-panel); color: var(--pl-ink); }
@@ -166,7 +195,10 @@
 .pl-root[data-layout="tall"] > .pl-c1 { display: none; }
 .pl-root[data-layout="tall"] .pl-hint { font-size: 0.75rem; bottom: 0.6rem; }
 .pl-root[data-layout="tall"] .pl-card { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 56%; border-radius: var(--pl-r-l) var(--pl-r-l) 0 0; border-bottom: 0; }
-.pl-root[data-layout="tall"] .pl-card h2 { font-size: 1.5rem; }
+.pl-root[data-layout="tall"] .pl-card h2 { font-size: 1.6rem; }
+.pl-root[data-layout="tall"] .pl-state-word { font-size: 1.6rem; }
+.pl-root[data-layout="tall"] .pl-outs li { font-size: 1.0625rem; }
+.pl-root[data-layout="tall"] .pl-tag-state { font-size: 1rem; }
 .pl-root[data-layout="tall"] .pl-tag-name { font-size: 0.6875rem; padding: 0.3rem 0.45rem; }
 .pl-root[data-layout="tall"] .pl-count { border-left: 0; padding-left: 0; }
 .pl-root[data-layout="tall"] .pl-count b { font-size: 1.25rem; white-space: nowrap; }

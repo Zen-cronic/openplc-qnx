@@ -23,7 +23,8 @@ const KEEP = { line: ['line', 'controller', 'hall'], controller: ['controller', 
 
 function Ring() {
   const ref = useRef();
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: C.blue, toneMapped: false, transparent: true, opacity: 0.75 }), []);
+  // Light grey, not blue: blue on this floor means Waiting for Start
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: C.light, toneMapped: false, transparent: true, opacity: 0.55 }), []);
   useFrame(() => {
     const id = world.selected, r = ref.current; if (!r) return;
     const m = id && MACHINES.find(x => x.id === id);
@@ -45,9 +46,11 @@ export function Plant({ onPick }) {
   });
   return (
     <group>
-      <hemisphereLight args={['#F2EEE8', '#1E1C1B', 0.8]} />
-      <directionalLight position={[-14, 26, 18]} intensity={1.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03}
+      <hemisphereLight args={['#F2EEE8', '#1E1C1B', 1.2]} />
+      <directionalLight position={[-14, 26, 18]} intensity={1.45} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03}
         shadow-camera-left={-32} shadow-camera-right={32} shadow-camera-top={22} shadow-camera-bottom={-22} shadow-camera-near={1} shadow-camera-far={80} />
+      {/* A plain white light from behind and above draws the far edges of every machine, so they stand off the dark floor */}
+      <directionalLight position={[10, 16, -26]} intensity={1.0} color="#F2EEE8" />
       <HeroLight />
       <Hall />
       <Racks />

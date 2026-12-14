@@ -1,6 +1,6 @@
 // The plant's one entry point. mount(element, options) draws the plant into the element and returns a small API.
 // options: base (URL of the recordings folder, by default site/floor/recordings/ next to this bundle), still (start paused), headline (false hides "Click a machine."),
-// status (false hides Conveyor 1's state line), lineHref (where "Terminate the runtime yourself" goes), onReady,
+// status (false hides Conveyor 1's state line), lineHref (where "Open the termination demo" goes), onReady,
 // onC1 (called with { motor, gate, level, word } when Conveyor 1 changes), film (play the tour once from the start).
 // With frame 'hero', clear() returns how far the page's headline reaches into the plant, in pixels, and the resting view fits beside it.
 import { createRoot } from 'react-dom/client';

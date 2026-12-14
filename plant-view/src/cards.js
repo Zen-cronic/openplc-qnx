@@ -2,7 +2,7 @@
 // file). The verdict is the data's own one-line verdict, with a fallback taken from the same rows. Scenery has no rows.
 export const SCENERY_VERDICT = 'Scenery. It moves on a loop in your browser, and no PLC drives it.';
 const VERDICT = {
-  line: 'Terminated 141 times in the soak test so far, and the outputs went safe every time.',
+  line: 'Terminated 141 times in the stop test so far, and the outputs went safe every time.',
   controller: 'Runs the OpenPLC runtime on QNX 8.0 as its own user, not root.',
   modbus: 'All 541 Modbus reads got an answer while the line ran.',
   access: 'All 13 privilege checks came out as expected.',
@@ -32,7 +32,7 @@ export function buildItems(data, machines, programs) {
       items.set(m.id, {
         id: m.id, group: 'recorded', name: src.name || m.name || m.id, kind: src.kind,
         author: doc?.author, licence: doc?.licence,
-        verdict: shared.verdict ?? `Every recorded output was right at every scan on QNX: ${src.check}.`,
+        verdict: /^[\d,]+ values, 0 wrong$/.test(src.check ?? '') ? `Recorded on QNX 8.0: ${src.check.split(' ')[0]} output values, every one as the program expects.` : shared.verdict,
         rows: [
           ...(doc ? [{ category: 'Program', result: `“${doc.program}” by ${doc.author}, ${doc.licence} licence` }] : []),
           { category: shared.check_category, result: src.check, status: shared.check_status, date: shared.check_date },

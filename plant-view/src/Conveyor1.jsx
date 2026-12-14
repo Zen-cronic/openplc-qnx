@@ -107,9 +107,10 @@ export function Conveyor1({ position }) {
         <mesh material={m.dark} raycast={noRay}><cylinderGeometry args={[0.05, 0.05, 0.3, 12]} /></mesh>
         <mesh position={[0.42, 0, 0]} material={m.yellow} castShadow raycast={noRay}><boxGeometry args={[0.84, 0.22, 0.05]} /></mesh>
       </group>
+      {/* The stack light, large enough to read from the whole floor: red outputs off, blue waiting for Start, green running */}
       <group position={[x(END) - 0.1, 0, wid / 2 + 0.45]}>
-        <mesh position={[0, 0.7, 0]} material={m.dark} raycast={noRay}><cylinderGeometry args={[0.03, 0.03, 1.4, 8]} /></mesh>
-        {tower.map((t, i) => <mesh key={i} position={[0, 1.55 - i * 0.15, 0]} material={t} raycast={noRay}><cylinderGeometry args={[0.07, 0.07, 0.14, 14]} /></mesh>)}
+        <mesh position={[0, 0.85, 0]} material={m.dark} raycast={noRay}><cylinderGeometry args={[0.04, 0.04, 1.7, 8]} /></mesh>
+        {tower.map((t, i) => <mesh key={i} position={[0, 2.05 - i * 0.24, 0]} material={t} raycast={noRay}><cylinderGeometry args={[0.13, 0.13, 0.22, 18]} /></mesh>)}
       </group>
       <instancedMesh ref={inst} args={[boxGeo, m.box, POOL]} castShadow frustumCulled={false} raycast={noRay} />
     </group>
