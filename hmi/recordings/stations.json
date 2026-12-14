@@ -310,16 +310,32 @@
       "The board shows the run's final numbers, copied from its record."
     ],
     "site": {
-      "line": "Every 5 minutes for 35.9 hours, the test terminated the runtime, with both CPUs of the QNX virtual machine busy.",
+      "line": "Every 5 minutes for 35.9 hours, the test terminated the OpenPLC runtime, with both CPUs of the QNX virtual machine busy.",
+      "key": "One square per termination",
+      "cols": 47,
       "checks": [
         "Outputs safe",
         "Belt stopped until Start",
         "Runs again after Start"
       ],
-      "start": "2026-12-12T21:36:37-05:00",
-      "start_label": "Started Sat 12 Dec, 9:36 pm EST",
-      "end": "2026-12-14T09:30:01-05:00",
-      "copied": "2026-12-14T09:30:01-05:00",
+      "rows": [
+        [
+          "Ran",
+          "Sat 12 Dec, 9:36 pm EST to Mon 14 Dec, 9:30 am EST"
+        ],
+        [
+          "Outputs safe in",
+          "0.096 to 0.762 ms, median 0.138 ms"
+        ],
+        [
+          "Scans, one every 10 ms",
+          "12,799,006"
+        ],
+        [
+          "Late scans",
+          "233"
+        ]
+      ],
       "late": "A late scan comes more than 15 ms after the one before. 223 of the 233 came from about 11:08 pm Sat to 12:50 am Sun EST, during heavy work on the host laptop. Cause not confirmed."
     }
   }
