@@ -78,6 +78,8 @@ Every recorded termination counts. The slow ones came when the laptop under the 
 
 A 36-hour stop test terminated the runtime every 5 minutes. 423 of 423 passed ([F30](FACTS.md#real-time)).
 
+In a crash test (abort, segfault and bus error, 5 runs each), the outputs latched off in 0.11 to 0.16 ms, 15 of 15 ([F32](FACTS.md#the-line)).
+
 `qnx/demo-sim.sh` runs and checks the demo in four steps ([beat by beat](docs/how-it-works.md#the-demo-beat-by-beat)):
 
 1. The timer rung misses a box when the belt slows.

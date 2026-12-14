@@ -44,6 +44,7 @@ declare -A WANT=(
   [plant/lineplant.c:719]='secpol_attach'
   [include/secpol_attach.h:51]='fn(NULL, dpp'
   [qnx/line-up.sh:31]='on -T lineplant_t'
+  [supervisor/linesup.c:93-100]='Start ignored'
   [plant/lineplant.c:209-251]='bench_tick'
   [plant/lineplant.c:415-422]='pi_io_safe()'
   [plant/pi_io.c:331-341]='write_pin(cfg->pin_motor_dir, 0)'
