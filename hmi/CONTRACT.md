@@ -141,7 +141,7 @@ Every field below is already in `/api/state` or `/api/config`. `boxes[].lane` an
 | Gate beam | `sensors.gate` | `true` while a box blocks it | `plant/lineplant.c:141` |
 | Real beams (bench only) | `real_beams.arrival`, `real_beams.gate` | `true` while a hand blocks the Pi's real beam; `false` on `sim` | `plant/lineplant.c:248` |
 | Runtime state | `plc.state` | `RUNNING`, `STOPPED`, `TRANSITIONING`, `FAULT` | the runtime's report, `plant/lineplant.c:504`; `FAULT` from the close handler, `plant/lineplant.c:446`, or when the pid is gone, `hmi-server/hmi_server.c:77` |
-| Outputs held safe | `supervisor.state`, `supervisor.last_event` | `OK`, `SAFE_STATE`, `RESTARTING`; free text | `supervisor/linesup.c:131` and the lines around it; `hmi-server/hmi_server.c:107-108` |
+| Outputs held safe | `supervisor.state`, `supervisor.last_event` | `OK`, `SAFE_STATE`, `RESTARTING`; free text | `supervisor/linesup.c:140` and the lines around it; `hmi-server/hmi_server.c:107-108` |
 | Simulated or real | `plant` (config) | `sim`, `bench`, `pi` | `config/line.conf`, `hmi-server/hmi_server.c:222` |
 | Geometry | `sensor_to_gate_mm`, `divert_window_mm`, `box_len_mm`, `belt_len_mm`, `infeed_mm`, `box_start_mm` (config) | mm | `config/line.conf` |
 
