@@ -1,5 +1,6 @@
 #!/bin/bash
-# Check the file:line references in FACTS.md and README.md against the code.
+# Check the file:line references in FACTS.md, README.md and the docs the README moved its detail to
+# (docs/how-it-works.md, docs/raspberry-pi.md, docs/run.md) against the code.
 #   scripts/check-facts.sh
 # Every `path:N` or `path:N-M` reference must point at an existing file and at
 # lines that exist. The references below must also still contain the code they
@@ -7,6 +8,7 @@
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
+DOCS="FACTS.md README.md docs/how-it-works.md docs/raspberry-pi.md docs/run.md"
 
 # reference -> text that must appear in those lines
 declare -A WANT=(
@@ -35,6 +37,10 @@ declare -A WANT=(
   [plant/lineplant.c:705-719]='S_IFCHR | 0660'
   [hmi-server/hmi_server.c:319-328]='setuid(0)'
   [include/runas.h:70-79]='secpol_posix_spawnattr_settypeid'
+  [include/runas.h:47]='procmgr_ability'
+  [include/runas.h:62]='posix_spawnattr_setcred'
+  [qnx/tools/privcheck.c:81]='procmgr_ability'
+  [plant/lineplant.c:720]='resmgr_attach'
   [qnx/line-up.sh:29]='on -T lineplant_t'
   [plant/lineplant.c:209-251]='bench_tick'
   [plant/lineplant.c:415-422]='pi_io_safe()'
@@ -45,7 +51,7 @@ declare -A WANT=(
 )
 
 fail=0; n=0
-refs=$(grep -ohE '[A-Za-z0-9_./-]+\.(c|h|sh|cpp|mk):[0-9]+(-[0-9]+)?' FACTS.md README.md | sort -u)
+refs=$(grep -ohE '[A-Za-z0-9_./-]+\.(c|h|sh|cpp|mk):[0-9]+(-[0-9]+)?' $DOCS | sort -u)
 for ref in $refs; do
     file=${ref%%:*}; range=${ref#*:}; a=${range%%-*}; b=${range#*-}
     [ -f "$file" ] || continue   # upstream paths (e.g. plc_state_manager.cpp) are not in this repo
@@ -57,7 +63,7 @@ for ref in $refs; do
     fi
 done
 for ref in "${!WANT[@]}"; do
-    grep -qF "$ref" FACTS.md README.md || { echo "UNUSED $ref is checked here but no longer cited"; }
+    grep -qF "$ref" $DOCS || { echo "UNUSED $ref is checked here but no longer cited"; }
 done
 [ $fail = 0 ] && echo "facts: $n file:line references checked, all current" || echo "facts: references out of date"
 exit $fail

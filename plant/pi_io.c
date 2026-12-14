@@ -18,7 +18,7 @@
  * it comes from a copy of the resource manager's source, not from the image on
  * our Pi, and qnx/pi-check.sh checks each one on the first boot.
  *
- * Wiring (config/line.conf, README "Wiring"):
+ * Wiring (config/line.conf, docs/raspberry-pi.md, "Bench wiring"):
  *   pin_encoder_a   input, pull-up, rising edges counted by edge_thread
  *   pin_arrival     input, pull-up, both edges: blocked/clear + encoder latched at the edge
  *   pin_gate_beam   input, pull-up, both edges: the same
