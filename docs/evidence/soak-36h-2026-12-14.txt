@@ -513,18 +513,18 @@ after the 'end' event is in the figures here. The last section records what happ
     423  12-14 09:29:22  30249     0   0   7.911-12.064    2.290  |    0.447    1.327      2306.5       yes  PASS
     424  12-14 09:30:01   3457     0   0   8.019-11.889    3.001  | (the run's end, no termination)
 
-== Finding, Mon 2026-12-14 09:32 EST, after the 36 hours: an unplanned runtime exit (kept out of every figure above)
+== Finding, Mon 2026-12-14 09:31:50 EST, after the 36 hours: an unplanned runtime exit (kept out of every figure above)
   This is not one of the soak's terminations. Nothing above counts it, and none of the 36-hour figures change.
   The soak resumed the same run at 09:30:08 EST (its 'resume' record). On resuming it starts the CPU load again,
   which it stops at every end. Then, from the soak's log (host clock, EST):
     09:31:50  modbus_no_answer  [Errno 104] Connection reset by peer
     09:32:00  unplanned_stop    supervisor SAFE_STATE, plc STOPPED, last event "runtime restarted; outputs held until Start"
   From the VM's /data/plc/plc_main.log (VM clock, UTC, so EST is UTC-5):
-    14:31:50  the Modbus connection reset
-    14:32:30  [FATAL] Watchdog: dispatcher stalled, no tick for 3102 ms. Exiting with code 42 for a safe-mode restart
-  That watchdog is OpenPLC v4.4's own watchdog thread, at SCHED_FIFO priority 99. The soak saw the stop at 09:32:00 EST
-  by the host's clock, before the 09:32:30 EST the VM's clock gives for the watchdog line, so the two clocks
-  disagree by at least 30 s. The order of events is the same in both logs.
+    [FATAL] Watchdog: dispatcher stalled, no tick for 3102 ms. Exiting with code 42 for a safe-mode restart
+  That watchdog is OpenPLC v4.4's own watchdog thread, at SCHED_FIFO priority 99. The VM's clock runs about 54 s
+  ahead of the host's (measured 53.3 to 54.3 s at 10:13 EST), so the watchdog fired at VM 14:32:44, host 09:31:50 EST.
+  The "14:32:30" printed beside the FATAL line is not its time: the logger's buffered lines reached the file
+  after the FATAL line's direct write (docs/evidence/soak-stall-2026-12-14.txt, "Clocks").
   From the supervisor's sup.log (seconds since the VM booted):
     [129426.898] supervisor: Runtime exited (status 42). Motor off, gate closed.
     [129428.549] supervisor: Runtime restarted (restart 424).
@@ -544,4 +544,8 @@ after the 'end' event is in the figures here. The last section records what happ
   What it shows: an unplanned exit of the runtime, not a test termination. The supervisor recorded the motor off
   and the gate closed, restarted the runtime and held the outputs until Start, and the belt stayed stopped. The
   line did not run again by itself: OpenPLC's safe mode does not reload the program, so a person has to recover it.
-  Cause of the 3.1 s stall: not confirmed.
+  Cause of the 3.1 s stall: confirmed later the same morning. The laptop that hosts the VM suspended for about
+  2.7 s after a lid close (kernel suspend entry 09:31:47.74 EST, exit 09:31:50.43 EST). The QEMU process, and
+  every thread in the VM, was frozen for that time, so on waking OpenPLC's watchdog found no dispatcher tick
+  for 3102 ms and exited with code 42. Freezing the QEMU process for 3 s reproduced it 3 of 3 times.
+  Record: docs/evidence/soak-stall-2026-12-14.txt.
