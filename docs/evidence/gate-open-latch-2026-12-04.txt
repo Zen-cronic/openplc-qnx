@@ -92,7 +92,7 @@ Bench stand-in (lineplant and linekill with the Pi backend, against qnx/tools/fa
     default            0.196, 0.232, 0.140 ms (pins written safe 0.202, 0.242, 0.147)
     GATE_KILL=1        0.356, 0.397, 0.339 ms (pins 0.365, 0.409, 0.348), gate out 120-121 ms
     GATE_KILL=1 GATE_DWELL_MS=0  0.406, 0.269, 0.509 ms (pins 0.417, 0.276, 0.523)
-  Packet 8's runs (docs/evidence/bench-rehearsal-stand-in-2026-12-04.txt): 0.141 default; 0.486 GATE_KILL.
+  The bench rehearsal runs (docs/evidence/bench-rehearsal-stand-in-2026-12-04.txt): 0.141 default; 0.486 GATE_KILL.
 
 Folded into FACTS F3/F3b: every termination above on the sim plant with the current
 lineplant build (before, after, E7, E3, E6, demo-sim: 149), with the 56 already there.
@@ -101,7 +101,7 @@ How the sets were run: a scratch script on the laptop (below) starts the line wi
 gate_position, then alternates: Start, `echo box > /dev/plc`, `linekill -g 5000 -w 4000`
 (gate out), then Start, a random 0.1 to 0.9 s pause, `linekill -w 4000` (gate home). It
 checks lineplant's pid before every termination and aborts the set if someone else
-restarted the line (one diag3 attempt at 15:18 was lost that way, when another agent's
+restarted the line (one diag3 attempt at 15:18 was lost that way, when a separate
 deploy restarted the line; it was rerun and only the rerun is counted). HMI clients
 connected: 0 in every set that counted them.
 

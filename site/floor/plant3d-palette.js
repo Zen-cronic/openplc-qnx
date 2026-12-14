@@ -63,7 +63,7 @@ export const FINISH = {
   zoneLine: { color: '#F2F3F1', why: 'White floor paint around machine zones' },
 };
 
-// The finish of every part. One set: the operator's pick (anodized silver frame, black belt, blue grey motor).
+// The finish of every part. One set (anodized silver frame, black belt, blue grey motor).
 export const finishes = () => FINISH;
 
 // Grime: a part gets darker just above the floor, where dust and floor dirt collect. The model's legs are about

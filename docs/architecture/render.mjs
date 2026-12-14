@@ -1,6 +1,6 @@
 // Renders docs/architecture/architecture.html at every size the project uses.
 //   node docs/architecture/render.mjs [path to playwright's index.mjs]
-// Writes docs/architecture.png (1600 x 1000, README), architecture-1800x1200.png (Devpost gallery),
+// Writes docs/architecture.png (1600 x 1000, README), architecture-1800x1200.png (3:2 project page),
 // architecture-1920x1080.png (film) and steps/step-N.png (1920 x 1080 film frames, frame N shows steps 1 to N).
 // Prints the label check for each picture and fails if any two labels come within 8 px.
 // Serves the repo on 127.0.0.1:5411 while it renders, because the 3D option loads ES modules from hmi/.

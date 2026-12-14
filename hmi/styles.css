@@ -81,7 +81,7 @@
 }
 [data-theme="print"] .band { border-bottom: 3px solid var(--ink); }
 
-/* Palette review (design/palette branch only): ?palette=a|b|c overrides the theme tokens. Remove the unpicked blocks after the pick. */
+/* Alternative palettes: ?palette=a|b|c overrides the theme tokens. */
 html[data-palette="a"] {
   --page: #DCEAE7; --panel: #FFFFFF; --panel-2: #C5D9D5; --band: #141919; --on-band: #EEF4F3; --on-band-muted: #A7B5B3;
   --ink: #0B1312; --muted: #3B4947; --rule: #9DB0AC; --rule-strong: #526360; --belt: #B9DEDA; --belt-line: #93BDB8; --box: #FFFFFF;

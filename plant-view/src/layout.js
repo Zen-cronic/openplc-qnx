@@ -1,5 +1,4 @@
 // Where everything stands. Metres, origin at the floor centre, +z toward the viewer, rotY in degrees.
-// Layout proposed by the design partner (review folder, codex round 1) and adjusted here.
 // group: 'project' (Conveyor 1 and its records), 'recorded' (programs by other people, replayed), 'scenery'.
 export const PLANT = { w: 60, d: 38 };
 const deg = d => d * Math.PI / 180;

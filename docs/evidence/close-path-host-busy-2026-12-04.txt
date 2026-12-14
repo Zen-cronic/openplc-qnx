@@ -1,7 +1,7 @@
 == How this was run: qnx/demo-sim.sh four times, linekill --brief once and qnx/close-path-ab.sh once on the QEMU target
 192.168.122.118, 2026-12-04 13:00-13:05 EST, while the laptop running the VM was also capturing the operator screen
 (headless Chrome through Playwright, 1920x1080 at device scale 2, a screenshot on every state change and every 3 s).
-These runs were made for the Devpost gallery, not as a measurement. The logs were kept in a scratch folder and are
+These runs were made for screenshots, not as a measurement. The logs were kept in a scratch folder and are
 copied here unedited, so that every recorded kill is counted. The host's load average was not recorded.
 Build: the working tree between 181b360 (12:52) and 9708e4c (13:06). 9708e4c changes only hmi/app.js, so the kill
 path (lineplant, linesup, linekill) is the same code as in every other 2026-12-04 close-path file.

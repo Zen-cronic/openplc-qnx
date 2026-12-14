@@ -46,7 +46,7 @@ These selection rules were written on 2026-12-08 after listing repository and fi
 1. **Search scope.** Public GitHub repositories found on 2026-12-08 using the repository and code searches saved in `third-party/searches.txt`. GitHub caps returned search results, so this is a broad sample rather than every repository on GitHub.
 2. **Format.** The repository contains at least one OpenPLC Editor v4 project (a folder with `project.json` and `pous/`), which the Editor CLI opens directly with no manual conversion.
 3. **Licence.** GitHub recognises an open-source licence for the repository and the licence file is in the repository tree.
-4. **Who wrote it.** Not written by Latcho's author, not by the OpenPLC project (or a fork of its editor or runtime), and not another hackathon entry. Benchmark sets, generated datasets and test fixtures are excluded because they test tools rather than control a machine.
+4. **Who wrote it.** Not written by Latcho's author, not by the OpenPLC project (or a fork of its editor or runtime). Benchmark sets, generated datasets and test fixtures are excluded because they test tools rather than control a machine.
 5. **What it is.** A project qualifies when:
    - its program has at least one located input (`%I`, a hardware-mapped input address) and one located output (`%Q`), so the test can drive and read it;
    - it contains no C, C++ or Python blocks (those would run native code rather than a PLC program);
