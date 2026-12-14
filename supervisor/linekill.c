@@ -1,7 +1,12 @@
 /* linekill: kill the supervised OpenPLC runtime and time how long the outputs
  * took to go safe, from the timestamps in the shared block, and say which path
  * did it: lineplant's /dev/plc close handler or the supervisor.
- *   linekill [-s KILL|TERM] [-w ms] [-g ms [-G ms]] [-m] [--brief]
+ *   linekill [-s KILL|TERM|ABRT|SEGV|BUS|ILL|FPE|STOP] [-t ms] [-w ms] [-g ms [-G ms]] [-m] [--brief]
+ * -s ABRT, SEGV, BUS, ILL or FPE sends a signal whose default action ends the process
+ * abnormally (with a core file when the runtime's core limit and dumper allow one), the
+ * same signals a real crash delivers; -t sets how long to wait for the safe latch
+ * (default 2000 ms). -s STOP freezes the runtime instead (a hung runtime): its scans stop,
+ * the supervisor's watchdog terminates it and the time to the latch is that watchdog's.
  * Prints the kill -> safe-latch time: the moment the safe latch was set and the
  * motor and gate output values in the shared block were cleared. Then the time
  * the plant's next tick acted on them (in simulation, when the belt stops
@@ -51,13 +56,18 @@ static int marker_set(int gpio, int level) { (void)gpio; (void)level; return -1;
 int main(int argc, char **argv)
 {
     double out_ms = -1;   /* how long the gate had been out at the kill (-g), printed after the times */
-    int sig = SIGKILL, wait_ms = 0, brief = 0, gate_ms = 0, dwell_ms = 120, marker = 0;
+    int sig = SIGKILL, latch_ms = 2000, wait_ms = 0, brief = 0, gate_ms = 0, dwell_ms = 120, marker = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--brief")) brief = 1;
         else if (!strcmp(argv[i], "-m")) marker = 1;
         else if (!strcmp(argv[i], "-g") && i + 1 < argc) gate_ms = atoi(argv[++i]);
         else if (!strcmp(argv[i], "-G") && i + 1 < argc) dwell_ms = atoi(argv[++i]);
-        else if (!strcmp(argv[i], "-s") && i + 1 < argc) sig = !strcmp(argv[++i], "TERM") ? SIGTERM : SIGKILL;
+        else if (!strcmp(argv[i], "-s") && i + 1 < argc) {
+            const char *n = argv[++i];
+            sig = !strcmp(n, "TERM") ? SIGTERM : !strcmp(n, "ABRT") ? SIGABRT : !strcmp(n, "SEGV") ? SIGSEGV
+                : !strcmp(n, "BUS") ? SIGBUS : !strcmp(n, "ILL") ? SIGILL : !strcmp(n, "FPE") ? SIGFPE : !strcmp(n, "STOP") ? SIGSTOP : SIGKILL;
+        }
+        else if (!strcmp(argv[i], "-t") && i + 1 < argc) latch_ms = atoi(argv[++i]);
         else if (!strcmp(argv[i], "-w") && i + 1 < argc) wait_ms = atoi(argv[++i]);
     }
     struct line_state *s = line_map(0);
@@ -90,8 +100,8 @@ int main(int argc, char **argv)
     }
     int64_t t0 = line_now_ns();
     if (kill(pid, sig) == -1) { perror("kill"); return 1; }
-    while (s->safe_count == sc && line_now_ns() - t0 < 2000000000LL) usleep(100);
-    if (s->safe_count == sc) { printf("runtime pid %d killed: outputs NOT forced safe within 2 s\n", pid); return 1; }
+    while (s->safe_count == sc && line_now_ns() - t0 < (int64_t)latch_ms * 1000000LL) usleep(100);
+    if (s->safe_count == sc) { printf("runtime pid %d killed: outputs NOT forced safe within %d ms\n", pid, latch_ms); return 1; }
     int64_t safe_ns = s->safe_ns;
     int reason = s->safe_reason;
     static const char *by[] = { [SAFE_EXIT] = "supervisor, after waitpid", [SAFE_WATCHDOG] = "supervisor watchdog",
@@ -106,7 +116,7 @@ int main(int argc, char **argv)
                (safe_ns - t0) / 1e6, s->motor_out ? "ON" : "off", s->gate_out ? "OPEN" : "closed",
                reason > 0 && reason <= SAFE_CLOSE ? by[reason] : "?");
     if (s->cfg.plant_pi && reason == SAFE_CLOSE) {
-        while (s->pins_safe_ns < safe_ns && line_now_ns() - t0 < 100000000LL) usleep(100);
+        while (s->pins_safe_ns < safe_ns && line_now_ns() - safe_ns < 100000000LL) usleep(100);
         if (s->pins_safe_ns >= safe_ns && brief)
             printf("pins written safe %.3f ms after the runtime was terminated%s\n", (s->pins_safe_ns - t0) / 1e6,
                    s->pins_safe_ok ? "" : " (rpi_gpio REFUSED a write)");
@@ -115,7 +125,9 @@ int main(int argc, char **argv)
                    s->pins_safe_ok ? "accepted" : "REFUSED one or more of");
         else printf("pins NOT written by lineplant within 100 ms\n");
     }
-    while (s->safe_applied_ns < safe_ns && line_now_ns() - t0 < 100000000LL) usleep(100);
+    /* 100 ms from the latch, not from the signal: the supervisor's watchdog latches up to a
+     * second after a hung runtime's last scan. */
+    while (s->safe_applied_ns < safe_ns && line_now_ns() - safe_ns < 100000000LL) usleep(100);
     if (s->safe_applied_ns >= safe_ns && brief)
         printf("%s %.3f ms after the runtime was terminated, at the next 1 ms tick%s\n",
                s->cfg.plant_pi ? "plant tick ran with motor off" : "simulated belt stopped", (s->safe_applied_ns - t0) / 1e6,
