@@ -14,9 +14,9 @@ different rule: a scan that ended after its next start was due.
 The host's wall clock was compared with its monotonic clock every 5 s, so a laptop sleep would show as a gap.
 
 This file is made from the run's soak.jsonl, every record up to and including the 'end' event at 09:30:01 EST.
-That log (build/soak/20261212-2136/soak.jsonl, 259 KB for these 921 records) stays in build/, not committed.
+That log (build/soak/20261212-2136/soak.jsonl, 921 records up to that event) stays in build/, not committed.
 The log goes on after that 'end' event: the same run resumed at 09:30:08 EST with a later end time. Nothing
-after the 'end' event is in this file.
+after the 'end' event is in the figures here. The last section records what happened next, as a finding kept apart.
 
 == Summary, as qnx/soak.py wrote it at the end (summary-36h.txt)
   soak log build/soak/20261212-2136/soak.jsonl
@@ -512,3 +512,36 @@ after the 'end' event is in this file.
     422  12-14 09:24:17  30249     0   0   8.812-11.312    1.459  |    0.116    0.882      2286.8        no  PASS
     423  12-14 09:29:22  30249     0   0   7.911-12.064    2.290  |    0.447    1.327      2306.5       yes  PASS
     424  12-14 09:30:01   3457     0   0   8.019-11.889    3.001  | (the run's end, no termination)
+
+== Finding, Mon 2026-12-14 09:32 EST, after the 36 hours: an unplanned runtime exit (kept out of every figure above)
+  This is not one of the soak's terminations. Nothing above counts it, and none of the 36-hour figures change.
+  The soak resumed the same run at 09:30:08 EST (its 'resume' record). On resuming it starts the CPU load again,
+  which it stops at every end. Then, from the soak's log (host clock, EST):
+    09:31:50  modbus_no_answer  [Errno 104] Connection reset by peer
+    09:32:00  unplanned_stop    supervisor SAFE_STATE, plc STOPPED, last event "runtime restarted; outputs held until Start"
+  From the VM's /data/plc/plc_main.log (VM clock, UTC, so EST is UTC-5):
+    14:31:50  the Modbus connection reset
+    14:32:30  [FATAL] Watchdog: dispatcher stalled, no tick for 3102 ms. Exiting with code 42 for a safe-mode restart
+  That watchdog is OpenPLC v4.4's own watchdog thread, at SCHED_FIFO priority 99. The soak saw the stop at 09:32:00 EST
+  by the host's clock, before the 09:32:30 EST the VM's clock gives for the watchdog line, so the two clocks
+  disagree by at least 30 s. The order of events is the same in both logs.
+  From the supervisor's sup.log (seconds since the VM booted):
+    [129426.898] supervisor: Runtime exited (status 42). Motor off, gate closed.
+    [129428.549] supervisor: Runtime restarted (restart 424).
+    [129429.316] supervisor: Runtime restarted. Outputs held safe until Start.
+  plc_main.log, 14:32:46 UTC (09:32:46 EST): the restarted runtime came up in OpenPLC's safe mode:
+    PLC program will not be loaded
+    Upload a corrected program to recover
+    Previous run ended in an unrecoverable watchdog fault
+  It entered PLC state ERROR, then STOP, with its outputs forced to 0.
+  After that, the soak's log has 75 unplanned_stop records (09:32:00 to 09:44:41 EST, the line held, outputs off)
+  and 76 Modbus reads without an answer (75 of them "Connection refused"). The two termination cycles that came
+  due failed, with nothing to terminate:
+    09:35:14  termination 424  rc 1  "no running runtime under the supervisor"  held until Start: true, running after Start: false
+    09:40:20  termination 425  rc 1  "no running runtime under the supervisor"  held until Start: true, running after Start: false
+  The soak was stopped by hand at 09:44:47 EST (its 'end' record, reason "stopped"), so the run never reached
+  the 48 hours it had resumed for.
+  What it shows: an unplanned exit of the runtime, not a test termination. The supervisor recorded the motor off
+  and the gate closed, restarted the runtime and held the outputs until Start, and the belt stayed stopped. The
+  line did not run again by itself: OpenPLC's safe mode does not reload the program, so a person has to recover it.
+  Cause of the 3.1 s stall: not confirmed.
