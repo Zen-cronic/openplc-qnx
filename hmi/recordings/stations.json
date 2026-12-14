@@ -281,8 +281,8 @@
   },
   "soak": {
     "source": "suite hackathons/qnx-2026/state.md, decisions log 2026-12-13 ~09:37 EST (soak at 12.00 h on build 86586a7, started Sat 2026-12-12 21:36:37 EST); late scans per the 02:40 and 09:37 entries; qnx/soak.py describes each check. Replace with docs/evidence/soak-*.txt once it is merged after the soak ends",
-    "name": "Soak test board",
-    "hero": "141 of 141 terminations passed so far in the soak test",
+    "name": "Stop test board",
+    "hero": "141 of 141 terminations passed so far in the stop test",
     "status": "Running until Mon 14 Dec, 9:30 am EST",
     "at": "Numbers 12 h into the run, Sun 13 Dec, 9:37 am EST",
     "values": [
@@ -304,7 +304,7 @@
       ]
     ],
     "lines": [
-      "A soak test started Sat 12 Dec at 9:36 pm EST with both CPUs of the QNX virtual machine busy. Every 5 minutes it terminates the runtime.",
+      "A stop test started Sat 12 Dec at 9:36 pm EST with both CPUs of the QNX virtual machine busy. Every 5 minutes it terminates the runtime.",
       "A termination passes when the outputs go safe, the belt stays stopped until Start, and the line runs again after Start.",
       "225 scans so far came late, more than 15 ms after the one before. 223 of them came before 2:40 am EST Sun, while heavy work ran on the laptop that hosts the virtual machine. Cause not yet confirmed.",
       "The board shows the numbers last copied from the run, with the time they were copied."

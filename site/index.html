@@ -84,7 +84,7 @@
         <div class="floor-stage" id="floor-stage">
           <picture>
             <source media="(max-width: 720px)" type="image/webp" srcset="img/floor-plant-tall-780.webp">
-            <img class="floor-poster" src="img/floor-plant-wide-1880.webp" srcset="img/floor-plant-wide-1200.webp 1200w, img/floor-plant-wide-1880.webp 1880w, img/floor-plant-wide-2880.webp 2880w" sizes="100vw" width="1880" height="1003" fetchpriority="high" alt="A 3D factory floor, drawn in the browser. Conveyor 1, in the middle, has stopped with its outputs off, and its controller cabinet stands behind it. In front are four stations: Modbus reads, permissions, kernel trace and soak test. Other conveyor lines, cabinets and storage racks fill the rest of the hall.">
+            <img class="floor-poster" src="img/floor-plant-wide-1880.webp" srcset="img/floor-plant-wide-1200.webp 1200w, img/floor-plant-wide-1880.webp 1880w, img/floor-plant-wide-2880.webp 2880w" sizes="100vw" width="1880" height="1003" fetchpriority="high" alt="A 3D factory floor, drawn in the browser. Conveyor 1, in the middle, has stopped with its outputs off, and its controller cabinet stands behind it. In front are four stations: Modbus reads, permissions, kernel trace and stop test. Other conveyor lines, cabinets and storage racks fill the rest of the hall.">
           </picture>
           <button type="button" class="btn btn-line btn-s floor-play" id="floor-play" hidden>Play the 3D floor</button>
           <p class="floor-note" id="floor-note" hidden>This browser can’t draw the 3D floor, so this is a still picture of it.</p>
@@ -123,7 +123,7 @@
           <div class="station-records"><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/trace-termination-2026-12-12.txt">Read the record</a></div>
         </li>
         <li class="m" data-station="soak">
-          <h3 class="m-name">Soak test board</h3>
+          <h3 class="m-name">Stop test board</h3>
           <p class="st-big"><b>141 of 141</b> <span>terminations passed</span></p>
           <p class="st-line">Every 5 minutes the test terminates the runtime, with both CPUs of the QNX virtual machine busy.</p>
           <div class="st-fig"><p class="st-k">A pass needs all three</p><ol class="st-checks"><li>Outputs safe</li><li>Belt stopped until Start</li><li>Runs again after Start</li></ol></div>
