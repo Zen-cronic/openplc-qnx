@@ -14,7 +14,7 @@ This one-page sheet is for machine builders and controls integrators deciding wh
 | Target | Status |
 |---|---|
 | QNX OS 8.0 on x86_64, a QEMU virtual machine (SDP 8.0.5 or later, built with 8.0.6) | Everything on this page was measured here |
-| QNX OS 8.0 on aarch64le, Raspberry Pi 5 | Builds with 0 warnings ([F15](../FACTS.md#the-port)). Bench run pending: {PI_BENCH} |
+| QNX OS 8.0 on aarch64le, Raspberry Pi 5 | Builds with 0 warnings ([F15](../FACTS.md#the-port)). The bench run hasn't happened yet |
 
 ## I/O and fieldbus
 
@@ -46,7 +46,7 @@ Here, "off" is a software latch in `lineplant` that holds the motor off and the 
 ## Not done
 
 - **Not a safety function.** Nothing here is certified. On a real machine, the emergency stop and guarding stay in hardware.
-- **No hardware run yet.** Nothing has run on the Pi: {PI_BENCH}. There is no physical belt, and on the Pi bench the belt stays simulated.
+- **No hardware run yet.** The Pi bench run hasn't happened yet, so nothing has run on a Pi. There is no physical belt, and on the Pi bench the belt stays simulated.
 - **No restart for `lineplant` or the supervisor.** Nothing restarts either process if it exits, and what the Pi's pins do when `lineplant` exits is not tested yet ([P11](../FACTS.md#on-the-raspberry-pi-5)).
 - **Virtual-machine timing.** Load on the host laptop shifts the guest's timings ([Timing on QEMU](../FACTS.md#timing-on-qemu)). Hardware runs on the Pi will replace these numbers.
 - **One maintainer.** The five patches live in this repository until upstream accepts them, and the port builds against a pinned upstream commit.

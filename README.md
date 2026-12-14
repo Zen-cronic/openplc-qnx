@@ -11,7 +11,7 @@ Latcho is built for controls integrators who put together small sorting and pack
 A PLC program runs in a repeating **scan** (read sensors, run every rule, set outputs), every 10 ms here. Each rule in a ladder program is a **rung**. Every measurement below comes from the simulated conveyor in a QNX 8.0 virtual machine:
 
 - **Stops when terminated:** Terminate the runtime, even with `kill -9`, and the QNX kernel closes its connection so lineplant turns the motor and gate off a median **0.151 ms** later, over **205** terminations ([F3](FACTS.md#the-line), [F22](FACTS.md#qnx-features-used)). The belt stays stopped until a person presses Start.
-- **Stops for 36 hours straight:** A 36-hour stop test terminated the runtime every 5 minutes. **423 of 423** passed ([F30](FACTS.md#real-time)).
+- **Stops for 36 hours straight:** A 36-hour stop test terminated the runtime every 5 minutes, with both CPUs of the virtual machine busy. **423 of 423** passed ([F30](FACTS.md#real-time)).
 - **Stops on crashes:** In a crash test (abort, segfault and bus error, 5 runs each), the outputs latched off in **0.11 to 0.16 ms**, **15 of 15** ([F32](FACTS.md#the-line)).
 - **Stays on time under load:** With every CPU busy for 10 minutes, **0 of 60,347** scans started late ([F10](FACTS.md#real-time)).
 - **Swaps rungs live:** On a slowed belt, the timer rung opens the gate **74 to 75 mm** early and misses the box ([F1](FACTS.md#the-line)). Swapping in an encoder rung (counting belt travel instead of time) inside the same running process opens the gate within **2 mm** and diverts the box ([F2, F5](FACTS.md#the-line)).
@@ -142,7 +142,7 @@ The main limits to know up front. Every timing in this README is from a simulate
 
 ## Upstream contributions
 
-Sent upstream: 3 OpenPLC pull requests ([288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [290](https://github.com/Autonomy-Logic/openplc-runtime/pull/290), [293](https://github.com/Autonomy-Logic/openplc-runtime/pull/293)), 2 OpenPLC issues ([286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) and 1 QNX ports build-recipe pull request ([build-files 357](https://github.com/qnx-ports/build-files/pull/357)). Two of the pull requests, 290 and 293, answer issues 286 and 287, where the OpenPLC project invited fixes. The build-recipe pull request has a review posted on behalf of the QNX ports maintainers. All open as of 14 Dec 2026. All five patches this port applies to OpenPLC are in those pull requests ([UPSTREAM.md](UPSTREAM.md), [F14](FACTS.md#the-port)).
+Sent upstream: 3 OpenPLC pull requests ([288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [290](https://github.com/Autonomy-Logic/openplc-runtime/pull/290), [293](https://github.com/Autonomy-Logic/openplc-runtime/pull/293)), 2 OpenPLC issues ([286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) and 1 QNX ports build-recipe pull request ([build-files 357](https://github.com/qnx-ports/build-files/pull/357)). Two of the pull requests, 290 and 293, answer issues 286 and 287, where the OpenPLC project invited fixes. All open as of 14 Dec 2026. All five patches this port applies to OpenPLC are in those pull requests ([UPSTREAM.md](UPSTREAM.md), [F14](FACTS.md#the-port)).
 
 ## Licence
 
