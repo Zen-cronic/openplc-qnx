@@ -62,25 +62,25 @@ function trace({ site, events, unit }) {
   ];
 }
 
-// The soak: how many terminations passed, the three things a pass checks, and where the run was when its numbers were copied
-// (once the run has ended, the note sits under the start of the full bar)
-function soak({ site, status, at, values }) {
-  const [[passLabel, passValue], ...rest] = values;
-  const t = key => Date.parse(site[key]);
-  const done = pct(t('copied') - t('start'), t('end') - t('start'));
-  const atPad = t('copied') >= t('end') ? '0' : done;
+// The soak: how many terminations passed, as a big number and a board of one square per termination, and one line.
+// The pass rule, the run's dates and timings, and the late scans sit behind one disclosure.
+function soak({ site, values }) {
+  const [[passLabel, passValue]] = values;
+  const [pass, of] = passValue.split(' of ').map(Number);
+  if (of % site.cols) throw new Error(`soak: ${of} squares do not fill rows of ${site.cols}`);
+  const late = site.rows.find(([label]) => label === 'Late scans')[1];
+  const squares = Array.from({ length: of }, (_, i) => i < pass ? '<i data-on></i>' : '<i></i>').join('');
   const checks = site.checks.map(c => `<li>${escape(c)}</li>`).join('');
-  const pairs = rest.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('');
+  const rows = site.rows.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value).replace(/ (am|pm)\b/g, '&nbsp;$1')}</dd></div>`).join('');
   return [
     big(passValue, passLabel.toLowerCase()),
+    `<div class="st-fig"><p class="st-k">${escape(site.key)}</p>`
+      + `<span class="st-board" role="img" aria-label="${escape(`${pass} of ${of} terminations passed, one square each`)}" style="--cols:${site.cols}">${squares}</span></div>`,
     line(site.line),
-    `<div class="st-fig"><p class="st-k">A pass needs all three</p><ol class="st-checks">${checks}</ol></div>`,
-    `<figure class="st-fig st-run" aria-label="${escape(`${site.start_label}. ${status}. ${at}.`)}">`
-      + `<span class="st-row" aria-hidden="true"><span>${escape(site.start_label)}</span><span class="st-end">${escape(status)}</span></span>`
-      + `<span class="st-track"><span class="st-band" style="width:${done}"></span><i class="st-dot" style="left:${done}"></i></span>`
-      + `<span class="st-row" aria-hidden="true"><span class="station-at" style="padding-left:${atPad}">${escape(at)}</span></span></figure>`,
-    `<dl class="station-values">${pairs}</dl>`,
-    `<p class="st-note">${escape(site.late)}</p>`,
+    `<details class="st-more"><summary>${escape(`Details and ${late} late scans`)}</summary>`
+      + `<p class="st-k">A pass needs all three</p><ol class="st-checks">${checks}</ol>`
+      + `<dl class="st-rows">${rows}</dl>`
+      + `<p class="st-note">${escape(site.late)}</p></details>`,
   ];
 }
 

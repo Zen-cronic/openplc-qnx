@@ -117,10 +117,11 @@ function Card({ item, data, onClose, onRecord, zoomed, onZoom, cardRef, c1, line
       <div className="pl-body">
         {(item.id === 'line' || item.id === 'controller') && c1}
         {item.group === 'recorded' && <Outputs id={item.id} playing={playing} />}
+        {item.big && <p className="pl-big"><b>{item.big.value}</b> <span>{item.big.label}</span></p>}
         <p className="pl-verdict">{item.verdict}</p>
         {hasMore && (
           <details className="pl-more">
-          <summary>Check results and records</summary>
+          <summary>{item.more ?? 'Check results and records'}</summary>
           {item.id === 'line' && <p className="pl-watch">When the runtime is terminated, the motor stops, the gate closes, and the belt waits until the recorded run presses Start, about 6 s later. The lines beside it keep moving.</p>}
           <dl className="pl-rows">
             {item.rows.map((r, i) => (

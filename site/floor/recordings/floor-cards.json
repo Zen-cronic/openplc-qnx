@@ -78,7 +78,9 @@
     "soak": {
       "kind": "Stop test, a termination every 5 minutes",
       "name": "Stop test board",
-      "verdict": "No termination failed in 35.9 hours. Still open: 233 scans ran late, more than 15 ms after the one before.",
+      "big": { "value": "423 of 423", "label": "terminations passed" },
+      "verdict": "Over 35.9 hours, with both CPUs of the QNX virtual machine busy.",
+      "more": "Details and 233 late scans",
       "rows": [
         { "category": "Terminations, one every 5 minutes", "result": "423 of 423 passed over 35.9 hours", "status": "passed", "date": "14 Dec" },
         { "category": "Outputs safe after each termination", "result": "0.096 to 0.762 ms, median 0.138 ms", "status": "recorded", "date": "14 Dec" },

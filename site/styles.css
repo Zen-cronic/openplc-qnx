@@ -157,9 +157,6 @@ h1 span { display: block; white-space: nowrap; }
 .stations .m { display: flex; flex-direction: column; align-items: flex-start; gap: 0.65rem; padding-block: 1.1rem 1.35rem; font-size: var(--small); }
 .stations .m::before { top: 1.75rem; }
 .stations .m-name { font-size: 1.0625rem; }
-.station-at { font-weight: 650; }
-.station-values { display: grid; grid-template-columns: auto auto; gap: 0.2rem 1.5rem; margin: 0; }
-.station-values dt { color: var(--muted); } .station-values dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .station-records { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: auto; padding-top: 0.4rem; }
 /* Each station leads with one figure from its record: a big number, a row of pass cells, a scale or a time line */
 .stations .m { gap: 0.85rem; }
@@ -174,7 +171,7 @@ h1 span { display: block; white-space: nowrap; }
 .st-cells-row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1px; height: 1.1rem; }
 .st-cells-row i { display: block; border: 1px solid var(--ink); border-radius: var(--radius-xs); }
 .st-cells-row i[data-on] { background: var(--power); border-color: var(--power); }
-.st-scale, .st-time, .st-run { padding-inline: 0.55rem; }
+.st-scale, .st-time { padding-inline: 0.55rem; }
 .st-scale .st-k { margin-left: -0.55rem; }
 .st-track { position: relative; display: block; height: 1.1rem; }
 .st-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--rule-strong); }
@@ -199,11 +196,23 @@ h1 span { display: block; white-space: nowrap; }
 .st-note { font-size: 0.8125rem; color: var(--muted); max-width: 40em; }
 .st-checks { display: flex; flex-wrap: wrap; gap: 0.35rem 1.5rem; list-style: decimal inside; }
 .st-checks li::marker { font: 600 1rem var(--f-d); color: var(--power); }
-.st-run .station-at { display: block; font-weight: 400; color: var(--muted); }
-.stations .station-values { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; }
-.stations .station-values div { display: flex; flex-direction: column-reverse; }
-.stations .station-values dd { font: 600 1.5rem/1.15 var(--f-d); }
-.stations .station-values dt { font-size: 0.8125rem; }
+/* The stop test: one square per termination, then one disclosure for the pass rule, the timings and the late scans */
+.st-board { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 2px; }
+.st-board i { display: block; aspect-ratio: 1; border: 1px solid var(--ink); border-radius: 1px; }
+.st-board i[data-on] { background: var(--power); border-color: var(--power); }
+.st-more { align-self: stretch; border-top: 1px solid var(--rule); }
+.st-more summary { cursor: pointer; width: fit-content; padding: 0.7rem 0 0.1rem; font: 600 1rem/1.3 var(--f-d); color: var(--ink); }
+.st-more summary:hover { color: var(--ink-hover); }
+.st-more summary:focus-visible { outline: 2px solid var(--power); outline-offset: 3px; }
+.st-more[open] summary { margin-bottom: 0.75rem; }
+.st-more .st-checks { margin: 0.35rem 0 0.9rem; }
+.st-rows { margin: 0; }
+.st-rows > div { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr; gap: 0.15rem 1rem; padding: 0.45rem 0; border-top: 1px solid var(--rule); }
+.st-rows dt { color: var(--muted); }
+.st-rows dd { margin: 0; font: 600 1rem/1.35 var(--f-d); font-variant-numeric: tabular-nums; }
+.st-rows > div:last-child { border-bottom: 1px solid var(--rule); }
+.st-more .st-note { margin-top: 0.6rem; }
+@media (max-width: 720px) { .st-board { gap: 1px; } .st-rows > div { grid-template-columns: 1fr; } }
 
 /* center */
 [data-hero="center"] .hero-top { display: grid; gap: clamp(1.5rem, 3vw, 2.25rem); }
