@@ -53,7 +53,7 @@ Latcho runs other people's programs too: 10 of 10 OpenPLC projects published on 
 
 ## What you see
 
-![Conveyor 1 on the 3D plant floor, replaying a run recorded on QNX 8.0: the runtime is terminated, the line reads Controller stopped and Outputs safe, then it waits until Start is pressed and the belt runs again](docs/floor-stop.gif)
+![Conveyor 1 on the 3D plant floor, replaying a run recorded on QNX 8.0: the runtime is terminated, the line reads Controller stopped and Outputs off, then it waits until Start is pressed and the belt runs again](docs/floor-stop.gif)
 
 The 39 s captioned floor film, with the other machines and the controller: [docs/floor-captioned.mp4](docs/floor-captioned.mp4).
 
