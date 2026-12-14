@@ -1,0 +1,162 @@
+== Soak stop at 09:31:50 EST, 2026-12-14: cause found (host suspend)
+QEMU target 192.168.122.118 (QNX 8.0.0), the soak's line from build/larger-users 86586a7.
+Written 2026-12-14 ~10:10 EST from the host journal, the VM's logs and soak.jsonl.
+
+Result: CONFIRMED. The laptop suspended. Its lid was closed at 09:31:44.94 EST, the kernel entered
+s2idle at 09:31:47.74 and left it at 09:31:50.43. The QEMU process, and every thread in the VM
+with it, was frozen for those ~2.7 s. On waking, OpenPLC's watchdog (SCHED_FIFO 99) found no
+dispatcher tick for 3102 ms, over its 1000 ms limit, and exited with code 42. The supervisor
+held the outputs safe and restarted it, and OpenPLC came up in SAFE MODE with no program. The
+soak's next Modbus read, at 09:31:50.675, found the runtime gone ("Connection reset by peer").
+Not the cause: cpuload (SCHED_RR 9, below every line thread), the soak's resume at 09:30:08
+(it only restarts cpuload and checks the line), Modbus, or host builds. Nothing in the line's code.
+
+Clocks: the VM's wall clock runs about 54 s ahead of the host (measured 53.3 to 54.3 s at 10:13 EST).
+So VM 14:32:44 UTC is host 14:31:50 UTC, 09:31:50 EST. The "14:32:30" printed next to the
+watchdog's FATAL line is not its time. OpenPLC's logger writes plc_main.log through a buffered
+stream, flushed in fixed-size pieces, while the FATAL line is one direct write(). The FATAL text landed
+after the piece that ended mid-line at "[2026-12-14 14:32:30] [ERRO". The logger's lines for
+14:32:31 to 14:32:39 were still in the buffer and reached the file after it. Its one-per-second
+lines stop at 14:32:39 and resume at 14:32:44 (the freeze), and the last piece ends at
+"stuck i", cut off by _exit(). The same interleaving shows in the reproduction runs.
+
+Timeline (host clock, EST)
+  09:29:28  termination 423 of the 36 h soak, pass
+  09:30:01  soak end time reached, cpuload stopped, summary written (36 h figures)
+  09:30:08  soak resumed (same run, end_by 21:40), cpuload restarted at SCHED_RR 9 on both CPUs
+  09:31:40  Modbus read answered (the last one before the stop)
+  09:31:44.94  "Lid closed." logind: "Suspending..."
+  09:31:45.54  "Lid opened." (the suspend had already been requested and went ahead)
+  09:31:47.74  kernel: "PM: suspend entry (s2idle)", user space frozen
+  09:31:50.43  kernel: "PM: suspend exit"
+  09:31:50     VM wakes: OpenPLC's watchdog exits 42 (VM 14:32:44), close path latches the outputs
+  09:31:50.675 soak: modbus_no_answer "[Errno 104] Connection reset by peer"
+  09:31:52     supervisor restarts the runtime (restart 424): SAFE MODE, outputs held until Start
+  09:32:00 to 09:44:41  soak: unplanned_stop every 10 s, its Start presses cannot start a runtime with no program
+  09:44:47  soak stopped (operator yes)
+
+Why the soak did not log it as a gap: soak.py counts a gap when the wall clock runs more than 5 s
+ahead of the monotonic clock. This freeze was ~2.7 s. Why systemd-inhibit did not stop it:
+soak.sh holds a sleep inhibitor, but logind's lid switch ignores inhibitors by default
+(LidSwitchIgnoreInhibited=yes, not overridden in /etc/systemd/logind.conf).
+
+Reproduced: freezing the QEMU process for 3.0 s with kill -STOP / kill -CONT gave the same
+watchdog exit three times ("no tick for 3006 / 3005 / 3006 ms"), the same SAFE MODE restart and
+held outputs (docs/evidence/crash-test-2026-12-14.txt, "OpenPLC's own watchdog").
+
+What the line did: the outputs latched safe when the runtime ended, the belt stayed stopped from
+09:31:50 to the soak's stop, and nothing ran without a program. The 36 h figures (to 09:30:01)
+are unaffected. The resumed segment ended in this stop.
+
+== Host journal (journalctl -o short-precise)
+Dec 14 09:31:44.902322 zin-kg-P16s kernel: workqueue: acpi_ec_event_processor hogged CPU for >10000us 35 times, consider switching to WQ_UNBOUND
+Dec 14 09:31:44.935601 zin-kg-P16s systemd-logind[1360]: Lid closed.
+Dec 14 09:31:44.938139 zin-kg-P16s systemd-logind[1360]: Suspending...
+Dec 14 09:31:44.946087 zin-kg-P16s ModemManager[1546]: <msg> [sleep-monitor-systemd] system is about to suspend
+Dec 14 09:31:45.543713 zin-kg-P16s systemd-logind[1360]: Lid opened.
+Dec 14 09:31:47.728610 zin-kg-P16s systemd[1]: Starting systemd-suspend.service - System Suspend...
+Dec 14 09:31:47.739357 zin-kg-P16s systemd-sleep[358439]: Performing sleep operation 'suspend'...
+Dec 14 09:31:47.740294 zin-kg-P16s kernel: PM: suspend entry (s2idle)
+Dec 14 09:31:50.364293 zin-kg-P16s kernel: Freezing user space processes
+Dec 14 09:31:50.364489 zin-kg-P16s kernel: Freezing user space processes completed (elapsed 0.003 seconds)
+Dec 14 09:31:50.364536 zin-kg-P16s kernel: Freezing remaining freezable tasks
+Dec 14 09:31:50.364555 zin-kg-P16s kernel: Freezing remaining freezable tasks completed (elapsed 0.001 seconds)
+Dec 14 09:31:50.364586 zin-kg-P16s kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 14 09:31:50.364606 zin-kg-P16s kernel: pcieport 0000:00:08.3: quirk: disabling D3cold for suspend
+Dec 14 09:31:50.427546 zin-kg-P16s systemd-sleep[358439]: System returned from sleep operation 'suspend'.
+Dec 14 09:31:50.427796 zin-kg-P16s kernel: PM: suspend exit
+Dec 14 09:31:50.592427 zin-kg-P16s systemd[1]: systemd-suspend.service: Deactivated successfully.
+Dec 14 09:31:50.592770 zin-kg-P16s systemd[1]: Finished systemd-suspend.service - System Suspend.
+Dec 14 09:31:50.593433 zin-kg-P16s systemd[1]: Reached target suspend.target - Suspend.
+Dec 14 09:31:50.594024 zin-kg-P16s systemd-logind[1360]: Operation 'suspend' finished.
+Dec 14 09:31:50.678711 zin-kg-P16s systemd[1]: Stopped target suspend.target - Suspend.
+
+== VM: plc_main.log around the watchdog exit, sup.log, pidin info (excerpt saved 09:5x EST)
+[2026-12-14 14:32:24] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:25] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:26] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:27] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:28] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:29] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:30] [ERRO[FATAL] Watchdog: dispatcher stalled, no tick for 3102 ms. Exiting with code 42 for a safe-mode restart
+R] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:31] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:32] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:33] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:34] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:35] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:36] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:37] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:38] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:39] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:44] [WARN] [task TASK0] scan overrun #1: body exceeds its 10 ms period — running at reduced rate, other tasks unaffected
+[2026-12-14 14:32:44] [ERROR] [task TASK0] stuck i[2026-12-14 14:32:45] [ERROR] Log socket connection failed: No such file or directory
+[2026-12-14 14:32:45] [INFO] Watchdog: SCHED_FIFO priority 99
+[2026-12-14 14:32:45] [INFO] [PLUGIN]: Plugin driver system created
+[2026-12-14 14:32:45] [INFO] [image_tables] image allocated per table (every table at the minimum)
+[2026-12-14 14:32:45] [WARN] 'execute_command' function not found in native plugin './plugins/libconveyor_plugin.so' (optional)
+[2026-12-14 14:32:45] [INFO] Native plugin './plugins/libconveyor_plugin.so' symbols loaded successfully
+[2026-12-14 14:32:45] [INFO]   - init: (PASS)
+[2026-12-14 14:32:45] [INFO]   - start_loop: (PASS)
+[2026-12-14 14:32:45] [INFO]   - stop_loop: (PASS)
+[2026-12-14 14:32:45] [INFO]   - cycle_start: (PASS)
+[2026-12-14 14:32:45] [INFO]   - cycle_end: (PASS)
+[2026-12-14 14:32:45] [INFO]   - cleanup: (PASS)
+[2026-12-14 14:32:45] [INFO]   - execute_command: (FAIL)
+[2026-12-14 14:32:45] [INFO]   - get_stats: (FAIL)
+[2026-12-14 14:32:45] [INFO] Using venv for modbus_slave: ./venvs/modbus_slave/lib/python3.13/site-packages
+[2026-12-14 14:32:46] [INFO] Python plugin 'simple_modbus' symbols loaded successfully
+[2026-12-14 14:32:46] [INFO]   - init: (PASS)
+[2026-12-14 14:32:46] [INFO]   - start_loop: (PASS)
+[2026-12-14 14:32:46] [INFO]   - stop_loop: (PASS)
+[2026-12-14 14:32:46] [INFO]   - cleanup: (PASS)
+[2026-12-14 14:32:46] [INFO] [CONVEYOR] claimed the outputs on /dev/plc (devctl)
+[2026-12-14 14:32:46] [INFO] [CONVEYOR] init: /dev/plc, base tick 20000000 ns
+[2026-12-14 14:32:46] [INFO] [MODBUS_SLAVE] Runtime arguments extracted successfully
+[2026-12-14 14:32:46] [INFO] [PLUGIN]: All plugins initialized (not started)
+[2026-12-14 14:32:46] [INFO] [PLUGIN]: Released Python GIL
+[2026-12-14 14:32:46] [INFO] Runtime started in SAFE MODE - PLC program will not be loaded
+[2026-12-14 14:32:46] [INFO] Upload a corrected program to recover
+[2026-12-14 14:32:46] [ERROR] Previous run ended in an unrecoverable watchdog fault
+[2026-12-14 14:32:46] [INFO] PLC State: ERROR
+===
+[128365.662] supervisor: Runtime restarted. Outputs held safe until Start.
+[128367.762] supervisor: Outputs released. Line running.
+[128668.317] supervisor: Outputs held safe until Start.
+[128668.318] supervisor: Runtime stopped (signal 9). Motor off, gate closed.
+[128669.968] supervisor: Runtime restarted (restart 421).
+[128670.612] supervisor: Runtime restarted. Outputs held safe until Start.
+[128672.717] supervisor: Outputs released. Line running.
+[128973.281] supervisor: Runtime stopped (signal 9). Motor off, gate closed.
+[128974.932] supervisor: Runtime restarted (restart 422).
+[128975.567] supervisor: Runtime restarted. Outputs held safe until Start.
+[128977.667] supervisor: Outputs released. Line running.
+[129280.002] supervisor: Outputs held safe until Start.
+[129280.003] supervisor: Runtime stopped (signal 9). Motor off, gate closed.
+[129281.658] supervisor: Runtime restarted (restart 423).
+[129282.313] supervisor: Runtime restarted. Outputs held safe until Start.
+[129284.417] supervisor: Outputs released. Line running.
+[129426.896] supervisor: Outputs held safe until Start.
+[129426.898] supervisor: Runtime exited (status 42). Motor off, gate closed.
+[129428.549] supervisor: Runtime restarted (restart 424).
+[129429.316] supervisor: Runtime restarted. Outputs held safe until Start.
+===
+CPU:X86_64 Release:8.0.0  FreeMem:811MB/1023MB BootTime:Dec 13 02:35:37 UTC 2026
+Processes: 25, Threads: 128
+Processor1: 10946098 AMD I86 F25M116S1 3292MHz FPU 
+Processor2: 10946098 AMD I86 F25M116S1 3292MHz FPU 
+Mon Dec 14 14:51:25 GMT 2026
+14:50:32.147523683
+
+== soak.jsonl, 09:29 to 09:32:11
+{"t": 1797258562.213, "est": "2026-12-14 09:29:22 EST", "kind": "segment", "spans_gap": false, "scans": 30249, "period_min_ms": 7.911, "period_max_ms": 12.064, "latency_max_ms": 2.29, "scan_work_max_ms": 0.048, "openplc_overruns": 0, "screen_scans": 30260, "late": 0}
+{"t": 1797258568.462, "est": "2026-12-14 09:29:28 EST", "kind": "termination", "n": 423, "gate_out_wait": true, "rc": 0, "latch_ms": 0.447, "motor": "off", "gate": "closed", "by": "lineplant, /dev/plc close", "belt_ms": 1.327, "restart_ms": 2306.5, "held_until_start": true, "running_after_start": true, "pass": true}
+{"t": 1797258601.014, "est": "2026-12-14 09:30:01 EST", "kind": "segment", "spans_gap": false, "scans": 3457, "period_min_ms": 8.019, "period_max_ms": 11.889, "latency_max_ms": 3.001, "scan_work_max_ms": 0.055, "openplc_overruns": 0, "screen_scans": 3468, "late": 0}
+{"t": 1797258601.014, "est": "2026-12-14 09:30:01 EST", "kind": "modbus_reads", "ok": 12694, "failed": 0}
+{"t": 1797258601.139, "est": "2026-12-14 09:30:01 EST", "kind": "end", "reason": "end time reached"}
+{"t": 1797258608.149, "est": "2026-12-14 09:30:08 EST", "kind": "resume", "end_by": "2026-12-14 21:40 EST", "kill_every_min": 5.0, "modbus_every_s": 10.0, "pid": 357553}
+{"t": 1797258710.675, "est": "2026-12-14 09:31:50 EST", "kind": "modbus_no_answer", "error": "[Errno 104] Connection reset by peer"}
+{"t": 1797258720.877, "est": "2026-12-14 09:32:00 EST", "kind": "unplanned_stop", "supervisor": "SAFE_STATE", "plc": "STOPPED", "last": "runtime restarted; outputs held until Start", "sup_log": "[129426.898] supervisor: Runtime exited (status 42). Motor off, gate closed. | [129428.549] supervisor: Runtime restarted (restart 424). | [129429.316] supervisor: Runtime restarted. Outputs held safe until Start."}
+{"t": 1797258720.974, "est": "2026-12-14 09:32:00 EST", "kind": "modbus_no_answer", "error": "[Errno 111] Connection refused"}
+{"t": 1797258731.086, "est": "2026-12-14 09:32:11 EST", "kind": "unplanned_stop", "supervisor": "SAFE_STATE", "plc": "STOPPED", "last": "runtime restarted; outputs held until Start", "sup_log": "[129426.898] supervisor: Runtime exited (status 42). Motor off, gate closed. | [129428.549] supervisor: Runtime restarted (restart 424). | [129429.316] supervisor: Runtime restarted. Outputs held safe until Start."}
+{"t": 1797258731.299, "est": "2026-12-14 09:32:11 EST", "kind": "modbus_no_answer", "error": "[Errno 111] Connection refused"}

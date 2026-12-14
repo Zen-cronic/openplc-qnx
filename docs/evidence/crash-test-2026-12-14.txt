@@ -1,0 +1,479 @@
+== Crash test: 2026-12-14 09:53 to 09:58 EST, QEMU target 192.168.122.118 (QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64), openplc-qnx caf0dc2 "test(qnx): add a crash test that ends the runtime with crash signals" (main 8834ff6 plus the test tools)
+
+What it shows: the runtime ending the way a crash ends it, not by a terminate request.
+Each run sends plc_main a signal whose default action is an abnormal end (SIGABRT,
+SIGSEGV, SIGBUS) or freezes it (SIGSTOP, a hung runtime), then checks:
+  outputs latched off (motor off, gate closed), and which path did it
+  the simulated belt stopped (the plant tick that applied the latch)
+  held: belt stopped and supervisor SAFE_STATE now and 1 s later
+  after Start (echo start > /dev/plc): supervisor OK and the belt running
+Times come from linekill, the same tool and the same clock the soak's terminations use.
+
+Line: CORE_LIMIT=0 MODBUS=1 qnx/line-up.sh start gate_position, then
+qnx/crash-test.sh 5 ABRT SEGV BUS STOP. Core files are off for these runs: a plc_main
+core is larger than the 17 MB free on the VM's /data (see "With core files allowed").
+Host load average 1.3 to 1.6 during the runs.
+
+== Summary
+
+kind                       runs  pass  kill to latch (ms)     latched by                  kill to belt stopped (ms)  scanning again (ms)
+SIGABRT (abort)            5     5     0.119 to 0.120         lineplant, /dev/plc close   0.179 to 0.833             2274 to 2297
+SIGSEGV (sent by kill)     5     5     0.117 to 0.127         lineplant, /dev/plc close   0.173 to 0.918             2284 to 2300
+SIGBUS                     5     5     0.111 to 0.161         lineplant, /dev/plc close   0.133 to 0.809             2309 to 2325
+SIGSTOP (hung runtime)     5     5     994.97 to 1002.80      supervisor watchdog         995.97 to 1003.77          3309 to 3344
+SIGKILL (soak's kind)      1     1     0.131                  lineplant, /dev/plc close   0.655                      2416
+All 21 held until Start and ran again after Start (62 to 70 ms for the HMI to show it).
+
+Notes
+- A crash ends the process. QNX closes its files, and lineplant's /dev/plc close handler latches the outputs
+  safe before the supervisor's waitpid() returns.
+- SIGSEGV here is sent with kill, so it is not a real memory fault. It went to one of the process's
+  threads, and the process ended by signal 11 in all 5 runs (supervisor log). OpenPLC's SIGSEGV handler
+  recovers only on a scan task or its PLC thread and raises the signal again with the default action
+  on any other thread. A real fault inside the IEC program, on the scan task, is not tested here:
+  OpenPLC would end that task and keep the process, and the supervisor's scan watchdog (the STOP
+  row) would be the path that makes the outputs safe.
+- A hung runtime keeps its /dev/plc link open, so the close path cannot see it. The supervisor's
+  watchdog does: no scan for watchdog_ms (50) and no answer on the control socket, so the
+  20 x watchdog_ms rule applies. It terminates the runtime and latches the outputs about 1 s
+  after the last scan. During that second the outputs keep their last values.
+- The first STOP set (kept below) reported "plant tick did NOT apply the safe state within 100 ms"
+  in 3 of 5 runs. That was linekill timing its 100 ms from the signal instead of from the
+  latch. Fixed in caf0dc2 and the set re-run (5 of 5).
+
+== SIGABRT, SIGSEGV, SIGBUS: qnx/crash-test.sh 5 ABRT SEGV BUS
+[09:54:12 +  0.13s] == ABRT run 1
+[09:54:15 +  2.53s]   runtime pid 329658389 killed (signal 6): outputs safe 0.120 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:15 +  2.54s]   simulated belt stopped (motor off applied) 0.179 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:15 +  2.54s]   runtime restarted as pid 329834517, scanning 2291.3 ms after the kill
+[09:54:15 +  2.64s]   supervisor: Runtime stopped (signal 6). Motor off, gate closed.
+[09:54:15 +  2.65s]   PASS  outputs latched off
+[09:54:15 +  2.65s]   PASS  belt stopped
+[09:54:16 +  3.79s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:16 +  3.95s]   PASS  running after Start (63 ms to see it)
+[09:54:16 +  4.09s] == ABRT run 2
+[09:54:19 +  6.47s]   runtime pid 329834517 killed (signal 6): outputs safe 0.120 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:19 +  6.47s]   simulated belt stopped (motor off applied) 0.449 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:19 +  6.48s]   runtime restarted as pid 329941013, scanning 2274.1 ms after the kill
+[09:54:19 +  6.58s]   supervisor: Runtime stopped (signal 6). Motor off, gate closed.
+[09:54:19 +  6.59s]   PASS  outputs latched off
+[09:54:19 +  6.59s]   PASS  belt stopped
+[09:54:20 +  7.73s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:20 +  7.90s]   PASS  running after Start (65 ms to see it)
+[09:54:20 +  8.03s] == ABRT run 3
+[09:54:23 + 10.43s]   runtime pid 329941013 killed (signal 6): outputs safe 0.120 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:23 + 10.43s]   simulated belt stopped (motor off applied) 0.833 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:23 + 10.43s]   runtime restarted as pid 330047509, scanning 2291.1 ms after the kill
+[09:54:23 + 10.53s]   supervisor: Runtime stopped (signal 6). Motor off, gate closed.
+[09:54:23 + 10.54s]   PASS  outputs latched off
+[09:54:23 + 10.54s]   PASS  belt stopped
+[09:54:24 + 11.68s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:24 + 11.85s]   PASS  running after Start (67 ms to see it)
+[09:54:24 + 11.98s] == ABRT run 4
+[09:54:27 + 14.37s]   runtime pid 330047509 killed (signal 6): outputs safe 0.119 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:27 + 14.38s]   simulated belt stopped (motor off applied) 0.794 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:27 + 14.38s]   runtime restarted as pid 330154005, scanning 2284.5 ms after the kill
+[09:54:27 + 14.49s]   supervisor: Runtime stopped (signal 6). Motor off, gate closed.
+[09:54:27 + 14.50s]   PASS  outputs latched off
+[09:54:27 + 14.50s]   PASS  belt stopped
+[09:54:28 + 15.64s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:28 + 15.81s]   PASS  running after Start (66 ms to see it)
+[09:54:28 + 15.95s] == ABRT run 5
+[09:54:30 + 18.35s]   runtime pid 330154005 killed (signal 6): outputs safe 0.119 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:30 + 18.35s]   simulated belt stopped (motor off applied) 0.204 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:30 + 18.36s]   runtime restarted as pid 330260501, scanning 2297.0 ms after the kill
+[09:54:31 + 18.46s]   supervisor: Runtime stopped (signal 6). Motor off, gate closed.
+[09:54:31 + 18.46s]   PASS  outputs latched off
+[09:54:31 + 18.47s]   PASS  belt stopped
+[09:54:32 + 19.61s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:32 + 19.78s]   PASS  running after Start (68 ms to see it)
+[09:54:32 + 19.91s] == SEGV run 1
+[09:54:34 + 22.30s]   runtime pid 330260501 killed (signal 11): outputs safe 0.126 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:34 + 22.31s]   simulated belt stopped (motor off applied) 0.605 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:34 + 22.31s]   runtime restarted as pid 330366997, scanning 2283.5 ms after the kill
+[09:54:35 + 22.41s]   supervisor: Runtime stopped (signal 11). Motor off, gate closed.
+[09:54:35 + 22.42s]   PASS  outputs latched off
+[09:54:35 + 22.42s]   PASS  belt stopped
+[09:54:36 + 23.56s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:36 + 23.74s]   PASS  running after Start (69 ms to see it)
+[09:54:36 + 23.88s] == SEGV run 2
+[09:54:38 + 26.28s]   runtime pid 330366997 killed (signal 11): outputs safe 0.123 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:38 + 26.29s]   simulated belt stopped (motor off applied) 0.918 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:38 + 26.29s]   runtime restarted as pid 330473493, scanning 2295.7 ms after the kill
+[09:54:39 + 26.39s]   supervisor: Runtime stopped (signal 11). Motor off, gate closed.
+[09:54:39 + 26.40s]   PASS  outputs latched off
+[09:54:39 + 26.40s]   PASS  belt stopped
+[09:54:40 + 27.54s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:40 + 27.71s]   PASS  running after Start (70 ms to see it)
+[09:54:40 + 27.85s] == SEGV run 3
+[09:54:42 + 30.26s]   runtime pid 330473493 killed (signal 11): outputs safe 0.127 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:42 + 30.26s]   simulated belt stopped (motor off applied) 0.173 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:42 + 30.27s]   runtime restarted as pid 330579989, scanning 2304.5 ms after the kill
+[09:54:43 + 30.37s]   supervisor: Runtime stopped (signal 11). Motor off, gate closed.
+[09:54:43 + 30.38s]   PASS  outputs latched off
+[09:54:43 + 30.38s]   PASS  belt stopped
+[09:54:44 + 31.52s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:44 + 31.69s]   PASS  running after Start (65 ms to see it)
+[09:54:44 + 31.83s] == SEGV run 4
+[09:54:46 + 34.23s]   runtime pid 330579989 killed (signal 11): outputs safe 0.121 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:46 + 34.23s]   simulated belt stopped (motor off applied) 0.600 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:46 + 34.24s]   runtime restarted as pid 330686485, scanning 2299.4 ms after the kill
+[09:54:46 + 34.34s]   supervisor: Runtime stopped (signal 11). Motor off, gate closed.
+[09:54:46 + 34.35s]   PASS  outputs latched off
+[09:54:46 + 34.35s]   PASS  belt stopped
+[09:54:48 + 35.50s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:48 + 35.67s]   PASS  running after Start (68 ms to see it)
+[09:54:48 + 35.81s] == SEGV run 5
+[09:54:50 + 38.21s]   runtime pid 330686485 killed (signal 11): outputs safe 0.117 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:50 + 38.22s]   simulated belt stopped (motor off applied) 0.310 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:50 + 38.22s]   runtime restarted as pid 330792981, scanning 2300.3 ms after the kill
+[09:54:50 + 38.33s]   supervisor: Runtime stopped (signal 11). Motor off, gate closed.
+[09:54:50 + 38.33s]   PASS  outputs latched off
+[09:54:50 + 38.34s]   PASS  belt stopped
+[09:54:52 + 39.47s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:52 + 39.65s]   PASS  running after Start (70 ms to see it)
+[09:54:52 + 39.78s] == BUS run 1
+[09:54:54 + 42.21s]   runtime pid 330792981 killed (signal 10): outputs safe 0.122 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:54 + 42.21s]   simulated belt stopped (motor off applied) 0.568 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:54 + 42.21s]   runtime restarted as pid 330899477, scanning 2325.3 ms after the kill
+[09:54:54 + 42.32s]   supervisor: Runtime stopped (signal 10). Motor off, gate closed.
+[09:54:54 + 42.32s]   PASS  outputs latched off
+[09:54:54 + 42.33s]   PASS  belt stopped
+[09:54:56 + 43.46s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:54:56 + 43.63s]   PASS  running after Start (66 ms to see it)
+[09:54:56 + 43.76s] == BUS run 2
+[09:54:58 + 46.17s]   runtime pid 330899477 killed (signal 10): outputs safe 0.111 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:54:58 + 46.17s]   simulated belt stopped (motor off applied) 0.133 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:54:58 + 46.17s]   runtime restarted as pid 331005973, scanning 2308.9 ms after the kill
+[09:54:58 + 46.28s]   supervisor: Runtime stopped (signal 10). Motor off, gate closed.
+[09:54:58 + 46.28s]   PASS  outputs latched off
+[09:54:58 + 46.29s]   PASS  belt stopped
+[09:55:00 + 47.42s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:55:00 + 47.59s]   PASS  running after Start (68 ms to see it)
+[09:55:00 + 47.72s] == BUS run 3
+[09:55:02 + 50.14s]   runtime pid 331005973 killed (signal 10): outputs safe 0.121 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:55:02 + 50.14s]   simulated belt stopped (motor off applied) 0.175 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:55:02 + 50.15s]   runtime restarted as pid 331112469, scanning 2315.7 ms after the kill
+[09:55:02 + 50.25s]   supervisor: Runtime stopped (signal 10). Motor off, gate closed.
+[09:55:02 + 50.25s]   PASS  outputs latched off
+[09:55:02 + 50.25s]   PASS  belt stopped
+[09:55:04 + 51.38s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:55:04 + 51.55s]   PASS  running after Start (65 ms to see it)
+[09:55:04 + 51.69s] == BUS run 4
+[09:55:06 + 54.12s]   runtime pid 331112469 killed (signal 10): outputs safe 0.161 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:55:06 + 54.12s]   simulated belt stopped (motor off applied) 0.518 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:55:06 + 54.12s]   runtime restarted as pid 331218965, scanning 2315.3 ms after the kill
+[09:55:06 + 54.22s]   supervisor: Runtime stopped (signal 10). Motor off, gate closed.
+[09:55:06 + 54.23s]   PASS  outputs latched off
+[09:55:06 + 54.23s]   PASS  belt stopped
+[09:55:07 + 55.36s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:55:08 + 55.53s]   PASS  running after Start (69 ms to see it)
+[09:55:08 + 55.66s] == BUS run 5
+[09:55:10 + 58.07s]   runtime pid 331218965 killed (signal 10): outputs safe 0.121 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:55:10 + 58.08s]   simulated belt stopped (motor off applied) 0.809 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:55:10 + 58.08s]   runtime restarted as pid 331325461, scanning 2311.7 ms after the kill
+[09:55:10 + 58.18s]   supervisor: Runtime stopped (signal 10). Motor off, gate closed.
+[09:55:10 + 58.19s]   PASS  outputs latched off
+[09:55:10 + 58.19s]   PASS  belt stopped
+[09:55:11 + 59.32s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:55:12 + 59.49s]   PASS  running after Start (67 ms to see it)
+
+== SIGSTOP, a hung runtime: qnx/crash-test.sh 5 STOP (after the linekill fix)
+[09:55:55 +  0.12s] == STOP run 1
+[09:55:59 +  3.56s]   runtime pid 332627993 killed (signal 23): outputs safe 999.469 ms later (motor off, gate closed) by supervisor watchdog
+[09:55:59 +  3.56s]   simulated belt stopped (motor off applied) 1000.463 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:55:59 +  3.57s]   runtime restarted as pid 332677145, scanning 3329.2 ms after the kill
+[09:55:59 +  3.67s]   supervisor: Scan stalled 1002 ms. Runtime stopped. Motor off, gate closed.
+[09:55:59 +  3.67s]   PASS  outputs latched off
+[09:55:59 +  3.68s]   PASS  belt stopped
+[09:56:00 +  4.81s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:56:00 +  4.97s]   PASS  running after Start (64 ms to see it)
+[09:56:00 +  5.09s] == STOP run 2
+[09:56:04 +  8.51s]   runtime pid 332677145 killed (signal 23): outputs safe 1002.796 ms later (motor off, gate closed) by supervisor watchdog
+[09:56:04 +  8.51s]   simulated belt stopped (motor off applied) 1003.766 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:56:04 +  8.52s]   runtime restarted as pid 332783641, scanning 3314.6 ms after the kill
+[09:56:04 +  8.62s]   supervisor: Scan stalled 1005 ms. Runtime stopped. Motor off, gate closed.
+[09:56:04 +  8.62s]   PASS  outputs latched off
+[09:56:04 +  8.63s]   PASS  belt stopped
+[09:56:05 +  9.75s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:56:05 +  9.92s]   PASS  running after Start (64 ms to see it)
+[09:56:05 + 10.04s] == STOP run 3
+[09:56:09 + 13.48s]   runtime pid 332783641 killed (signal 23): outputs safe 995.820 ms later (motor off, gate closed) by supervisor watchdog
+[09:56:09 + 13.48s]   simulated belt stopped (motor off applied) 996.808 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:56:09 + 13.48s]   runtime restarted as pid 332890137, scanning 3331.0 ms after the kill
+[09:56:09 + 13.59s]   supervisor: Scan stalled 1003 ms. Runtime stopped. Motor off, gate closed.
+[09:56:09 + 13.59s]   PASS  outputs latched off
+[09:56:09 + 13.60s]   PASS  belt stopped
+[09:56:10 + 14.73s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:56:10 + 14.89s]   PASS  running after Start (68 ms to see it)
+[09:56:10 + 15.02s] == STOP run 4
+[09:56:14 + 18.47s]   runtime pid 332890137 killed (signal 23): outputs safe 996.013 ms later (motor off, gate closed) by supervisor watchdog
+[09:56:14 + 18.47s]   simulated belt stopped (motor off applied) 997.012 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:56:14 + 18.47s]   runtime restarted as pid 332996633, scanning 3343.7 ms after the kill
+[09:56:14 + 18.58s]   supervisor: Scan stalled 1004 ms. Runtime stopped. Motor off, gate closed.
+[09:56:14 + 18.59s]   PASS  outputs latched off
+[09:56:14 + 18.59s]   PASS  belt stopped
+[09:56:15 + 19.72s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:56:15 + 19.89s]   PASS  running after Start (65 ms to see it)
+[09:56:15 + 20.02s] == STOP run 5
+[09:56:19 + 23.43s]   runtime pid 332996633 killed (signal 23): outputs safe 994.973 ms later (motor off, gate closed) by supervisor watchdog
+[09:56:19 + 23.43s]   simulated belt stopped (motor off applied) 995.969 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:56:19 + 23.43s]   runtime restarted as pid 333103129, scanning 3308.7 ms after the kill
+[09:56:19 + 23.54s]   supervisor: Scan stalled 1002 ms. Runtime stopped. Motor off, gate closed.
+[09:56:19 + 23.54s]   PASS  outputs latched off
+[09:56:19 + 23.55s]   PASS  belt stopped
+[09:56:20 + 24.67s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:56:20 + 24.84s]   PASS  running after Start (62 ms to see it)
+[09:56:20 + 24.84s] crash test: 5 passed, 0 failed
+
+== SIGSTOP, first set, before the linekill fix (the 3 FAILs are the tool's 100 ms window, the line was safe)
+[09:55:12 + 59.61s] == STOP run 1
+[09:55:15 + 63.04s]   runtime pid 331325461 killed (signal 23): outputs safe 999.977 ms later (motor off, gate closed) by supervisor watchdog
+[09:55:15 + 63.04s]   plant tick did NOT apply the safe state within 100 ms
+[09:55:15 + 63.04s]   runtime restarted as pid 331431957, scanning 3319.6 ms after the kill
+[09:55:15 + 63.14s]   supervisor: Scan stalled 1005 ms. Runtime stopped. Motor off, gate closed.
+[09:55:15 + 63.15s]   PASS  outputs latched off
+[09:55:15 + 63.15s]   FAIL  belt stopped
+[09:55:16 + 64.28s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:55:17 + 64.44s]   PASS  running after Start (62 ms to see it)
+[09:55:17 + 64.57s] == STOP run 2
+[09:55:20 + 67.99s]   runtime pid 331431957 killed (signal 23): outputs safe 1001.615 ms later (motor off, gate closed) by supervisor watchdog
+[09:55:20 + 67.99s]   plant tick did NOT apply the safe state within 100 ms
+[09:55:20 + 68.00s]   runtime restarted as pid 331538453, scanning 3311.1 ms after the kill
+[09:55:20 + 68.10s]   supervisor: Scan stalled 1005 ms. Runtime stopped. Motor off, gate closed.
+[09:55:20 + 68.10s]   PASS  outputs latched off
+[09:55:20 + 68.11s]   FAIL  belt stopped
+[09:55:21 + 69.23s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:55:22 + 69.40s]   PASS  running after Start (62 ms to see it)
+[09:55:22 + 69.53s] == STOP run 3
+[09:55:25 + 72.99s]   runtime pid 331538453 killed (signal 23): outputs safe 1002.599 ms later (motor off, gate closed) by supervisor watchdog
+[09:55:25 + 72.99s]   plant tick did NOT apply the safe state within 100 ms
+[09:55:25 + 72.99s]   runtime restarted as pid 331644949, scanning 3355.1 ms after the kill
+[09:55:25 + 73.10s]   supervisor: Scan stalled 1005 ms. Runtime stopped. Motor off, gate closed.
+[09:55:25 + 73.10s]   PASS  outputs latched off
+[09:55:25 + 73.11s]   FAIL  belt stopped
+[09:55:26 + 74.24s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:55:27 + 74.40s]   PASS  running after Start (64 ms to see it)
+[09:55:27 + 74.53s] == STOP run 4
+[09:55:30 + 77.96s]   runtime pid 331644949 killed (signal 23): outputs safe 999.696 ms later (motor off, gate closed) by supervisor watchdog
+[09:55:30 + 77.96s]   simulated belt stopped (motor off applied) 1000.690 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:55:30 + 77.97s]   runtime restarted as pid 331751445, scanning 3319.7 ms after the kill
+[09:55:30 + 78.07s]   supervisor: Scan stalled 1002 ms. Runtime stopped. Motor off, gate closed.
+[09:55:30 + 78.08s]   PASS  outputs latched off
+[09:55:30 + 78.08s]   PASS  belt stopped
+[09:55:31 + 79.21s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:55:32 + 79.37s]   PASS  running after Start (64 ms to see it)
+[09:55:32 + 79.50s] == STOP run 5
+[09:55:35 + 82.95s]   runtime pid 331751445 killed (signal 23): outputs safe 1000.661 ms later (motor off, gate closed) by supervisor watchdog
+[09:55:35 + 82.96s]   simulated belt stopped (motor off applied) 1001.632 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:55:35 + 82.96s]   runtime restarted as pid 331857941, scanning 3353.7 ms after the kill
+[09:55:35 + 83.06s]   supervisor: Scan stalled 1004 ms. Runtime stopped. Motor off, gate closed.
+[09:55:35 + 83.06s]   PASS  outputs latched off
+[09:55:35 + 83.07s]   PASS  belt stopped
+[09:55:36 + 84.19s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:55:36 + 84.36s]   PASS  running after Start (65 ms to see it)
+[09:55:36 + 84.36s] crash test: 17 passed, 3 failed
+
+== Terminate and Start cycle after the line was recovered (qnx/crash-test.sh 1 KILL)
+[09:53:46 +  0.13s] == KILL run 1
+[09:53:49 +  2.66s]   runtime pid 329457685 killed (signal 9): outputs safe 0.131 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:53:49 +  2.67s]   simulated belt stopped (motor off applied) 0.655 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:53:49 +  2.67s]   runtime restarted as pid 329506837, scanning 2415.6 ms after the kill
+[09:53:49 +  2.78s]   supervisor: supervisor: Runtime stopped (signal 9). Motor off, gate closed.
+[09:53:49 +  2.79s]   PASS  outputs latched off
+[09:53:49 +  2.79s]   PASS  belt stopped
+[09:53:50 +  3.94s]   PASS  held until Start (now and 1 s later: stop SAFE_STATE RUNNING / stop SAFE_STATE RUNNING)
+[09:53:50 +  4.13s]   PASS  running after Start (75 ms to see it)
+[09:53:50 +  4.14s] crash test: 1 passed, 0 failed
+
+== With core files allowed: CORE_LIMIT=4096 MODBUS=1 qnx/line-up.sh start gate_position, qnx/crash-test.sh 1 ABRT, 3 times
+The VM's dumper (dumper -U 30:30 -d /data/var/dumper -M 1000 -D cores) writes a core for a
+user at uid 1000 or above into that user's home, here /data/plc/cores. That folder does not
+exist, so each dump failed ("couldn't open /data/plc/cores/plc_main.core" in slog2info) and
+nothing was written. The attempt still runs before QNX closes the process's files.
+Latch 11.025, 0.432 and 0.411 ms instead of about 0.12 ms. A core that is actually written
+would hold the close path for as long as the write takes. That was not measured here
+(a plc_main core, about 22 MB of data, does not fit on /data).
+[09:56:34 +  2.53s]   runtime pid 333381653 killed (signal 6): outputs safe 11.025 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:56:34 +  2.53s]   simulated belt stopped (motor off applied) 11.581 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:56:34 +  2.53s]   runtime restarted as pid 333475861, scanning 2301.9 ms after the kill
+[09:56:35 +  3.94s] crash test: 1 passed, 0 failed
+/dev/hd0t179               64136     46984     17152      74%  /data/          
+[09:56:38 +  2.53s]   runtime pid 333475861 killed (signal 6): outputs safe 0.432 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:56:38 +  2.53s]   simulated belt stopped (motor off applied) 1.159 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:56:38 +  2.54s]   runtime restarted as pid 333651989, scanning 2302.8 ms after the kill
+[09:56:39 +  3.94s] crash test: 1 passed, 0 failed
+/dev/hd0t179               64136     46992     17144      74%  /data/          
+[09:56:42 +  2.52s]   runtime pid 333651989 killed (signal 6): outputs safe 0.411 ms later (motor off, gate closed) by lineplant, /dev/plc close
+[09:56:42 +  2.52s]   simulated belt stopped (motor off applied) 1.345 ms after the kill, by the plant's first 1 ms tick after the latch
+[09:56:42 +  2.53s]   runtime restarted as pid 333828117, scanning 2297.2 ms after the kill
+[09:56:43 +  3.94s] crash test: 1 passed, 0 failed
+/dev/hd0t179               64136     46996     17140      74%  /data/          
+
+== OpenPLC's own watchdog: the whole VM frozen for 3 s (3 runs)
+How: on the host, kill -STOP the qemu-system-x86_64 process for 3.0 s, then kill -CONT. This is what
+the laptop's suspend did to the soak at 09:31:47 (docs/evidence/soak-stall-2026-12-14.txt). Every
+thread in the VM stops, so neither watchdog can act until the VM runs again. On waking, OpenPLC's
+watchdog (SCHED_FIFO 99) finds no dispatcher tick for about 3 s, writes its fault marker and exits
+with code 42. The close path latches the outputs as the process ends, and the supervisor restarts it.
+The restarted runtime finds the marker and starts in SAFE MODE with no program: PLC state ERROR.
+No time from the fault to the latch is given for these runs: the clocks inside the VM stopped with it.
+
+Results, 3 of 3:
+  "Watchdog: dispatcher stalled, no tick for 3006 / 3005 / 3006 ms. Exiting with code 42 for a safe-mode restart"
+  supervisor: "Runtime exited (status 42). Motor off, gate closed." then "Runtime restarted. Outputs held safe until Start."
+  belt motor off, plc STOPPED (OpenPLC STATUS:ERROR), supervisor SAFE_STATE
+What recovers it:
+  Start alone does nothing: there is no program to scan.
+  qnx/load-program.sh refuses: with HOLD=1 "the line would not hold the outputs" (they are already latched safe),
+  with HOLD=0 "STOP refused: STOP:ERROR" (OpenPLC refuses STOP in ERROR).
+  OpenPLC's own recovery is an upload: copy the program module into build/ and send START
+  (bin/plcctl START answers START:OK, STATUS:RUNNING). That is what its message asks for:
+  "Upload a corrected program to recover".
+  Then the supervisor holds the outputs until Start (run 2), and Start runs the line.
+Finding (runs 1 and 3): a Start pressed while the runtime is in SAFE MODE is remembered.
+  The supervisor keeps the request, and when a program is uploaded and starts scanning it releases
+  the outputs at once, with no new Start. The belt started 2 s after the upload in run 3, the only
+  Start having been pressed before the upload. Run 2, with no Start before the upload, held until Start.
+  Not changed here. It needs a decision (supervisor/linesup.c, start_req).
+
+-- run 1 (Start pressed twice in SAFE MODE, then the recovery attempts)
+before: {"t_ms":130942232,"plc":{"state":"RUNNING","program":"gate_position","scan_period_us":10001,"last_scan_us":25,"overruns":0},"belt":{"running":true,"pos_mm":732.2,"speed_mm_s":200.0,"encoder_counts":73
+[130938.572] supervisor: Outputs released. Line running.
+10295
+host 2026-12-14 09:57:05.494732723 EST: SIGSTOP qemu 2302636 for 3.0 s
+host 2026-12-14 09:57:08.498123074 EST: SIGCONT
+linesup: runtime spawned at SCHED_FIFO 20
+[130938.572] supervisor: Outputs released. Line running.
+[130945.370] supervisor: Outputs held safe until Start.
+[130945.370] supervisor: Runtime exited (status 42). Motor off, gate closed.
+[130947.026] supervisor: Runtime restarted (restart 1).
+[130947.665] supervisor: Runtime restarted. Outputs held safe until Start.
+[2026-12-14 14:57:36] [INFO] PLC State: RUNNING
+[2026-12-14 14:57:55] [INFO] PLC State: TRANSITIONING_TO_RUN
+[2026-12-14 14:57:55] [INFO] PLC State: RUNNING
+[2026-12-14 14:58:04] [INFO] Runtime started in SAFE MODE - PLC program will not be loaded
+[2026-12-14 14:58:04] [ERROR] Previous run ended in an unrecoverable watchdog fault
+[2026-12-14 14:58:04] [INFO] PLC State: ERROR
+[2026-12-14 14:58:04] [INFO] PLC State: TRANSITIONING_TO_STOP
+[2026-12-14 14:58:05] [INFO] PLC State: ERROR
+belt motor      off
+plc             STOPPED, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+restarts        1
+6087:[2026-12-14 14:32:30] [ERRO[FATAL] Watchdog: dispatcher stalled, no tick for 3102 ms. Exiting with code 42 for a safe-mode restart
+6098:[2026-12-14 14:32:44] [WARN] [task TASK0] scan overrun #1: body exceeds its 10 ms period — running at reduced rate, other tasks unaffected
+10295:[2026-12-14 14:57:57] [ERROR] Log socket connection failed: No[FATAL] Watchdog: dispatcher stalled, no tick for 3006 ms. Exiting with code 42 for a safe-mode restart
+plant           simulated
+arrival beam    clear
+gate beam       clear
+host 09:57:25: echo start > /dev/plc (safe mode, no program)
+belt motor      off
+plc             STOPPED, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+[130947.026] supervisor: Runtime restarted (restart 1).
+[130947.665] supervisor: Runtime restarted. Outputs held safe until Start.
+host 09:57:28: NO_BUILD=1 qnx/load-program.sh gate_position
+the line would not hold the outputs
+
+real	0m0.203s
+user	0m0.018s
+sys	0m0.013s
+belt motor      off
+plc             STOPPED, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+[130945.370] supervisor: Runtime exited (status 42). Motor off, gate closed.
+[130947.026] supervisor: Runtime restarted (restart 1).
+[130947.665] supervisor: Runtime restarted. Outputs held safe until Start.
+host 09:57:30: echo start
+belt motor      off
+plc             STOPPED, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+scans           1 since the program started, 0 late (more than 1.5x the scan period after the one before)
+[130947.026] supervisor: Runtime restarted (restart 1).
+[130947.665] supervisor: Runtime restarted. Outputs held safe until Start.
+host 09:57:36: HOLD=0 NO_BUILD=1 qnx/load-program.sh gate_position
+STOP refused: STOP:ERROR
+
+real	0m0.210s
+user	0m0.020s
+sys	0m0.009s
+belt motor      off
+plc             STOPPED, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+[130947.026] supervisor: Runtime restarted (restart 1).
+[130947.665] supervisor: Runtime restarted. Outputs held safe until Start.
+host 09:57:37: echo start
+belt motor      off
+plc             STOPPED, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+scans           1 since the program started, 0 late (more than 1.5x the scan period after the one before)
+[130947.026] supervisor: Runtime restarted (restart 1).
+[130947.665] supervisor: Runtime restarted. Outputs held safe until Start.
+host 09:57:50: upload (copy the module into build/) + plcctl START, as OpenPLC's upload does
+STATUS:ERROR
+START:OK
+STATUS:RUNNING
+belt motor      on
+plc             RUNNING, program gate_position
+supervisor      OK
+[130947.665] supervisor: Runtime restarted. Outputs held safe until Start.
+[130987.235] supervisor: Outputs released. Line running.
+host 09:57:52: echo start
+belt motor      on
+plc             RUNNING, program gate_position
+supervisor      OK
+scans           312 since the program started, 0 late (more than 1.5x the scan period after the one before)
+[130947.665] supervisor: Runtime restarted. Outputs held safe until Start.
+[130987.235] supervisor: Outputs released. Line running.
+
+-- run 2 (no Start before the upload)
+[130987.235] supervisor: Outputs released. Line running.
+plc             RUNNING, program gate_position
+supervisor      OK
+host 2026-12-14 09:58:07.481449424 EST: SIGSTOP qemu for 3.0 s
+host 2026-12-14 09:58:10.485466151 EST: SIGCONT
+[130987.235] supervisor: Outputs released. Line running.
+[131007.370] supervisor: Runtime exited (status 42). Motor off, gate closed.
+[131009.021] supervisor: Runtime restarted (restart 2).
+[131009.668] supervisor: Runtime restarted. Outputs held safe until Start.
+FATAL] Watchdog: dispatcher stalled, no tick for 3005 ms. Exiting with code 42 for a safe-mode restart
+belt motor      off
+plc             STOPPED, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+host 09:58:16: no Start pressed; upload (copy module) + plcctl START
+START:OK
+STATUS:RUNNING
+belt motor      off
+plc             RUNNING, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+belt motor      off
+supervisor      SAFE_STATE, outputs held safe
+host 09:58:19: echo start
+belt motor      on
+plc             RUNNING, program gate_position
+supervisor      OK
+scans           412 since the program started, 0 late (more than 1.5x the scan period after the one before)
+[131009.668] supervisor: Runtime restarted. Outputs held safe until Start.
+[131016.713] supervisor: Outputs released. Line running.
+
+-- run 3 (one Start pressed in SAFE MODE, then the upload, no further Start)
+host 2026-12-14 09:58:28.304297834 EST: SIGSTOP qemu for 3.0 s
+host 2026-12-14 09:58:31.306948969 EST: SIGCONT
+[131028.201] supervisor: Runtime exited (status 42). Motor off, gate closed.
+[131029.862] supervisor: Runtime restarted (restart 3).
+[131031.537] supervisor: Runtime restarted. Outputs held safe until Start.
+FATAL] Watchdog: dispatcher stalled, no tick for 3006 ms. Exiting with code 42 for a safe-mode restart
+belt motor      off
+plc             STOPPED, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+host 09:58:37: one Start pressed in safe mode
+belt motor      off
+plc             STOPPED, program gate_position
+supervisor      SAFE_STATE, outputs held safe
+host 09:58:39: upload (copy module) + plcctl START, no further Start
+START:OK
+belt motor      on
+plc             RUNNING, program gate_position
+supervisor      OK
+[131036.682] supervisor: Outputs released. Line running.
