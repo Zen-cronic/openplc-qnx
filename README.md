@@ -147,7 +147,7 @@ The main limits to know up front. Every timing in this README is from a simulate
 
 ## Upstream contributions
 
-Sent upstream: 3 OpenPLC pull requests ([288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [290](https://github.com/Autonomy-Logic/openplc-runtime/pull/290), [293](https://github.com/Autonomy-Logic/openplc-runtime/pull/293)), 2 OpenPLC issues ([286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) and 1 QNX ports build-recipe pull request ([build-files 357](https://github.com/qnx-ports/build-files/pull/357)). Two of the pull requests, 290 and 293, answer issues 286 and 287, where the OpenPLC project invited fixes. All open as of 14 Dec 2026. All five patches this port applies to OpenPLC are in those pull requests ([UPSTREAM.md](UPSTREAM.md), [F14](FACTS.md#the-port)).
+Sent upstream: 3 OpenPLC pull requests ([288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [290](https://github.com/Autonomy-Logic/openplc-runtime/pull/290), [293](https://github.com/Autonomy-Logic/openplc-runtime/pull/293)), 2 OpenPLC issues ([286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) and 1 QNX ports build-recipe pull request ([build-files 357](https://github.com/qnx-ports/build-files/pull/357)). Two of the pull requests, 290 and 293, answer issues 286 and 287, where the OpenPLC project invited fixes. All open as of 15 Dec 2026. All five patches this port applies to OpenPLC are in those pull requests ([UPSTREAM.md](UPSTREAM.md), [F14](FACTS.md#the-port)).
 
 ## Licence
 
