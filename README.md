@@ -31,6 +31,10 @@ To check these claims, run the four-step demo yourself under [Try it](#try-it) (
 
 ![How Latcho runs on QNX 8.0, drawn as a night shop floor. Three cabinets stand on the QNX 8.0 microkernel: linesup, the supervisor, plc_main, the OpenPLC runtime, and lineplant, the resource manager on /dev/plc that owns the conveyor's motor and gate. The OpenPLC Editor compiles the ladder program. Every 10 ms scan, plc_main swaps inputs and outputs with lineplant. When plc_main is terminated, the kernel closes its connection and lineplant turns the outputs off, a median 0.15 ms later on the simulated line. linesup restarts the runtime, and the belt waits until a person presses Start on the operator screen](docs/architecture.png)
 
+![The program area of the OpenPLC Editor. A table lists the variables Arrival, GateBeam, Run, Encoder and Motor with their types and addresses. Three ladder rungs sit below it. In rung 1, the Run contact drives the Motor coil. In rung 2, a box that breaks the arrival beam has its gate position queued, the encoder count plus 3000 (300 mm). Rung 3 moves the back of the queue on by one](docs/img/openplc-editor.webp)
+
+The sorting program, open in the OpenPLC Editor. A script writes the ladder project, and the Editor compiles it to C++ for the QNX build.
+
 More on the processes, the ladder programs and the words used: [docs/how-it-works.md](docs/how-it-works.md).
 
 ## The QNX idea and how AI was used

@@ -31,6 +31,10 @@ Pour vérifier ces affirmations, il suffit de lancer la démo en quatre étapes 
 
 ![Le fonctionnement de Latcho sous QNX 8.0, dessiné comme un atelier la nuit. Trois armoires reposent sur le micronoyau QNX 8.0 : linesup, le superviseur, plc_main, le runtime OpenPLC, et lineplant, le gestionnaire de ressources sur /dev/plc qui a la maîtrise du moteur et du volet du convoyeur. L'OpenPLC Editor compile le programme ladder. À chaque cycle de 10 ms, plc_main échange les entrées et les sorties avec lineplant. Quand on force l'arrêt de plc_main, le noyau ferme sa connexion et lineplant coupe les sorties, après un délai médian de 0,15 ms sur la ligne simulée. linesup redémarre le runtime, et le convoyeur attend qu'une personne appuie sur Marche à l'écran opérateur](docs/architecture.png)
 
+![La zone de programme de l'OpenPLC Editor. Un tableau donne le type et l'adresse des variables Arrival, GateBeam, Run, Encoder et Motor. Trois échelons ladder se trouvent dessous. À l'échelon 1, le contact Run commande la bobine Motor. À l'échelon 2, quand une boîte coupe la cellule d'arrivée, la position où le volet doit s'ouvrir pour elle, soit le compte du codeur plus 3000 (300 mm), est mise en file. L'échelon 3 avance d'une place la fin de la file](docs/img/openplc-editor.webp)
+
+Le programme de tri, ouvert dans l'OpenPLC Editor. Un script écrit le projet ladder, et l'Editor en tire le code C++ compilé ensuite pour QNX.
+
 Pour en savoir plus sur les processus, les programmes ladder et les termes employés : [docs/fr/how-it-works.md](docs/fr/how-it-works.md).
 
 ## L'idée QNX et l'usage de l'IA
