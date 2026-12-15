@@ -1,3 +1,5 @@
+[Version française](fr/run.md)
+
 # Run Latcho yourself
 
 This guide walks you through building and running Latcho on a QNX 8.0 virtual machine from scratch (for the short version, see [Try it](../README.md#try-it) in the README). At the end, you will have the simulated sorting conveyor running locally, the operator screen live in your browser and the commands to repeat every measurement in FACTS.md.

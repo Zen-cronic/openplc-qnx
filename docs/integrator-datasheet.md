@@ -1,3 +1,5 @@
+[Version française](fr/integrator-datasheet.md)
+
 # The OpenPLC runtime on QNX 8.0: one page for integrators
 
 This one-page sheet is for machine builders and controls integrators deciding whether to test Latcho (a port of the open-source OpenPLC runtime to QNX 8.0). You get what works today, the measured scan and crash-stop numbers, security isolation, and what is not built yet. Every measured number comes from a simulated conveyor in a QNX 8.0 virtual machine on the host laptop and links to [FACTS.md](../FACTS.md); the two placeholders in braces are hardware and soak results still to come.

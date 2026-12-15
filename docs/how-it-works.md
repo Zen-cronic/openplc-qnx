@@ -1,3 +1,5 @@
+[Version française](fr/how-it-works.md)
+
 # How Latcho works, in detail
 
 This page is the technical walkthrough behind the [README](../README.md). You get who Latcho is for, every QNX feature used with its full measurements, the four-step demo, plain definitions of PLC terms, the processes and ladder programs, the repository layout and how the port was built. Every number links to its row in [FACTS.md](../FACTS.md).

@@ -1,3 +1,5 @@
+[Version française](FACTS.fr.md)
+
 # Facts behind every number
 
 This ledger backs every number and claim in the README, the operator screen (`hmi/`) and the demo video. For each F-number, you get the measured value, the command and evidence log that produced it, and whether it ran in simulation or on hardware.

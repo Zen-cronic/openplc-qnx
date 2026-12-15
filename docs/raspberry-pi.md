@@ -1,3 +1,5 @@
+[Version française](fr/raspberry-pi.md)
+
 # Latcho on the Raspberry Pi 5
 
 This page covers the Raspberry Pi 5 bench rig for Latcho (back to the [README](../README.md)). You get what is real versus simulated on the Pi, the full wiring table, step-by-step bring-up instructions and how to measure pin shutoff timing on a logic analyzer.

@@ -4,11 +4,14 @@
 #   scripts/check-facts.sh
 # Every `path:N` or `path:N-M` reference must point at an existing file and at
 # lines that exist. The references below must also still contain the code they
-# describe. Exit status 1 on any miss.
+# describe. The French docs are checked too, then compared with the English ones figure by figure
+# (scripts/check-fr.mjs, needs node). Exit status 1 on any miss.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 DOCS="FACTS.md README.md docs/how-it-works.md docs/raspberry-pi.md docs/run.md"
+# The French versions cite the same lines
+DOCS="$DOCS FACTS.fr.md README.fr.md docs/fr/how-it-works.md docs/fr/raspberry-pi.md docs/fr/run.md"
 
 # reference -> text that must appear in those lines
 declare -A WANT=(
@@ -69,4 +72,5 @@ for ref in "${!WANT[@]}"; do
     grep -qF "$ref" $DOCS || { echo "UNUSED $ref is checked here but no longer cited"; }
 done
 [ $fail = 0 ] && echo "facts: $n file:line references checked, all current" || echo "facts: references out of date"
+if command -v node > /dev/null; then node scripts/check-fr.mjs || fail=1; else echo "french: not compared, node is not installed"; fi
 exit $fail

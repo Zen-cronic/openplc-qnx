@@ -1,3 +1,5 @@
+[Version française](fr/third-party-programs.md)
+
 # Other people's OpenPLC programs on the QNX port
 
 This page documents how Latcho was tested against ten public OpenPLC programs written by other people, in a QNX 8.0 virtual machine. All ten ran with their program logic unchanged, and every checked output was right at every scan (one pass of the program). Below are the full results, how they were checked, how the ten projects were picked and the limits of the test.
