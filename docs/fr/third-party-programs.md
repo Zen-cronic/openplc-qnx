@@ -26,7 +26,7 @@ Le texte structuré est un langage de programmation d'automate sous forme de tex
 La colonne **Projet** indique ce qu'il a fallu pour compiler chaque projet avec OpenPLC Editor v4.4.0 pour la cible « OpenPLC Runtime v4 », le runtime OpenPLC étant le logiciel qui exécute le programme de l'automate. Aucun code source de programme dans `pous/` (le dossier qui contient les unités de programme de l'automate) n'a été modifié, et `run.sh` compare ces fichiers aux copies publiées après la compilation :
 
 - **Tel que publié** (3) : le dossier du projet s'est compilé sans changement.
-- **E/S déclarées** (6) : l'éditeur rejette toute adresse d'E/S qu'aucun appareil ne soutient. Ces projets visaient une autre carte ou le simulateur de l'éditeur, ou ne déclaraient qu'une partie de leurs E/S. `third-party/adapt.py` ajoute un fichier de réglages qui définit un appareil Modbus fictif avec ces adresses, de la même façon que les projets ladder de ce dépôt déclarent leurs E/S.
+- **E/S déclarées** (6) : l'éditeur rejette toute adresse d'E/S qui ne correspond à aucun appareil. Ces projets visaient une autre carte ou le simulateur de l'éditeur, ou ne déclaraient qu'une partie de leurs E/S. `third-party/adapt.py` ajoute un fichier de réglages qui définit un appareil Modbus fictif avec ces adresses, de la même façon que les projets ladder de ce dépôt déclarent leurs E/S.
 - **Variables globales répétées retirées** (1) : le projet de tri déclare ses adresses deux fois (comme variables globales, puis de nouveau dans le programme), ce qu'Editor v4.4.0 rejette avec « Duplicate address ». `adapt.py` retire les dix copies globales inutilisées.
 
 Les sept rejets viennent tous de l'OpenPLC Editor, avant qu'un outil QNX ne s'exécute; aucun n'est causé par QNX.
@@ -60,7 +60,7 @@ Ces règles de sélection ont été écrites le 2026-12-08, après avoir dressé
 
 **Un changement à la règle.** Le même après-midi, après avoir compté les adresses `%I`, `%Q` et `%M` (mémoire interne) de chaque projet et avant de lire la logique d'un programme ou de compiler quoi que ce soit, le point 5 a été modifié pour qu'une entrée puisse aussi être une adresse `%M` que le programme lit et n'écrit jamais. Les programmes pilotés par un écran Modbus reçoivent leurs commandes par des adresses `%M`, et sans ce changement, peu de projets textuels seraient admissibles. Toutes les autres règles sont restées les mêmes.
 
-**Ce qui en est ressorti.** 36 dépôts sous licence contenaient un projet Editor v4. Sept tombaient sous le point 4 (OpenPLC lui-même, des forks, des jeux d'essais comparatifs ou des données de test), 19 ne satisfaisaient pas au point 5, et dix ont été retenus, ce qui correspond au plafond de dix programmes du point 7 (sept en ladder et trois en texte structuré). Chaque projet admissible a été testé. [third-party/screened.tsv](../../third-party/screened.tsv) liste les 36 dépôts avec la raison de chaque décision.
+**Ce qui en est ressorti.** 36 dépôts sous licence contenaient un projet Editor v4. Sept ont été exclus en vertu du point 4 (OpenPLC lui-même, des forks, des jeux d'essais comparatifs ou des données de test), 19 ne satisfaisaient pas au point 5, et dix ont été retenus, ce qui correspond au plafond de dix programmes du point 7 (sept en ladder et trois en texte structuré). Chaque projet admissible a été testé. [third-party/screened.tsv](../../third-party/screened.tsv) liste les 36 dépôts avec la raison de chaque décision.
 
 ## Limites
 

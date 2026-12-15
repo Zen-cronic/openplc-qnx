@@ -2,11 +2,11 @@
 
 # Exécuter Latcho soi-même
 
-Ce guide explique comment compiler et exécuter Latcho sur une machine virtuelle QNX 8.0, à partir de zéro (pour la version courte, voir [Essayer](../../README.fr.md#essayer) dans le README). Latcho est un portage vers QNX du runtime OpenPLC, le logiciel qui exécute le programme de l'automate. À la fin, le convoyeur de tri simulé fonctionne sur votre ordinateur, l'écran opérateur est en direct dans votre navigateur et vous avez les commandes pour refaire chaque mesure de FACTS.md.
+Ce guide explique comment compiler et exécuter Latcho sur une machine virtuelle QNX 8.0, à partir de zéro (pour la version courte, voir [Essayer](../../README.fr.md#essayer) dans le README). Latcho est un portage vers QNX du runtime OpenPLC, le logiciel qui exécute le programme de l'automate. À la fin, le convoyeur de tri simulé fonctionne sur votre ordinateur, l'écran opérateur est en direct dans votre navigateur et vous avez les commandes pour refaire chaque mesure de FACTS.fr.md.
 
 Il faut un ordinateur Linux `x86_64` avec KVM (la virtualisation de Linux), QEMU (l'émulateur de machine virtuelle) et libvirt (pour le pont réseau `virbr0` auquel la machine virtuelle se joint). L'hôte d'essai utilise Ubuntu 24.04. Prévoyez environ une heure pour l'installation initiale.
 
-1. **Installer QNX SDP 8.0.** Obtenez une licence QNX Everywhere gratuite à https://www.qnx.com/products/everywhere/, installez QNX Software Center, puis installez SDP (Software Development Platform) 8.0 (8.0.5 ou plus récent, compilé avec 8.0.6) dans `~/qnx800`. Si vous l'installez ailleurs, définissez `QNX_SDP`.
+1. **Installer QNX SDP 8.0.** Obtenez une licence QNX Everywhere gratuite à https://www.qnx.com/products/everywhere/, installez QNX Software Center, puis installez SDP (Software Development Platform) 8.0 (8.0.5 ou plus récent, Latcho ayant été compilé avec 8.0.6) dans `~/qnx800`. Si vous l'installez ailleurs, définissez `QNX_SDP`.
 2. **Créer et démarrer une cible QEMU.** Dans un dossier vide, hors de ce dépôt, exécutez :
    ```bash
    source ~/qnx800/qnxsdp-env.sh
@@ -28,7 +28,7 @@ Il faut un ordinateur Linux `x86_64` avec KVM (la virtualisation de Linux), QEMU
    Le script vérifie chaque étape et se termine par `ALL BEATS PASS`. Ouvrez l'écran opérateur à `http://<target-ip>:8080/`.
 6. **Facultatif : compiler et remplacer un échelon ladder.** Téléchargez l'AppImage de l'OpenPLC Editor v4.4.0 (https://github.com/Autonomy-Logic/openplc-editor/releases), extrayez-la, puis placez `open-plc-editor` dans `PATH` ou définissez `OPENPLC_EDITOR`. La commande `qnx/load-program.sh gate_position` compile le projet de l'Editor et le charge dans la ligne en marche. Sans l'Editor, passez `NO_BUILD=1` pour utiliser les programmes précompilés dans `programs/`.
 7. **Facultatif : refaire les mesures.**
-   - `qnx/upstream-tests.sh run` compile et exécute les tests hôtes (host tests) d'OpenPLC sur la cible QNX.
+   - `qnx/upstream-tests.sh run` compile et exécute les tests du projet OpenPLC (host tests) sur la cible QNX.
    - `qnx/close-path-set.sh` refait les mesures du temps des arrêts forcés (environ 3 minutes).
    - `qnx/close-path-ab.sh` force l'arrêt du runtime une fois avec le chemin de fermeture activé et une fois avec ce chemin désactivé, et affiche les deux temps sur deux lignes.
    - `qnx/scan-under-load.sh` mesure la régularité du cycle avec tous les processeurs occupés et sans charge (20 minutes).
