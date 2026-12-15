@@ -18,6 +18,7 @@ const PATHS = [
   ['href="fonts/', 'href="../fonts/'], ['href="styles.css"', 'href="../styles.css"'], ['href="css/', 'href="../css/'], ['href="palette-b2.css"', 'href="../palette-b2.css"'],
   ['href="img/', 'href="../img/'], ['src="img/', 'src="../img/'], ['srcset="img/', 'srcset="../img/'], ['w, img/', 'w, ../img/'], ['src="js/', 'src="../js/'],
   ['"./vendor/', '"../vendor/'],
+  ['content="https://latcho.vercel.app/img/preview.png"', 'content="https://latcho.vercel.app/img/fr/preview.png"'],
   // The hreflang links and the preview image are full addresses, the same on both pages
   ['property="og:url" content="https://latcho.vercel.app/"', 'property="og:url" content="https://latcho.vercel.app/fr/"'],
   ['<a href="./" lang="en" hreflang="en" aria-current="page">', '<a href="../" lang="en" hreflang="en">'], ['<a href="fr/" lang="fr-CA" hreflang="fr-CA">', '<a href="./" lang="fr-CA" hreflang="fr-CA" aria-current="page">'],
