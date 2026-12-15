@@ -30,11 +30,13 @@ const anchors = file => new Set(lines(file).concat(readFileSync(file, 'utf8').sp
 for (const [en, fr] of PAIRS) {
   const a = lines(en), b = lines(fr);
   if (a.length !== b.length) miss(fr, `${b.length} lines of text, ${a.length} in ${en}`);
+  let off = false;   // with a line missing, only the first place the two differ says anything
   a.forEach((line, i) => {
-    if (b[i] == null) return;
+    if (b[i] == null || off) return;
     n++;
     const x = figures(english(line)), y = figures(french(b[i])), gone = minus(x, y), added = minus(y, x);
     if (gone.length || added.length) miss(`${fr}, "${b[i].slice(0, 40)}"`, `missing ${gone.join(' ') || 'none'}, extra ${added.join(' ') || 'none'}`);
+    if (gone.length || added.length) off = a.length !== b.length;
     const lost = minus(code(line), code(b[i]));
     if (lost.length) miss(`${fr}, "${b[i].slice(0, 40)}"`, `code changed: ${lost.join(' ')}`);
   });
