@@ -293,7 +293,7 @@
       "checks_title": "Vérifications",
       "checks": [
         "423 réussis sur 423 : sorties coupées, convoyeur à l’arrêt jusqu’à Marche, puis remis en marche",
-        "Sorties verrouillées à l’état sûr de 0,096 à 0,762 ms après l’arrêt forcé du runtime, médiane de 0,138 ms",
+        "Sorties maintenues à l’état sûr de 0,096 à 0,762 ms après l’arrêt forcé du runtime, médiane de 0,138 ms",
         "Convoyeur simulé arrêté de 0,148 à 1,329 ms après, médiane de 0,709 ms",
         "12 799 006 cycles, dont 233 en retard",
         "Lectures Modbus toutes les 10 s : 12 694 réponses sur 12 694"
@@ -328,7 +328,7 @@
       ],
       "checks_title": "Vérifications",
       "checks": [
-        "Sorties verrouillées à l’état sûr de 0,126 à 0,378 ms après l’arrêt forcé du runtime, médiane de 0,160 ms",
+        "Sorties maintenues à l’état sûr de 0,126 à 0,378 ms après l’arrêt forcé du runtime, médiane de 0,160 ms",
         "Convoyeur simulé arrêté de 0,384 à 1,136 ms après, médiane de 0,657 ms",
         "Runtime redémarré, sorties coupées jusqu’à Marche",
         "Convoyeur toujours arrêté 1 s plus tard, en attente de Marche",
@@ -475,7 +475,7 @@
       ],
       "checks_title": "Vérifications",
       "checks": [
-        "Sorties verrouillées à l’état sûr 0,179 ms après l’arrêt forcé du runtime (moteur arrêté, volet fermé), par le gestionnaire de fermeture /dev/plc de lineplant",
+        "Sorties maintenues à l’état sûr 0,179 ms après l’arrêt forcé du runtime (moteur arrêté, volet fermé), par le gestionnaire de fermeture /dev/plc de lineplant",
         "Convoyeur simulé arrêté 0,252 ms après l’arrêt forcé du runtime, au pas suivant de 1 ms",
         "158 messages d’E/S du répartiteur du runtime à la priorité 98, traités par lineplant à 98"
       ],

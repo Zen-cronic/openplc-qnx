@@ -2,7 +2,7 @@
 
 # Le runtime OpenPLC sous QNX 8.0 : une page pour les intégrateurs
 
-Cette fiche d'une page s'adresse aux constructeurs de machines et aux intégrateurs en automatisation qui se demandent s'ils vont mettre Latcho à l'essai. Latcho est un portage vers QNX 8.0 du runtime libre OpenPLC, le logiciel qui exécute le programme de l'automate. La fiche présente ce qui fonctionne aujourd'hui, les mesures du cycle et de l'arrêt en cas de plantage, l'isolation des processus et leurs permissions et ce qui n'est pas encore construit. Chaque chiffre mesuré provient d'un convoyeur simulé dans une machine virtuelle QNX 8.0 sur le portable hôte et renvoie à [FACTS.fr.md](../../FACTS.fr.md). Les résultats sur matériel sont encore à venir.
+Cette fiche d'une page s'adresse aux constructeurs de machines et aux intégrateurs en automatisation qui se demandent s'ils vont mettre Latcho à l'essai. Latcho est un portage vers QNX 8.0 du runtime libre OpenPLC, le logiciel qui exécute le programme de l'automate. La fiche présente ce qui fonctionne aujourd'hui, les mesures du cycle et de l'arrêt en cas de plantage, l'isolation des processus et leurs permissions et ce qui n'est pas encore construit. Chaque chiffre mesuré provient d'un convoyeur simulé dans une machine virtuelle QNX 8.0 sur le portable hôte et renvoie à [FACTS.fr.md](../../FACTS.fr.md).
 
 ## Ce que vous obtenez
 
@@ -33,10 +33,10 @@ Cette fiche d'une page s'adresse aux constructeurs de machines et aux intégrate
 | L'arrêt du runtime est forcé (`kill -9`). Le noyau QNX ferme sa connexion à `/dev/plc`, et `lineplant` coupe le moteur et le volet | médiane de 0,15 ms, de 0,096 à 4,09 ms, sur 205 arrêts forcés ([F3](../../FACTS.fr.md#la-ligne)) |
 | Le chemin de secours : le superviseur, le processus qui redémarre le runtime, les coupe par ses propres moyens | médiane de 0,68 ms ([F3a](../../FACTS.fr.md#la-ligne)) |
 | Le superviseur redémarre le runtime, et le convoyeur simulé reste arrêté jusqu'à ce qu'une personne appuie sur Marche | resté arrêté dans 7 essais sur 7 ([F4](../../FACTS.fr.md#la-ligne)), cycle repris environ 1,7 s plus tard ([F11](../../FACTS.fr.md#temps-réel)) |
-| Le runtime se fige au lieu de s'arrêter | le superviseur l'arrête quand aucun cycle ne s'est signalé depuis 50 ms. Non chronométré |
+| Le runtime se fige au lieu de s'arrêter | Lors des 5 essais de gel du runtime par `SIGSTOP`, les sorties ont gardé leurs dernières valeurs jusqu'à l'intervention du chien de garde du superviseur. De 994,97 à 1002,80 ms après le gel, celui-ci a forcé l'arrêt du runtime, coupé les sorties et les a maintenues à l'arrêt ([F32](../../FACTS.fr.md#la-ligne)). |
 | Test d'arrêts répétés, arrêt forcé toutes les 5 minutes pendant 35,9 heures avec les deux processeurs de la machine virtuelle occupés | 423 arrêts forcés réussis sur 423 : sorties coupées après un délai médian de 0,138 ms (de 0,096 à 0,762 ms), convoyeur maintenu à l'arrêt jusqu'à l'appui sur Marche, de nouveau en marche après Marche. 233 cycles sur 12 799 006 sont arrivés en retard (plus de 15 ms après le précédent), dont 223 en moins de deux heures de travail intensif sur le portable hôte. Cause non confirmée ([F30](../../FACTS.fr.md#temps-réel)) |
 
-Ici, "coupé" désigne un verrou logiciel dans `lineplant` qui garde le moteur arrêté et le volet fermé jusqu'à ce qu'une personne appuie sur Marche. [FACTS.fr.md](../../FACTS.fr.md#définition-de-létat-sûr) explique exactement ce que fait le verrou.
+Ici, "coupé" désigne un maintien à l'arrêt logiciel dans `lineplant` qui garde le moteur arrêté et le volet fermé jusqu'à ce qu'une personne appuie sur Marche. [FACTS.fr.md](../../FACTS.fr.md#définition-de-létat-sûr) explique exactement comment fonctionne ce maintien à l'arrêt.
 
 ## Permissions et politique de sécurité
 

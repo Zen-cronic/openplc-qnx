@@ -2,7 +2,7 @@
 
 # The OpenPLC runtime on QNX 8.0: one page for integrators
 
-This one-page sheet is for machine builders and controls integrators deciding whether to test Latcho (a port of the open-source OpenPLC runtime to QNX 8.0). You get what works today, the measured scan and crash-stop numbers, security isolation, and what is not built yet. Every measured number comes from a simulated conveyor in a QNX 8.0 virtual machine on the host laptop and links to [FACTS.md](../FACTS.md); the two placeholders in braces are hardware and soak results still to come.
+This one-page sheet is for machine builders and controls integrators deciding whether to test Latcho (a port of the open-source OpenPLC runtime to QNX 8.0). You get what works today, the measured scan and crash-stop numbers, security isolation, and what is not built yet. Every measured number comes from a simulated conveyor in a QNX 8.0 virtual machine on the host laptop and links to [FACTS.md](../FACTS.md).
 
 ## What you get
 
@@ -33,7 +33,7 @@ This one-page sheet is for machine builders and controls integrators deciding wh
 | The runtime is terminated (`kill -9`). The QNX kernel closes its connection to `/dev/plc`, and `lineplant` turns the motor and gate off | median 0.15 ms, 0.096 to 4.09 ms, over 205 terminations ([F3](../FACTS.md#the-line)) |
 | The backup path: the supervisor, the process that restarts the runtime, turns them off on its own | median 0.68 ms ([F3a](../FACTS.md#the-line)) |
 | The supervisor restarts the runtime, and the simulated belt stays stopped until a person presses Start | stayed stopped in 7 of 7 runs ([F4](../FACTS.md#the-line)), scanning again about 1.7 s later ([F11](../FACTS.md#real-time)) |
-| The runtime hangs instead | the supervisor stops it when no scan has reported for 50 ms. Not timed |
+| The runtime hangs instead | In 5 tests with the runtime frozen by `SIGSTOP`, the outputs kept their last values until the supervisor's watchdog intervened. It terminated the runtime and latched the outputs off 994.97 to 1002.80 ms after the freeze ([F32](../FACTS.md#the-line)). |
 | Long run, terminated every 5 minutes for 35.9 hours with both VM CPUs busy | 423 of 423 terminations passed: outputs off in a median 0.138 ms (0.096 to 0.762 ms), belt held until Start, running again after Start. 233 of 12,799,006 scans came late (more than 15 ms after the one before), 223 of them in under two hours of heavy work on the host laptop. Cause not confirmed ([F30](../FACTS.md#real-time)) |
 
 Here, "off" is a software latch in `lineplant` that holds the motor off and the gate closed until a person presses Start. [FACTS.md](../FACTS.md#what-safe-means-here) explains exactly what the latch does.

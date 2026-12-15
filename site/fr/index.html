@@ -260,17 +260,17 @@
     <ol class="steps" id="steps">
       <li data-step="1"><b>0&nbsp;ms</b><span>Le runtime est arrêté de force, sans pouvoir rien remettre en ordre.</span></li>
       <li data-step="2"><b>0,151 ms, médiane</b><span>Le noyau QNX ferme sa connexion, et le gestionnaire de ressources coupe le moteur et le volet.</span></li>
-      <li data-step="3"><b>Environ 1,7 s</b><span>Le superviseur redémarre le runtime, et les sorties restent verrouillées à l’arrêt.</span></li>
+      <li data-step="3"><b>Environ 1,7 s</b><span>Le superviseur redémarre le runtime, et les sorties restent maintenues à l’arrêt.</span></li>
       <li data-step="4"><b>Quand tout est prêt</b><span>Une personne appuie sur Marche, et le convoyeur repart.</span></li>
     </ol>
-    <p class="fine">Cet arrêt est un verrou logiciel. Ce n’est pas une fonction de sécurité, et rien ici n’est certifié. Sur une vraie machine, l’arrêt d’urgence reste matériel.</p>
+    <p class="fine">Le logiciel assure ce maintien à l’arrêt. Ce n’est pas une fonction de sécurité, et rien ici n’est certifié. Sur une vraie machine, l’arrêt d’urgence reste matériel.</p>
   </section>
 
   <section class="sec" id="timing" aria-labelledby="timing-h">
     <span class="no" aria-hidden="true">5</span>
     <div class="head">
-      <h2 id="timing-h">Les 205 arrêts forcés ont tous verrouillé les sorties à l’arrêt en moins d’un cycle</h2>
-      <p>Chaque bloc est un arrêt forcé enregistré, placé selon le temps qu’il a fallu pour verrouiller le moteur à l’arrêt et le volet fermé. Tous les essais enregistrés sont ici, y compris les plus lents, quand le portable hôte était occupé.</p>
+      <h2 id="timing-h">À chacun des 205 arrêts forcés, les sorties ont été coupées et maintenues à l’arrêt en moins d’un cycle</h2>
+      <p>Chaque bloc est un arrêt forcé enregistré, placé selon le temps qu’il a fallu pour couper le moteur et fermer le volet. Tous les essais enregistrés sont ici, y compris les plus lents, quand le portable hôte était occupé.</p>
     </div>
     <dl class="figs">
       <div><dt>Médiane</dt><dd>0,151<small>ms</small></dd></div>
@@ -290,7 +290,7 @@
       </div>
       <canvas id="times" role="img" aria-label="Graphique de 205 arrêts forcés selon le temps jusqu’aux sorties coupées. 150 ont pris 0,2 ms ou moins, 201 moins de 0,5 ms, et quatre entre 2,1 et 4,1 ms. Un cycle dure 10 ms."></canvas>
     </div>
-    <p class="fine" id="times-note">Mesuré sur un convoyeur simulé dans une machine virtuelle QNX 8.0 (QEMU) sur le portable hôte, dont la charge influence les essais les plus lents. Le temps va de l’arrêt forcé du runtime jusqu’au moment où le gestionnaire de ressources verrouille le moteur à l’arrêt et le volet fermé. Le convoyeur simulé s’arrête au pas suivant de 1 ms.</p>
+    <p class="fine" id="times-note">Mesuré sur un convoyeur simulé dans une machine virtuelle QNX 8.0 (QEMU) sur le portable hôte, dont la charge influence les essais les plus lents. Le temps va de l’arrêt forcé du runtime jusqu’au moment où le gestionnaire de ressources coupe le moteur et ferme le volet. Le convoyeur simulé s’arrête au pas suivant de 1 ms.</p>
   </section>
 
   <section class="sec" id="load" aria-labelledby="load-h">
