@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vue de l’usine</title>
+<link rel="alternate" hreflang="en" href="/floor/">
+<link rel="alternate" hreflang="fr-CA" href="/fr/floor/">
+<link rel="alternate" hreflang="x-default" href="/floor/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml"><link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../floor/plant3d.css">
+<link rel="stylesheet" href="../../floor/shopfloor.css">
+<!-- Palette: ?palette=b2, or inside the landing page, the page's own (B2 Night floor by default). Nothing otherwise. -->
+<script>(function () { var p = new URLSearchParams(location.search).get('palette'); try { if (!p && parent !== window && parent.location.origin === location.origin) p = parent.document.documentElement.dataset.palette; } catch (e) {} if (p === 'b2') document.documentElement.dataset.palette = p; })();</script>
+<script type="importmap">
+{ "imports": { "three": "../../vendor/three/three.module.js", "three/addons/": "../../vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<!-- Conveyor 1 follows its state documents (CONTRACT.md). Every other machine follows one program's replay from
+     recordings/third-party/, recorded on QNX by third-party/run.sh. -->
+<main id="plant3d" class="floor" data-testid="floor" data-state="connecting" data-link="connecting" data-level="none" data-view="floor" data-focus="" data-built="0" data-frames="0">
+  <canvas id="view" role="img" aria-label="Vue 3D d’une usine simulée avec le Convoyeur 1 et dix autres machines"></canvas>
+
+  <section class="status" id="status" data-testid="status" aria-live="polite">
+    <p class="status-of">Convoyeur 1</p>
+    <h1 id="status-word">Connexion</h1>
+    <p id="status-line"></p>
+    <ol id="steps"></ol>
+  </section>
+
+  <div class="top">
+    <div class="source">
+      <p id="plant-label" data-testid="plant-label">Cliquer sur une machine.</p>
+      <p id="floor-line">Dix machines rejouent les programmes d’automate programmable industriel (API) d’autres personnes. Les quatre postes à l’avant montrent les vérifications faites par ce projet sous QNX.</p>
+      <p id="floor-hint">Appuyer sur Échap pour revenir à toute l’usine.</p>
+      <button type="button" class="open-line" data-open-line>Ouvrir le Convoyeur 1</button>
+      <p id="line-label">Ligne simulée</p>
+      <p id="recording"></p>
+    </div>
+    <p class="replay">Relecture d’essais enregistrés</p>
+    <div class="views" id="views" role="group" aria-label="Caméra">
+      <button type="button" data-view="floor" aria-pressed="true">Toute l’usine</button>
+      <button type="button" data-view="line" aria-pressed="false">Convoyeur 1</button>
+      <button type="button" data-tour aria-pressed="false">Visite</button>
+      <button type="button" data-overview aria-haspopup="dialog">Toutes les machines</button>
+    </div>
+  </div>
+
+  <div id="tags">
+    <p class="tag" data-part="arrival"><span>Cellule d’arrivée</span><b id="v-arrival">Libre</b></p>
+    <p class="tag" data-part="gate"><span>Volet</span><b id="v-gate">Fermé</b></p>
+    <p class="tag" data-part="motor"><span>Moteur</span><b id="v-motor">Arrêté</b></p>
+  </div>
+  <div id="mtags"></div>
+
+  <section class="rung" id="rung" data-testid="rung" data-program="" data-power="off">
+    <p><b id="rung-name"></b><span id="rung-text"></span></p>
+    <svg viewBox="0 0 684 74" aria-hidden="true">
+      <path d="M3 0V74M681 0V74"/>
+      <g data-program="gate_position"><path d="M3 52H138M162 52H318M342 52H526M566 52H681M138 37V67M162 37V67M318 37V67M342 37V67M536 36Q519 52 536 68M556 36Q573 52 556 68"/><text x="150" y="24">Suivi</text><text x="330" y="24">Au volet</text><text x="546" y="24">Volet</text></g>
+      <g data-program="gate_time"><path d="M3 52H138M162 52H278M382 52H526M566 52H681M138 37V67M162 37V67M278 34H382V72H278ZM536 36Q519 52 536 68M556 36Q573 52 556 68"/><text x="150" y="24">Suivi</text><text x="330" y="24">DelayT</text><text x="330" y="62">1,5 s</text><text x="546" y="24">Volet</text></g>
+    </svg>
+  </section>
+
+  <footer class="credits" id="credits" data-testid="credits"><nav class="langs" data-lang-switch aria-label="Langue"><a href="../../floor/" lang="en" hreflang="en">English</a><a href="./" lang="fr-CA" hreflang="fr-CA" aria-current="true">Français</a></nav></footer>
+  <div class="caption" id="caption" data-testid="caption" hidden><p class="speed" id="speed" hidden></p><p id="caption-text"></p></div>
+
+  <section class="no3d" id="no3d" data-testid="no3d" hidden>
+    <h2>Ce navigateur ne peut pas afficher la vue 3D</h2>
+    <p>Elle a besoin de WebGL, désactivé ou absent ici. Le reste de la page fonctionne sans WebGL.</p>
+    
+  </section>
+</main>
+<script src="../../floor/config.js"></script>
+<script type="module" src="../../floor/shopfloor.js"></script>
+</body>
+</html>

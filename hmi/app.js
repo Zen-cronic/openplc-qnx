@@ -3,8 +3,12 @@
 // Served from localhost it replays mock.js unless ?live=1 is set. ?mock=1 forces the replay anywhere.
 // Other URL options: ?theme=cabinet|dark|print, ?scan=number|ontime, ?layout=full|compact|stacked,
 // and for the replay only ?plant=sim|bench|pi (live, the plant comes from GET /api/config).
+// ?lang=fr shows the page in Canadian French. Every text stays English in this file and goes through tr() (i18n.js) only
+// where it is written to the page, after every comparison.
 (function () {
   const CFG = window.HMI_CONFIG;
+  const { tr, num, on: french } = window.HMI_I18N;
+  window.HMI_I18N.page();
   // Options come from the query string or the hash (#scan=ontime works where a server refuses query strings)
   const q = new URLSearchParams(location.search.slice(1) + "&" + location.hash.slice(1));
   const local = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
@@ -35,7 +39,7 @@
   function setPlant(p) {
     screen.dataset.plant = p;
     const label = PLANT_LABEL[p] || '';
-    for (const n of document.querySelectorAll('.plant-label')) { n.textContent = label; n.hidden = !label; }
+    for (const n of document.querySelectorAll('.plant-label')) { n.textContent = tr(label); n.hidden = !label; }
   }
 
   // HMI-side memory
@@ -63,7 +67,7 @@
     const base = (h ? `${h}:${two(m)}` : `${m}`) + `:${two(sec)}`;
     return withTenths ? `${base}.${Math.floor((tms % 1000) / 100)}` : base;
   }
-  const tzName = tms => (new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date(tms)).find(p => p.type === 'timeZoneName') || {}).value || 'local';
+  const tzName = tms => (new Intl.DateTimeFormat(french ? 'fr-CA' : 'en-US', { timeZoneName: 'short' }).formatToParts(new Date(tms)).find(p => p.type === 'timeZoneName') || {}).value || 'local';
   const mm = v => `${Math.round(v)} mm`;
   // The divert window runs from the gate to window_mm past it. A box is on target when the gate opened inside it.
   const onTarget = err => err >= -0.5 && err <= layout.window_mm + 0.5;
@@ -113,7 +117,7 @@
   };
   const text = (x, y, str, cls, parent, anchor) => {
     const n = el('text', { x, y, class: cls || 't-label', 'text-anchor': anchor || 'middle' }, parent);
-    n.textContent = str;
+    n.textContent = tr(str);
     if (anchor) n.style.textAnchor = anchor;
     return n;
   };
@@ -188,7 +192,7 @@
     // Safe-state plate, under the belt between the arrival beam and the chute, so a box stopped anywhere on the belt
     // stays in view. It takes the place of the direction label, and uses the banner's words.
     parts.safePlate = el('g', { visibility: 'hidden' }, svg);
-    const plateW = Math.min(400, chuteX - 12), plateX = chuteX - 12 - plateW, plateY = Y.railBot + 28;
+    const plateW = Math.min(french ? 440 : 400, chuteX - 12), plateX = chuteX - 12 - plateW, plateY = Y.railBot + 28;
     el('rect', { x: plateX, y: plateY, width: plateW, height: 48, class: 'safe-plate', rx: 2 }, parts.safePlate);
     text(plateX + plateW / 2, plateY + 34, 'MOTOR OFF, GATE CLOSED', 'safe-word', parts.safePlate);
 
@@ -221,7 +225,7 @@
       t.textContent = String(id);
     };
     chute.slice(-2).forEach((id, i) => draw(id, X(L.gate_mm) - 26 + i * 70, Y.railBot + 50, 'diverted'));
-    parts.chuteCount.textContent = chute.length ? `${chute.length} total` : '';
+    parts.chuteCount.textContent = chute.length ? tr(`${chute.length} total`) : '';
     for (const b of f.boxes || []) {
       if (b.result === 'diverted') continue;
       // Past the belt end the plant has dropped the box: show it in the end bin
@@ -231,8 +235,9 @@
     }
   }
 
-  function setText(id, v) { const n = $(id); if (n && n.textContent !== v) n.textContent = v; }
-  function setFlag(id, on, onWord, offWord) { const n = $(id); n.textContent = on ? onWord : offWord; n.dataset.flag = on ? 'on' : 'off'; }
+  // `where` tells tr() which meaning a word has here
+  function setText(id, text, where) { const n = $(id), v = tr(text, where); if (n && n.textContent !== v) n.textContent = v; }
+  function setFlag(id, on, onWord, offWord) { const n = $(id); n.textContent = tr(on ? onWord : offWord); n.dataset.flag = on ? 'on' : 'off'; }
 
   // Merge one state payload into HMI memory
   function ingest(f) {
@@ -355,11 +360,11 @@
     screen.dataset.state = b;
     const a = alarmFor(f, stale, b);
     $('alarm').dataset.level = a.level;
-    setText('alarm-tag', a.tag);
+    setText('alarm-tag', a.tag, 'state');
     setText('alarm-text', a.text);
     const startFailed = !!$('start-msg').textContent && !!f && waitingForStart(f);
     if (!startFailed) setText('start-msg', '');
-    setText('alarm-short', startFailed ? 'Start not taken. Press Start again.' : a.short);
+    setText('alarm-short', startFailed ? 'Start not taken. Press Start again.' : a.short, 'short');
     screen.dataset.link = stale ? 'stale' : (f ? 'live' : 'connecting');
     const start = $('start');
     start.disabled = !f || stale || !waitingForStart(f);
@@ -416,7 +421,7 @@
       parts.fireLine.classList.toggle('off', !ok);
       parts.gapLine.setAttribute('x1', xf); parts.gapLine.setAttribute('x2', X(layout.gate_mm));
       parts.gapLine.setAttribute('visibility', ok ? 'hidden' : 'visible');
-      const label = ok ? `Gate opened at ${Math.round(latest.fired)} mm, ${offset(err)} from the gate` : `Gate opened at ${Math.round(latest.fired)} mm, ${offBy(err)}`;
+      const label = tr(ok ? `Gate opened at ${Math.round(latest.fired)} mm, ${offset(err)} from the gate` : `Gate opened at ${Math.round(latest.fired)} mm, ${offBy(err)}`);
       parts.fireTagText.textContent = label;
       let w = label.length * 9.4 + 36;
       try { w = parts.fireTagText.getComputedTextLength() + 36 || w; } catch (e) { /* keep the estimate */ }
@@ -427,8 +432,8 @@
 
       v.dataset.result = latest.result === 'pending' ? 'none' : latest.result;
       setText('verdict-box', `Box ${latest.id}, ${progName(latest.program).toLowerCase()}`);
-      const word = latest.result === 'pending' ? 'Gate opened' : resultWord(latest.result);
-      const dist = offset(err);
+      const word = tr(latest.result === 'pending' ? 'Gate opened' : resultWord(latest.result));
+      const dist = tr(offset(err));
       const html = `<span class="chip big ${latest.result}">${word}</span> <span class="dist">${dist}</span>`;
       const big = $('verdict-big');
       if (big.dataset.html !== html) { big.innerHTML = html; big.dataset.html = html; }
@@ -450,10 +455,10 @@
     const rows = [...history.values()].filter(h => h.fired != null || h.result !== 'pending').sort((x, y) => y.order - x.order).slice(0, 3);
     const html = rows.length ? rows.map(h => {
       const err = h.fired != null ? h.fired - layout.gate_mm : null;
-      return `<tr data-result="${h.result}"><td class="num">${h.id}</td><td>${progName(h.program)}</td>` +
-        `<td class="r num">${h.fired != null ? mm(h.fired) : '--'}</td><td class="r num">${err != null ? offset(err) : '--'}</td>` +
-        `<td><span class="chip ${h.result}">${resultWord(h.result)}</span></td></tr>`;
-    }).join('') : '<tr class="empty"><td colspan="5">No boxes yet</td></tr>';
+      return `<tr data-result="${h.result}"><td class="num">${h.id}</td><td>${tr(progName(h.program))}</td>` +
+        `<td class="r num">${h.fired != null ? tr(mm(h.fired)) : '--'}</td><td class="r num">${err != null ? tr(offset(err)) : '--'}</td>` +
+        `<td><span class="chip ${h.result}">${tr(resultWord(h.result))}</span></td></tr>`;
+    }).join('') : `<tr class="empty"><td colspan="5">${tr('No boxes yet')}</td></tr>`;
     if (tbody.dataset.html !== html) { tbody.innerHTML = html; tbody.dataset.html = html; }
 
     // PLC
@@ -481,7 +486,7 @@
       let belt;
       if (stop) belt = stop.to ? `The belt stopped for ${((stop.to - stop.from) / 1000).toFixed(1)} s and restarted with it.` : 'The belt is stopped.';
       else belt = ms != null ? `The scan paused ${(ms / 1000).toFixed(2)} s. The outputs kept their last values, so the belt kept moving.` : 'The outputs kept their last values, so the belt kept moving.';
-      setText('switch-note', `Switched to ${progName(lastSwitch.to).toLowerCase()} at ${clock(lastSwitch.t_ms, true)}.${belt ? ' ' + belt : ''}`);
+      setText('switch-note', `${tr(`Switched to ${progName(lastSwitch.to).toLowerCase()} at ${clock(lastSwitch.t_ms, true)}.`)}${belt ? ' ' + tr(belt) : ''}`);
     } else note.hidden = true;
 
     // Scan timing
@@ -505,7 +510,7 @@
     // While it waits for Start, say what the belt is doing, not that something restarted
     // The longest state word: the compact layout sets it smaller so it stays on one line (styles.css)
     ss.classList.toggle('long', heldForStart(f));
-    setText('sup-state', heldForStart(f) ? 'Waiting for Start' : recentRestart ? 'Restarted' : (SUP_WORD[f.supervisor.state] || f.supervisor.state));
+    setText('sup-state', heldForStart(f) ? 'Waiting for Start' : recentRestart ? 'Restarted' : (SUP_WORD[f.supervisor.state] || f.supervisor.state), 'state');
     setText('sup-restarts', String(f.supervisor.restarts));
     $('sup-restarts').classList.toggle('bumped', recentRestart);
     const le = f.supervisor.last_event || '';
@@ -521,7 +526,7 @@
         : /missed|restarting/i.test(t) ? 'warn'
         : /^PLC |operator|program|start|kept moving/i.test(t) ? 'info'
         : /stopped/i.test(t) ? 'alarm' : '';
-      return `<li data-level="${level}"><time>${clock(e.t_ms, true)}</time><span>${escapeHtml(t)}</span></li>`;
+      return `<li data-level="${level}"><time>${num(clock(e.t_ms, true))}</time><span>${escapeHtml(tr(t))}</span></li>`;
     }).join('');
     if (ol.dataset.html !== evHtml) { ol.innerHTML = evHtml; ol.dataset.html = evHtml; }
     clipLog();
@@ -573,8 +578,8 @@
     const html = rows.length ? rows.map(h => {
       const err = h.fired != null ? h.fired - layout.gate_mm : null;
       const how = err == null ? '' : onTarget(err) ? offset(err) : offBy(err);
-      return `<li data-result="${h.result}"><span class="chip ${h.result}">Box ${h.id} ${resultWord(h.result).toLowerCase()}</span> <span class="how">${how}</span></li>`;
-    }).join('') : '<li class="empty">No boxes at the gate yet</li>';
+      return `<li data-result="${h.result}"><span class="chip ${h.result}">${tr(`Box ${h.id} ${resultWord(h.result).toLowerCase()}`)}</span> <span class="how">${tr(how)}</span></li>`;
+    }).join('') : `<li class="empty">${tr('No boxes at the gate yet')}</li>`;
     if (ul.dataset.html !== html) { ul.innerHTML = html; ul.dataset.html = html; }
   }
 
@@ -638,7 +643,7 @@
     fetch('/api/start', { method: 'POST' })
       .then(r => { if (!r.ok) throw new Error(String(r.status)); })
       .catch(() => {
-        msg.textContent = 'The controller did not take the Start request. Check the connection, then press Start again.';
+        msg.textContent = tr('The controller did not take the Start request. Check the connection, then press Start again.');
         if (lastFrame) render(lastFrame, false);
       });
   });

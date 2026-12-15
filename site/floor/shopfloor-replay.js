@@ -3,7 +3,7 @@
 // The file holds every output the program set on QNX, as (scan, value) at each change, and the inputs its test set.
 // sig(name) is the value at the scan that the time has reached. Nothing is filled in between scans.
 export async function loadRecording(program) {
-  const res = await fetch(`recordings/third-party/${program}.json`);
+  const res = await fetch(new URL(`recordings/third-party/${program}.json`, import.meta.url));
   if (!res.ok) throw new Error(`no recording of ${program}`);
   return res.json();
 }

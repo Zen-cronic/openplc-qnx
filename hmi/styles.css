@@ -439,3 +439,11 @@ ul, ol { list-style: none; }
 [data-layout="compact"] .line .box text { font-size: 34px; }
 [data-layout="compact"] .recent li[data-result="diverted"] .how { display: none; }
 .events li[hidden] { display: none; }
+
+/* The language switch, in the status bar only */
+.langs { display: flex; gap: 1rem; }
+.langs a { color: inherit; padding: 0.45rem 0.25rem; margin: -0.45rem 0; }
+.langs a[aria-current="true"] { color: var(--ink); text-decoration: none; font-weight: 700; }
+/* French: the longest state word takes two lines in the half-width layout */
+:lang(fr)[data-theme] [data-layout="compact"] .state-word.long { white-space: normal; }
+[data-layout="stacked"] .statusbar { flex-wrap: wrap; gap: 0.25rem 2rem; }

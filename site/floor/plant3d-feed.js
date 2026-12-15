@@ -4,6 +4,7 @@
 // shows the newest document that has been reached, and positions move toward the next one that has already arrived.
 // It never shows a moment the controller has not reported: with no newer document, everything stays where it is.
 
+// Recordings are found from this file, so the page itself can sit at another address (the site's /fr/floor/)
 const LAG_MS = 90;        // a little over one update interval (50 ms), so the next document is usually here already
 const SPAN_MS = 60;       // the server looks for changes every 50 ms, so a change is never older than about this
 const CLOCK_WINDOW = 40;  // arrivals used to match the controller's clock to this computer's
@@ -72,7 +73,7 @@ export async function openFeed(q, { onConfig, film }) {
   const local = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
   if (q.has('replay')) {
     const name = q.get('replay').replace(/[^\w-]/g, '');
-    const res = await fetch(`recordings/${name}.json`);
+    const res = await fetch(new URL(`recordings/${name}.json`, import.meta.url));
     if (!res.ok) throw new Error(`no recording called ${name}`);
     const rec = await res.json();
     onConfig(rec.config);

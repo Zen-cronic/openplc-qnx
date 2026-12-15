@@ -3,6 +3,7 @@
 // Units are millimetres. x runs along the belt from the arrival beam (0), y is up, z points to the near side. Belt
 // length, beam and gate positions and the box length come from the line's configuration. The rest of the machine is a
 // drawing around them. Returns the parts that the state moves.
+import './i18n.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -192,16 +193,16 @@ export function buildMachine(scene, cfg, T, std) {
   put(block(CW + 12, 36, 3.4, 1.5), M.stainless, CX, CB + 11, CO + 2); put(block(CW - 8, 12, 4, 1.8), M.rubber, CX, CB + 14, CO - 2);
   for (const x of [CHUTE.x0 + 12, CHUTE.x1 - 12]) { put(block(14, CB - 12, 14, 2), M.extrusion, x, (CB - 12) / 2 + 8, CO - 14); put(rod(3.2, 8, 16), M.fastener, x, 6, CO - 14); put(lathe([[0, 0], [11, 0], [11, 2], [9, 3.4], [4, 5], [0, 5]]), M.foot, x, 0, CO - 14); }
   put(block(CW - 36, 10, 10, 2), M.extrusion, CX, 24, CO - 14);
-  print('Diverted boxes', 140, 21, CX, CB + 10.5, CO + 4);
+  print(globalThis.HMI_I18N.tr('Diverted boxes'), 140, 21, CX, CB + 10.5, CO + 4);
   const TRAY = { x0: X1 + 30, x1: X1 + 146, z: 56, y: 40 }, TX = (TRAY.x0 + TRAY.x1) / 2, TW = TRAY.x1 - TRAY.x0;
   put(block(TW, 3, 2 * TRAY.z, 1), M.stainless, TX, TRAY.y, 0);
   for (const z of [-TRAY.z, TRAY.z]) put(block(TW + 3, 26, 3.4, 1.5), M.stainless, TX, TRAY.y + 11, z);
   for (const [x, h, y] of [[TRAY.x0, 12, 4], [TRAY.x1, 26, 11]]) put(block(3.4, h, 2 * TRAY.z, 1.5), M.stainless, x, TRAY.y + y, 0);
   for (const x of [TRAY.x0 + 12, TRAY.x1 - 12]) for (const z of [12 - TRAY.z, TRAY.z - 12]) { put(block(12, TRAY.y - 10, 12, 2), M.extrusion, x, (TRAY.y - 10) / 2 + 7, z); put(rod(3, 8, 16), M.fastener, x, 5, z); put(lathe([[0, 0], [10, 0], [10, 2], [8, 3.2], [4, 4.6], [0, 4.6]]), M.foot, x, 0, z); }
-  print('Belt end', 90, 18, TX, TRAY.y + 10.5, TRAY.z + 2);
+  print(globalThis.HMI_I18N.tr('Belt end'), 90, 18, TX, TRAY.y + 10.5, TRAY.z + 2);
 
   // Name plate on the near rail
-  put(block(106, 26, 2, 1), M.nameplate, NAME_X, RAIL_Y, FACE + 1.4); print('Conveyor 1', 100, 21, NAME_X, RAIL_Y, FACE + 2.6);
+  put(block(106, 26, 2, 1), M.nameplate, NAME_X, RAIL_Y, FACE + 1.4); print(globalThis.HMI_I18N.tr('Conveyor 1'), 100, 21, NAME_X, RAIL_Y, FACE + 2.6);
   for (const dx of [-48, 48]) put(rod(1.6, 1, 12), M.fastener, NAME_X + dx, RAIL_Y, FACE + 2.6, QUARTER);
 
   mergeInto(scene);

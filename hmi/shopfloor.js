@@ -8,13 +8,18 @@
 // for quicker, softer floor shadows, ?embed=1 inside another page (no title plate or credits, the page shows its own).
 // ?stations=0 omits the front row for older films. ?frame=hero fixes the landing page's whole-floor composition.
 // ?select=<part>, ?overview=1 and ?record=<key> open the floor's paperwork without a camera move.
+// French (fr-CA) with ?lang=fr, or when <html lang> is French: every text goes through tr() (i18n.js) where it is shown.
 // Embedded, the page can send { floor: 'pause' } and { floor: 'play' }, and hears { floor: 'drawn' } after the first frame.
+import './i18n.js';
 import { openFeed } from './plant3d-feed.js';
 import { createWords } from './plant3d-words.js';
 import { createFloorScene } from './shopfloor-scene.js';
 import { loadRecording, loadStations, replayOf } from './shopfloor-replay.js';
 
 const $ = id => document.getElementById(id);
+const { tr, href, on: french } = globalThis.HMI_I18N;
+globalThis.HMI_I18N.page();
+for (const a of document.querySelectorAll('#no3d a')) a.href = href(a.getAttribute('href'));
 const q = new URLSearchParams(`${location.search.slice(1)}&${location.hash.slice(1)}`);
 const root = $('plant3d');
 const film = q.get('film') === '1', embed = q.get('embed') === '1', heroFrame = q.get('frame') === 'hero';
@@ -44,19 +49,19 @@ const el = (tag, text, cls) => Object.assign(document.createElement(tag), { text
 // Conveyor 1's words, as in the 3D view
 let shown = '', look = { outline: null, miss: null }, lineTag = null;
 function say(words) {
-  root.dataset.level = words.level; $('status-word').textContent = words.word; $('status-line').textContent = words.line;
-  $('steps').replaceChildren(...words.steps.map(([when, what], i, all) => { const li = document.createElement('li'); li.append(el('span', when), el('span', what)); li.className = i === all.length - 1 ? 'now' : words.level === 'none' ? 'past' : ''; return li; }));
+  root.dataset.level = words.level; $('status-word').textContent = tr(words.word, 'state'); $('status-line').textContent = tr(words.line);
+  $('steps').replaceChildren(...words.steps.map(([when, what], i, all) => { const li = document.createElement('li'); li.append(el('span', tr(when)), el('span', tr(what))); li.className = i === all.length - 1 ? 'now' : words.level === 'none' ? 'past' : ''; return li; }));
 }
 function showState(s, T) {
   const words = wordsFor(s), rung = rungFor(s, words.moment);
-  const part = (id, on, yes, no) => { $(id).textContent = on ? yes : no; $(id).toggleAttribute('data-on', on); };
+  const part = (id, on, yes, no) => { $(id).textContent = tr(on ? yes : no); $(id).toggleAttribute('data-on', on); };
   const key = JSON.stringify([words, rung, s.sensors, s.gate.cmd, s.belt.running]);
   if (key === shown) return;
   shown = key; say(words);
-  if (lineTag && !heroFrame) { lineTag.querySelector('.mtag-name').textContent = `Conveyor 1: ${words.word}`; lineTag.dataset.level = words.level; }
+  if (lineTag && !heroFrame) { lineTag.querySelector('.mtag-name').textContent = tr(`Conveyor 1: ${words.word}`); lineTag.dataset.level = words.level; }
   Object.assign(root.dataset, { state: words.moment, gate: s.gate.cmd === 'divert' ? 'open' : 'closed', motor: s.belt.running ? 'on' : 'off' });
   part('v-arrival', s.sensors.arrival, 'Blocked', 'Clear'); part('v-gate', s.gate.cmd === 'divert', 'Open', 'Closed'); part('v-motor', s.belt.running, 'On', 'Off');
-  $('rung').dataset.program = rung.program; $('rung').dataset.power = rung.power ? 'on' : 'off'; $('rung-name').textContent = rung.name; $('rung-text').textContent = rung.text;
+  $('rung').dataset.program = rung.program; $('rung').dataset.power = rung.power ? 'on' : 'off'; $('rung-name').textContent = tr(rung.name); $('rung-text').textContent = tr(rung.text);
   look = { outline: words.level === 'alarm' ? T.alarm : words.level === 'info' ? T.info : null, miss: null };
 }
 
@@ -65,12 +70,13 @@ function machineTags(scene) {
   const tags = new Map();
   const machines = el('div', '', 'machine-tags');
   $('mtags').append(machines);
-  const add = (key, title) => {
+  const add = (key, name) => {
+    const title = tr(name);
     const t = el(interactive ? 'button' : 'a', '', 'mtag');
     t.dataset.part = key;
     t.setAttribute('aria-label', title);
     if (interactive) t.type = 'button';
-    else { t.href = `./?select=${key}`; t.target = '_top'; }
+    else { t.href = href(`./?select=${key}`); t.target = '_top'; }
     t.append(el(interactive ? 'span' : 'h2', title, 'mtag-name'));
     machines.append(t); tags.set(key, t); return t;
   };
@@ -81,10 +87,10 @@ function machineTags(scene) {
   for (const { program, record } of scene.stations) {
     const tag = add(program, record.name);
     tag.dataset.station = '';
-    if (heroFrame) tag.append(el('p', record.hero, 'mtag-hero'));
+    if (heroFrame) tag.append(el('p', tr(record.hero), 'mtag-hero'));
   }
   const line = add('line', 'Conveyor 1');
-  if (heroFrame) line.append(el('p', 'Our sorting line', 'mtag-hero'));
+  if (heroFrame) line.append(el('p', tr('Our sorting line'), 'mtag-hero'));
   return tags;
 }
 
@@ -154,7 +160,7 @@ async function main() {
     await Promise.all(loads);
   } catch (e) { say({ level: 'none', word: 'Nothing to show', line: `There is ${e.message}.`, steps: [] }); return; }
   $('status-word').closest('.status').dataset.source = feed.recordedAt ? 'recording' : 'live';
-  if (feed.recordedAt) $('recording').textContent = 'A recorded run of the controller';
+  if (feed.recordedAt) $('recording').textContent = tr('A recorded run of the controller');
   else root.querySelector('.replay').hidden = true;
 
   await Promise.all(['600 32px "Barlow Semi Condensed"', '700 96px "Barlow Semi Condensed"', '400 30px "B612"', '700 30px "B612"'].map(f => document.fonts.load(f)));
@@ -168,8 +174,9 @@ async function main() {
   const count = Object.keys(recs).length;
   // The title plate already says what the machines and stations are. The credits name where the programs come from.
   $('credits').replaceChildren(
-    el('p', `The ${count === 10 ? 'ten' : count} machines' programs are open source, from GitHub. Each card names its author and licence.`),
-    el('p', `Recorded one after another on the QNX virtual machine and played back in loops. Motion is animated. ${feed.recordedAt ? 'Conveyor 1 replays a separate recorded run of the controller.' : 'The controller runs Conveyor 1 live.'}`));
+    el('p', tr(`The ${count === 10 ? 'ten' : count} machines' programs are open source, from GitHub. Each card names its author and licence.`)),
+    el('p', `${tr('Recorded one after another on the QNX virtual machine and played back in loops. Motion is animated.')} ${tr(feed.recordedAt ? 'Conveyor 1 replays a separate recorded run of the controller.' : 'The controller runs Conveyor 1 live.')}`),
+    root.querySelector('.langs'));
   // On a tall screen the machine plates scroll above the credits, so they need its height.
   new ResizeObserver(([e]) => root.style.setProperty('--credits-h', `${Math.ceil(e.borderBoxSize[0].blockSize)}px`)).observe($('credits'));
 
@@ -242,7 +249,7 @@ async function main() {
     canvas.addEventListener('pointerleave', () => hover(null));
     canvas.addEventListener('click', e => { stopTour(); choose(pick(e)); });
     plates.addEventListener('focusin', loadCards);
-    if (matchMedia('(hover: none)').matches) $('plant-label').textContent = 'Tap a machine.';
+    if (matchMedia('(hover: none)').matches) $('plant-label').textContent = tr('Tap a machine.');
     root.querySelector('[data-open-line]').addEventListener('click', () => { stopTour(); cards?.clear(false); setView('line'); });
     plates.addEventListener('click', e => {
       const plate = e.target.closest('.mtag');
@@ -270,6 +277,9 @@ async function main() {
     node.style.transform = `translate(${p.x.toFixed(1)}px, ${(p.y - lead).toFixed(1)}px) translate(-50%, -100%)`;
     node.style.visibility = p.behind || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight ? 'hidden' : 'visible';
   };
+  // On a phone the French names are too wide to stand side by side, so the motor's hangs higher, and a wide name at
+  // the left edge moves in
+  const inside = (node, p) => (french ? { ...p, x: Math.max(p.x, Math.min(node.offsetWidth / 2 + 8, p.x + 60)) } : p);
   const partTags = [...document.querySelectorAll('#tags .tag')], LEAD = { arrival: 34, gate: 42, motor: 28 };
 
   let had = false, placePlates = true;
@@ -290,7 +300,7 @@ async function main() {
       placePlates = false;
       linkStations?.();
       for (const [key, node] of tags) {
-        if (!node.hasAttribute('data-station')) placeTag(node, scene.place(key), (key === 'controller' ? 48 : 22) * unit);
+        if (!node.hasAttribute('data-station')) placeTag(node, inside(node, scene.place(key)), (key === 'controller' ? 48 : 22) * unit);
       }
     }
     if (scene.settled && onArrival) {
@@ -300,7 +310,7 @@ async function main() {
       else choose(id);
     }
     cards?.update(t);
-    if (root.dataset.view === 'line') for (const node of partTags) placeTag(node, scene.place(node.dataset.part), LEAD[node.dataset.part] * unit);
+    if (root.dataset.view === 'line') for (const node of partTags) placeTag(node, inside(node, scene.place(node.dataset.part)), (french && root.dataset.layout === 'tall' && node.dataset.part === 'motor' ? 96 : LEAD[node.dataset.part]) * unit);
     root.dataset.clean = !moved && scene.light.clean ? '1' : '0';
   }
   // Film captions: one line at a time, and a note when the picture plays slower than recorded

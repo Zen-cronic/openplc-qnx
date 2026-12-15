@@ -167,3 +167,7 @@
 #card header .verdict { grid-column: 1 / -1; margin-top: calc(10 * var(--u)); font: 400 max(var(--min-text), 25 * var(--u))/1.35 var(--f-text); color: var(--ink); }
 #card .watch { padding: calc(14 * var(--u)) calc(16 * var(--u)); margin-top: calc(6 * var(--u)); border: 1px solid var(--rule-strong); font-size: max(var(--min-text), 24 * var(--u)); }
 #overview .overview-line { padding-top: calc(18 * var(--u)); font-size: max(var(--min-text), 26 * var(--u)); max-width: calc(1200 * var(--u)); }
+
+/* French runs longer: the Close button keeps its word whole, and a count keeps its figures on one line */
+:lang(fr) :is(#overview header, .file-bar) .control { flex: none; }
+#plant3d:lang(fr):not([data-layout="tall"]) #overview .count { padding-inline: calc(12 * var(--u)); }

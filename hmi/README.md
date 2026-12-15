@@ -28,6 +28,7 @@ Options work in the query string (`?scan=ontime`) or the hash (`#scan=ontime`). 
 | `?hold=1` | After the restart, wait for the Start button instead of pressing it after 3 s. |
 | `?scan=number` or `?scan=ontime` | Scan panel shows the scan period and last scan time, or only "On time". The default is `scanDisplay` in `config.js`. |
 | `?layout=full`, `compact` or `stacked` | Force a layout. By default the page picks one from the window size: `compact` below 1280 px wide in landscape (the half-width layout at 960×540), `stacked` on narrow portrait screens. |
+| `?lang=fr` | Show the page in Canadian French (fr-CA). Works on this screen and on the floor view (`shopfloor.html`). |
 | `?theme=cabinet`, `dark` or `print` | Colour theme. `cabinet` is the default. |
 | `?plant=sim`, `bench` or `pi` | Replay only: which "simulated" label to show (default `sim`). Live, the label follows `plant` in `GET /api/config`. |
 
@@ -64,6 +65,7 @@ Example: `await page.waitForSelector('#screen[data-state="safe-state"]')`.
 ## Files
 
 - `index.html`, `styles.css`, `app.js`: the page.
+- `i18n.js`: the French words (see [French](#french)).
 - `config.js`: line geometry, replaced by `GET /api/config` in live mode (gate, window, box, belt, infeed and box start), program display names, scan panel mode.
 - `mock.js`: the simulated run, same payload as `/api/state`. `?example=running|terminated|waiting|all` holds the payloads recorded on the VM (`examples/`).
 - `plant3d.html`, `plant3d.css`, `plant3d.js`: the 3D plant view, a second page beside this screen (contract and options: [CONTRACT.md](./CONTRACT.md), "3D plant view"). Every moving part follows the line state. Open `/plant3d.html` on the controller, or on localhost for the scripted run. `plant3d-feed.js` picks the state to show, `plant3d-scene.js` moves the parts, `plant3d-machine.js` holds the models (built in code, sized from `/api/config`) and `plant3d-light.js` draws light and shadow.
@@ -71,6 +73,12 @@ Example: `await page.waitForSelector('#screen[data-state="safe-state"]')`.
 - `vendor/three/`: three.js 0.187.0 for the 3D view (MIT; version and hashes in `vendor/three/SOURCE.md`).
 - `examples/`: `/api/state` and `/api/config` recorded on the QEMU VM (line running, runtime terminated, waiting for Start).
 - `fonts/`: Barlow Semi Condensed (headings and state words) and B612 (text and numbers), both under the SIL Open Font License (licence files alongside).
+
+## French
+
+`i18n.js` holds the French words, keyed by the English string, plus patterns for lines with numbers. The other scripts keep their English strings and call `tr()` only where a text reaches the screen, after every comparison, so the event log lines from the controller are translated for display only. A line with no entry stays in English. The status bar has the language switch, which keeps the other options. After adding or rewording a text, add its French to `i18n.js`.
+
+The floor view's cards read `recordings/floor-cards.fr.json` in French. On the site, the French floor view is `/fr/floor/`, written by `scripts/site-floor.sh` from `shopfloor.html` and `i18n.js`.
 
 ## Start and the controller
 

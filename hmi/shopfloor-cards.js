@@ -1,4 +1,7 @@
 // Loaded by the standalone floor on demand. The replay and the scene own the clock.
+import './i18n.js';
+const { tr, href, on: french } = globalThis.HMI_I18N;
+
 const RATE_WORDS = { 0.5: 'half', 0.25: 'a quarter of', 0.2: 'a fifth of' };
 const el = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
 const button = (text, cls) => Object.assign(el('button', text, cls), { type: 'button' });
@@ -9,7 +12,7 @@ const link = (text, href, cls) => Object.assign(el('a', text, cls), { href });
 // is playing.
 const SVG = 'http://www.w3.org/2000/svg';
 function trendChart(replay, rows, W) {
-  const LABEL = 190, BIT = 26, NUM = 64, GAP = 8, x = i => LABEL + (W - LABEL) * i / replay.scans;
+  const LABEL = french ? 230 : 190, BIT = 26, NUM = 64, GAP = 8, x = i => LABEL + (W - LABEL) * i / replay.scans;
   const svg = document.createElementNS(SVG, 'svg'), node = (tag, attrs, parent = svg) => { const n = document.createElementNS(SVG, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent.append(n); return n; };
   let y = 4;
   for (const [label, name, kind, range] of rows) {
@@ -20,16 +23,16 @@ function trendChart(replay, rows, W) {
     pts.push(`H${W}`);
     node('line', { x1: LABEL, x2: W, y1: y + h - 4, y2: y + h - 4, class: 'base' });
     node('path', { d: pts.join(''), class: 'trace' });
-    const t = node('text', { x: 0, y: y + h / 2 + 7 }); t.textContent = label;
+    const t = node('text', { x: 0, y: y + h / 2 + 7 }); t.textContent = tr(label);
     if (kind === 'num') { const a = node('text', { x: LABEL - 8, y: y + 14, class: 'scale' }); a.textContent = off ? `${hi}+` : String(hi); const b = node('text', { x: LABEL - 8, y: y + h - 4, class: 'scale' }); b.textContent = String(lo); }
     y += h + GAP;
   }
   const secs = replay.span_ms / 1000, axis = node('text', { x: W, y: y + 18, class: 'axis' });
-  axis.textContent = `${secs < 10 ? secs.toFixed(1) : Math.round(secs)} s recorded`;
-  const a0 = node('text', { x: W < 375 ? 0 : LABEL, y: y + 18, class: 'axis start' }); a0.textContent = '0 s';
+  axis.textContent = tr(`${secs < 10 ? secs.toFixed(1) : Math.round(secs)} s recorded`);
+  const a0 = node('text', { x: W < 375 ? 0 : LABEL, y: y + 18, class: 'axis start' }); a0.textContent = tr('0 s');
   const cursor = node('line', { x1: 0, x2: 0, y1: 0, y2: y, class: 'cursor' });
   svg.setAttribute('viewBox', `0 0 ${W} ${y + 26}`); svg.setAttribute('class', 'trend'); svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `Outputs over the ${secs.toFixed(1)} s recording: ${rows.map(r => r[0]).join(', ')}`);
+  svg.setAttribute('aria-label', tr(`Outputs over the ${secs.toFixed(1)} s recording: ${rows.map(r => tr(r[0])).join(', ')}`));
   svg.at = scan => cursor.setAttribute('transform', `translate(${x(scan).toFixed(1)} 0)`);
   return svg;
 }
@@ -37,21 +40,21 @@ function trendChart(replay, rows, W) {
 // How a replay plays: its loop, and its speed when slower than real
 function playLine(r) {
   const loop = r.loop_ms / 1000, l = `${loop < 10 ? loop.toFixed(1) : Math.round(loop)} s`;
-  return r.rate === 1 ? `Plays in a loop of ${l}.` : `Plays at ${RATE_WORDS[r.rate] ?? `${r.rate} times`} real speed, in a loop of ${l}.`;
+  return tr(r.rate === 1 ? `Plays in a loop of ${l}.` : `Plays at ${RATE_WORDS[r.rate] ?? `${r.rate} times`} real speed, in a loop of ${l}.`);
 }
 
 function machineItem(machine, item, shared) {
   const { replay, name, drawn, trend } = machine;
   const { program, author, licence } = replay.doc;
-  const floor = [`Outputs recorded on QNX in a separate run from Conveyor 1. ${playLine(replay)}`];
-  if (drawn) floor.push(drawn);
-  if (trend) floor.push('The machine stands still. Its lamps show the outputs.');
+  const floor = [`${tr('Outputs recorded on QNX in a separate run from Conveyor 1.')} ${playLine(replay)}`];
+  if (drawn) floor.push(tr(drawn));
+  if (trend) floor.push(tr('The machine stands still. Its lamps show the outputs.'));
   return {
-    name, kind: item.kind, verdict: shared.verdict, records: shared.records, action: shared.action, machine,
+    name: tr(name), kind: item.kind, verdict: shared.verdict, records: shared.records, action: shared.action, machine,
     rows: [
-      { category: 'Program', result: `"${program}" by ${author}, ${licence} licence` },
+      { category: tr('Program'), result: tr(`"${program}" by ${author}, ${licence} licence`) },
       { category: shared.check_category, result: item.check, status: shared.check_status, date: shared.check_date },
-      { category: 'On this floor', result: floor.join(' ') },
+      { category: tr('On this floor'), result: floor.join(' ') },
     ],
   };
 }
@@ -80,7 +83,7 @@ function outputs(machine, parent) {
     const rows = machine.values(replay.atScan(scan)), key = JSON.stringify(rows);
     if (key !== previousValues) {
       previousValues = key;
-      values.replaceChildren(...rows.flatMap(([label, value]) => [el('dt', label), el('dd', value)]));
+      values.replaceChildren(...rows.flatMap(([label, value]) => [el('dt', tr(label)), el('dd', tr(value, label))]));
     }
     chart?.at(scan);
   }
@@ -94,7 +97,7 @@ function tagFor(row, pills) {
 }
 
 function overviewContent(dialog, data, items, choose) {
-  const bar = el('header'), heading = el('h2', 'All machines and stations');
+  const bar = el('header'), heading = el('h2', tr('All machines and stations'));
   heading.id = 'overview-h';
   bar.append(heading, closeButton(dialog));
   const counts = el('div', '', 'counts');
@@ -103,7 +106,7 @@ function overviewContent(dialog, data, items, choose) {
     const figure = button('', 'count');
     figure.dataset.item = count.item;
     const value = el('b');
-    for (const part of count.value.split(/(\d[\d,.]*)/)) value.append(/^\d/.test(part) ? el('span', part) : part);
+    for (const part of count.value.split(/(\d+(?:[,.\u00a0\u202f]\d+)*)/)) value.append(/^\d/.test(part) ? el('span', part) : part);
     figure.append(value, el('span', count.label), tagFor(count, data.pills));
     counts.append(figure);
   }
@@ -137,7 +140,7 @@ function overviewContent(dialog, data, items, choose) {
 }
 
 function closeButton(dialog) {
-  const close = button('Close', 'control');
+  const close = button(tr('Close'), 'control');
   close.addEventListener('click', () => dialog.close());
   return close;
 }
@@ -152,9 +155,9 @@ function tick() {
 }
 
 function recordContent(dialog, record, repo) {
-  const href = repo + record.file;
+  const source = repo + record.file;
   const bar = el('div', '', 'file-bar');
-  bar.append(el('span', record.file.split('/').at(-1)), link('Open on GitHub', href, 'control'), closeButton(dialog));
+  bar.append(el('span', record.file.split('/').at(-1)), link(tr('Open on GitHub'), source, 'control'), closeButton(dialog));
   const sheet = el('article', '', 'paper'), header = el('header');
   const heading = el('h2', record.title);
   heading.id = 'record-h';
@@ -182,20 +185,20 @@ function recordContent(dialog, record, repo) {
     }
     sheet.append(title, table);
   }
-  const findings = el('div', '', 'findings'), source = el('p', 'Source: ', 'source-file');
+  const findings = el('div', '', 'findings'), from = el('p', tr('Source: '), 'source-file');
   findings.append(...record.findings.map(text => el('p', text)));
-  source.append(link(record.file, href));
-  sheet.append(el('h3', 'Findings'), findings, source);
+  from.append(link(record.file, source));
+  sheet.append(el('h3', tr('Findings')), findings, from);
   dialog.replaceChildren(bar, sheet);
 }
 
 function actionFor(item, data) {
   if (item.action === 'github') {
-    return link('Open the record on GitHub', data.repo + data.records[item.records[0]].file, 'control primary');
+    return link(tr('Open the record on GitHub'), data.repo + data.records[item.records[0]].file, 'control primary');
   }
   return location.pathname.endsWith('/floor/')
-    ? link('Open the termination demo', '../#line', 'control primary')
-    : link('Open the operator screen', './', 'control primary');
+    ? link(tr('Open the termination demo'), '../#line', 'control primary')
+    : link(tr('Open the operator screen'), href('./'), 'control primary');
 }
 
 // Project the anchor while the camera moves. Changes to the card's height can
@@ -238,12 +241,18 @@ function styles() {
   });
 }
 
+// The French copy has the same structure and keys. Without it, the cards stay in English.
+async function cardData() {
+  for (const file of french ? ['floor-cards.fr.json', 'floor-cards.json'] : ['floor-cards.json']) {
+    const res = await fetch(new URL(`./recordings/${file}`, import.meta.url));
+    if (res.ok) return res.json();
+  }
+  throw new Error('Missing floor card data');
+}
+
 export async function createCards({ root, scene, tags, setView, stopTour, time, mark }) {
   const [data] = await Promise.all([
-    fetch(new URL('./recordings/floor-cards.json', import.meta.url)).then(res => {
-      if (!res.ok) throw new Error('Missing floor card data');
-      return res.json();
-    }),
+    cardData(),
     styles(),
   ]);
   const items = new Map();
@@ -264,18 +273,18 @@ export async function createCards({ root, scene, tags, setView, stopTour, time, 
   const all = root.querySelector('[data-overview]');
   card.hidden = true;
   const marker = selectionMarker(root, scene, card);
-  const heading = el('h2'), close = button('Close', 'control'), closer = button('', 'control');
+  const heading = el('h2'), close = button(tr('Close'), 'control'), closer = button('', 'control');
   heading.id = 'card-name'; heading.tabIndex = -1;
   close.id = 'card-close'; closer.id = 'card-view';
   let selected = null, refresh, moving = false, watch = null;
   const word = id => root.ownerDocument.getElementById(id)?.textContent.trim() || '';
   function watchLine() {
     if (!watch) return;
-    const text = `Conveyor 1 now: ${[word('status-word'), word('status-line')].filter(Boolean).map(t => /[.!?]$/.test(t) ? t : `${t}.`).join(' ')}`;
+    const text = `${tr('Conveyor 1 now:')} ${[word('status-word'), word('status-line')].filter(Boolean).map(t => /[.!?]$/.test(t) ? t : `${t}.`).join(' ')}`;
     if (watch.textContent !== text) watch.textContent = text;
   }
   new ResizeObserver(() => refresh?.resize()).observe(card);
-  const viewLabel = () => { closer.textContent = scene.view === selected ? 'Whole floor' : 'Zoom in'; };
+  const viewLabel = () => { closer.textContent = tr(scene.view === selected ? 'Whole floor' : 'Zoom in'); };
   closer.addEventListener('click', () => setView(scene.view === selected ? 'floor' : selected));
   close.addEventListener('click', () => clear());
   card.addEventListener('click', stopTour);
@@ -321,7 +330,7 @@ export async function createCards({ root, scene, tags, setView, stopTour, time, 
       const date = entry.fields.find(([label]) => label === 'Date')[1].split(',')[0];
       doc.dataset.record = key;
       doc.setAttribute('aria-haspopup', 'dialog');
-      doc.append(el('b', entry.title + ' record'), el('span', 'Text file, ' + date));
+      doc.append(el('b', tr(`${entry.title} record`)), el('span', tr(`Text file, ${date}`)));
       doc.addEventListener('click', () => openRecord(key, doc));
       body.append(doc);
     }

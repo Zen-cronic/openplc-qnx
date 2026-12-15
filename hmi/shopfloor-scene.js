@@ -13,6 +13,7 @@ import { makeKit, block, rod, turned, cable, QUARTER } from './shopfloor-kit.js'
 import { finishes } from './plant3d-palette.js';
 import { sortingLine, packagingLine, rollUpDoor, crossingLight, pumpPair, warningBelt, tankUnit, inspectionUnit, centrifugeUnit, liftPanel, recordStations } from './shopfloor-machines.js';
 
+const { tr } = globalThis.HMI_I18N;
 export const LINE_SCALE = 6;
 const FRAME_W = 1920, FRAME_H = 1080, FOV = 20, MAX_PIXELS = FRAME_W * FRAME_H, CAMERA_MS = 1000;
 const ROOM_X1 = 9800, ROOM = { x0: -13000, x1: ROOM_X1, z0: -8200, z1: 5600, wall: 4600 };
@@ -168,16 +169,16 @@ export function createFloorScene(canvas, cfg, T, { samples, reduced, film, repla
   const screenMap = new THREE.CanvasTexture(screenCanvas); screenMap.colorSpace = THREE.SRGBColorSpace;
   { const s = new THREE.Mesh(new THREE.PlaneGeometry(360, 211), new THREE.MeshBasicMaterial({ map: screenMap, toneMapped: false })); s.position.set(300, 1500, 263.5); cab.add(s); kit.put(block(400, 250, 16, 6), M.dark, 300, 1500, 254); kit.flush(cab); }
   const cabRun = kit.lamp(cab, T.lamp, 200, 1180, 252, { r: 34 }), cabSafe = kit.lamp(cab, T.alarm, 400, 1180, 252, { r: 34 });
-  kit.print(cab, 'Outputs live', 200, 46, 200, 1090, 256); kit.print(cab, 'Outputs safe', 200, 46, 400, 1090, 256);
+  kit.print(cab, tr('Outputs live'), 200, 46, 200, 1090, 256); kit.print(cab, tr('Outputs safe', 'state'), 200, 46, 400, 1090, 256);
   let screenKey = '';
   const drawScreen = (doc) => {
     const running = doc.plc.state === 'RUNNING', k = `${doc.plc.state}${doc.plc.program}${doc.supervisor.state}`;
     if (k === screenKey) return false; screenKey = k;
     const g = screenCanvas.getContext('2d'); g.fillStyle = T.ink; g.fillRect(0, 0, 512, 300);
-    g.fillStyle = T.onBand; g.font = '600 46px "Barlow Semi Condensed"'; g.fillText('OpenPLC runtime', 32, 70);
+    g.fillStyle = T.onBand; g.font = '600 46px "Barlow Semi Condensed"'; g.fillText(tr('OpenPLC runtime'), 32, 70);
     g.font = '400 36px "B612"'; g.fillStyle = T.page;
-    g.fillText({ RUNNING: 'Runtime running', TRANSITIONING: 'Runtime starting' }[doc.plc.state] ?? 'Runtime stopped', 32, 150); g.fillText(running && doc.plc.program ? doc.plc.program : 'No program', 32, 205);
-    g.fillText(doc.supervisor.state === 'SAFE_STATE' ? 'Outputs held safe' : 'Outputs live', 32, 260);
+    g.fillText(tr({ RUNNING: 'Runtime running', TRANSITIONING: 'Runtime starting' }[doc.plc.state] ?? 'Runtime stopped'), 32, 150); g.fillText(running && doc.plc.program ? doc.plc.program : tr('No program'), 32, 205);
+    g.fillText(tr(doc.supervisor.state === 'SAFE_STATE' ? 'Outputs held safe' : 'Outputs live'), 32, 260);
     screenMap.needsUpdate = true; return true;
   };
 

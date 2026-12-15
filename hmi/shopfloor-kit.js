@@ -9,6 +9,11 @@ import { textTexture } from './plant3d-machine.js';
 import { makeMaterials, finishes } from './plant3d-palette.js';
 
 export const QUARTER = Math.PI / 2;
+
+// How wide a printed word is, in millimetres, for letters on a plate h high
+let ruler;
+const printWidth = (text, h) => { ruler ??= document.createElement('canvas').getContext('2d'); ruler.font = `600 ${h * 0.82}px "Barlow Semi Condensed"`; return ruler.measureText(text).width + h * 0.3; };
+
 export const block = (x, y, z, r = 4, seg = 1) => new RoundedBoxGeometry(x, y, z, seg, Math.min(r, x / 2.01, y / 2.01, z / 2.01));
 export const rod = (r, h, n = 24) => new THREE.CylinderGeometry(r, r, h, n);
 export const hex = (r, h) => new THREE.CylinderGeometry(r * 0.94, r, h, 6).toNonIndexed();
@@ -59,6 +64,8 @@ export function makeKit(std, T) {
 
   // Printed words on a face, in the label face. Faces +z unless turned.
   const print = (parent, text, w, h, x, y, z, ry = 0, ink = T.ink) => {
+    // A word longer than its plate gets a wider plate, at the same letter height
+    if (globalThis.HMI_I18N.on) w = Math.max(w, printWidth(text, h));
     const map = textTexture(Math.round(w * 1.2), Math.round(h * 1.2), (g, cw, ch) => { g.fillStyle = ink; g.font = `600 ${ch * 0.82}px "Barlow Semi Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, cw / 2, ch * 0.55); });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; parent.add(m); return m;

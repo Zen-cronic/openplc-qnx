@@ -9,6 +9,10 @@ import * as THREE from 'three';
 import { textTexture } from './plant3d-machine.js';
 import { block, rod, lathe, turned, cable, QUARTER } from './shopfloor-kit.js';
 
+// Printed and drawn words go through tr(). Names, labels and values stay in English here: shopfloor.js and
+// shopfloor-cards.js translate them where they are shown.
+const { tr, num, on: french } = globalThis.HMI_I18N;
+
 const sub = (parent, x, z, ry = 0) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; parent.add(g); return g; };
 const on = v => v ? 'On' : 'Off';
 
@@ -59,10 +63,10 @@ function operatorDesk(kit, T, G, record, texture, cab) {
   const map = texture(960, 640, (g, w, h) => {
     g.fillStyle = T.ink; g.fillRect(0, 0, w, h);
     g.fillStyle = T.band; g.fillRect(0, 0, w, 100); g.fillRect(0, 540, w, 100);
-    g.textBaseline = 'middle'; g.fillStyle = T.onBand; g.font = display(60); g.fillText(title, 38, 50, w - 76);
+    g.textBaseline = 'middle'; g.fillStyle = T.onBand; g.font = display(60); g.fillText(tr(title), 38, 50, w - 76);
     g.font = text(51);
-    signals.forEach(([, label], i) => g.fillText(label, 126, row(i)));
-    g.font = text(48, 700); g.fillText(footer, 38, 590, w - 76);
+    signals.forEach(([, label], i) => g.fillText(tr(label), 126, row(i)));
+    g.font = text(48, 700); g.fillText(tr(footer), 38, 590, w - 76);
   });
   const screen = face(G, map, 900, 600, 1410, -105);
   // Resolve the sparse changes once. Seeking or stepping past a loop boundary uses the same clock as the machines.
@@ -112,25 +116,25 @@ function accessBoard(kit, T, G, record, texture) {
   const map = texture(1320, 930, (g, w, h) => {
     g.fillStyle = T.panel; g.fillRect(0, 0, w, h);
     g.fillStyle = T.band; g.fillRect(0, 0, w, 106);
-    g.textBaseline = 'middle'; g.fillStyle = T.onBand; g.font = display(72); g.fillText(record.name, 36, 52, w - 72);
+    g.textBaseline = 'middle'; g.fillStyle = T.onBand; g.font = display(72); g.fillText(tr(record.name), 36, 52, w - 72);
     record.processes.forEach(([process, role, user], i) => {
       const y = 156 + i * 92;
       g.fillStyle = T.page; g.fillRect(36, y + 44, w - 72, 3);
       g.fillStyle = T.ink; g.font = text(48, 700); g.fillText(process, 36, y, 286);
-      g.font = text(48); g.fillText(role, 350, y, 456); g.fillText(user, 850, y, 434);
+      g.font = text(48); g.fillText(tr(role, 'role'), 350, y, 456); g.fillText(user, 850, y, 434);
     });
     g.fillStyle = T.page; g.fillRect(0, 476, w, 96);
-    g.fillStyle = T.ink; g.font = text(50, 700); g.fillText(record.checks, 36, 524, w - 72);
+    g.fillStyle = T.ink; g.font = text(50, 700); g.fillText(tr(record.checks), 36, 524, w - 72);
     const heading = record.lines.join(' ').match(/\brefused\b/i)?.[0];
     g.font = display(60);
-    if (heading) g.fillText(heading[0].toUpperCase() + heading.slice(1), 36, 625);
+    if (heading) g.fillText(tr(heading[0].toUpperCase() + heading.slice(1)), 36, 625);
     g.font = text(48);
     record.refused.forEach((item, i) => {
       const x = 56 + (i % 2) * 624, y = 704 + Math.floor(i / 2) * 82;
       g.strokeStyle = T.alarm; g.lineWidth = 9; g.beginPath();
       g.moveTo(x - 14, y - 14); g.lineTo(x + 14, y + 14);
       g.moveTo(x - 14, y + 14); g.lineTo(x + 14, y - 14); g.stroke();
-      g.fillText(item, x + 46, y, 550);
+      g.fillText(tr(item), x + 46, y, 550);
     });
   });
   return board(kit, G, map, 1320, 930, 1370);
@@ -168,12 +172,12 @@ function chartRecorder(kit, T, G, { events, unit }, texture) {
       const tx = i < 2 ? 64 : last ? w - 64 : x;
       g.textAlign = i < 2 ? 'left' : last ? 'right' : 'center';
       g.strokeStyle = T.info; g.lineWidth = 7; stroke(x, axis - side * 12, x, axis + side * 68);
-      g.fillStyle = T.info; g.font = display(76); g.fillText(`${time.toLocaleString('en-US')} ${unit}`, tx, axis + side * 128);
+      g.fillStyle = T.info; g.font = display(76); g.fillText(`${num(time.toLocaleString('en-US'))} ${unit}`, tx, axis + side * 128);
       g.fillStyle = T.ink; g.font = text(50);
       const lx = toRight ? x + 90 : toLeft ? x - 90 : tx;
       if (toRight) g.textAlign = 'right'; else if (toLeft) g.textAlign = 'left';
-      const lines = [''], max = i < 2 ? 476 : 344;
-      for (const word of label.split(' ')) {
+      const lines = [''], max = i < 2 ? 476 : french ? 390 : 344;
+      for (const word of tr(label).split(' ')) {
         const next = `${lines.at(-1)} ${word}`.trim();
         if (g.measureText(next).width > max) lines.push(word);
         else lines[lines.length - 1] = next;
@@ -188,14 +192,14 @@ function productionBoard(kit, T, G, record, texture) {
   const map = texture(1400, 1000, (g, w, h) => {
     g.fillStyle = T.panel; g.fillRect(0, 0, w, h);
     g.fillStyle = T.band; g.fillRect(0, 0, w, 126); g.fillRect(0, 774, w, 226);
-    g.textBaseline = 'middle'; g.fillStyle = T.onBand; g.font = display(84); g.fillText(record.name, 42, 62, w - 84);
-    g.font = text(56, 700); g.fillText(record.status, 42, 842, w - 84);
-    g.font = text(52); g.fillText(record.at, 42, 938, w - 84);
+    g.textBaseline = 'middle'; g.fillStyle = T.onBand; g.font = display(84); g.fillText(tr(record.name), 42, 62, w - 84);
+    g.font = text(56, 700); g.fillText(tr(record.status), 42, 842, w - 84);
+    g.font = text(52); g.fillText(tr(record.at), 42, 938, w - 84);
     record.values.forEach(([label, value], i) => {
       const y = 207 + 162 * i;
       if (i) { g.fillStyle = T.page; g.fillRect(42, y - 82, w - 84, 4); }
-      g.fillStyle = T.ink; g.textAlign = 'left'; g.font = text(54); g.fillText(label, 42, y, 524);
-      g.textAlign = 'right'; g.font = display(110); g.fillText(value, w - 42, y, 766);
+      g.fillStyle = T.ink; g.textAlign = 'left'; g.font = text(54); g.fillText(tr(label), 42, y, french ? 760 : 524);
+      g.textAlign = 'right'; g.font = display(110); g.fillText(tr(value), w - 42, y, 766);
     });
   });
   return board(kit, G, map, 1400, 1000, 1350, true);
@@ -234,7 +238,7 @@ export function sortingLine(kit, T, G) {
   put(block(560, 24, 480, 4), M.sheet, PX, 340, BZ);
   for (const s of [-1, 1]) { put(block(24, 380, 480, 4), M.sheet, PX + s * 268, 520, BZ); put(block(560, 380, 24, 4), M.sheet, PX, 520, BZ + s * 228); }
   for (const dx of [-240, 240]) for (const dz of [-200, 200]) { put(block(40, 300, 40, 4), M.frame, PX + dx, 180, BZ + dz); kit.foot(PX + dx, BZ + dz, 40); }
-  kit.print(G, 'Rejects', 300, 70, PX, 560, BZ + 242);
+  kit.print(G, tr('Rejects'), 300, 70, PX, 560, BZ + 242);
   // Start, Stop and emergency stop, and the fault lamp, on a post at the infeed
   const st = station(-520, 560, { w: 360 });
   const start = button(G, T.lamp, ...st.at(-110, -40)), stop = button(G, T.band, ...st.at(-10, -40));
@@ -331,10 +335,10 @@ export function rollUpDoor(kit, T, G, replay) {
   const PX = W / 2 + 1050;
   put(block(560, 900, 140, 14, 3), M.cabinet, PX, 1500, 70);
   const lamps = [['open_lamp', 'Open'], ['shut_lamp', 'Shut'], ['ajar_lamp', 'Ajar']].map(([n, word], i) => {
-    kit.print(G, word, 150, 50, PX - 170 + i * 170, 1690, 142); return [lamp(G, T.lamp, PX - 170 + i * 170, 1800, 140, { r: 34 }), n];
+    kit.print(G, tr(word, 'door lamp'), 150, 50, PX - 170 + i * 170, 1690, 142); return [lamp(G, T.lamp, PX - 170 + i * 170, 1800, 140, { r: 34 }), n];
   });
   const buttons = [['open_pb', 'Open', T.lamp], ['close_pb', 'Close', T.lamp], ['stob_pb', 'Stop', T.band]].map(([n, word, c], i) => {
-    kit.print(G, word, 150, 50, PX - 170 + i * 170, 1290, 142); return [button(G, c, PX - 170 + i * 170, 1400, 140, { r: 30 }), n];
+    kit.print(G, tr(word, 'door button'), 150, 50, PX - 170 + i * 170, 1290, 142); return [button(G, c, PX - 170 + i * 170, 1400, 140, { r: 30 }), n];
   });
   flush(G);
   let shown = -1;
@@ -397,7 +401,7 @@ export function pumpPair(kit, T, G) {
   const run1 = lamp(G, T.lamp, ...st.at(-90, 60), { r: 26 }), run2 = lamp(G, T.lamp, ...st.at(70, 60), { r: 26 });
   const start = button(G, T.band, ...st.at(-10, -50));
   flush(G);
-  kit.print(G, 'Motor 1', 130, 44, ...st.at(-90, 115).slice(0, 2), 700 + 70); kit.print(G, 'Motor 2', 130, 44, -1250 + 70, 1150 + 115, 770);
+  kit.print(G, tr('Motor 1'), 130, 44, ...st.at(-90, 115).slice(0, 2), 700 + 70); kit.print(G, tr('Motor 2'), 130, 44, -1250 + 70, 1150 + 115, 770);
   let spin = [0, 0];
   return {
     name: 'Pump pair', program: 'startup', drawn: 'Coupling speed is animated. The program only switches each motor on and off.',
@@ -455,7 +459,7 @@ export function tankUnit(kit, T, G) {
   put(block(500, 600, 140, 12, 3), M.cabinet, -900, 1400, 400); put(rod(30, 1100, 12), M.frame, -900, 550, 400);
   const pump = lamp(G, T.lamp, -900, 1480, 470, { r: 34 });
   flush(G);
-  kit.print(G, 'Pump', 200, 50, -900, 1360, 472);
+  kit.print(G, tr('Pump'), 200, 50, -900, 1360, 472);
   return {
     name: 'Tank', program: 'tank', trend: [['Pump', 'pump_out', 'bit'], ['Level, raw value', 'level_hmi', 'num', [0, 200]]],
     anchor: new THREE.Vector3(0, 3200, 0), look: { x: 0, z: 300, d: 8000, y: 1400 },
@@ -476,7 +480,7 @@ export function inspectionUnit(kit, T, G) {
   put(rod(30, 1400, 12), M.frame, 900, 700, 0); put(block(150, 340, 150, 12, 3), M.dark, 900, 1500, 0);
   const pass = lamp(G, T.lamp, 900, 1580, 75, { r: 44 }), fail = lamp(G, T.alarm, 900, 1420, 75, { r: 44 });
   flush(G);
-  kit.print(G, 'Pass', 140, 46, 1090, 1580, 76); kit.print(G, 'Fail', 140, 46, 1090, 1420, 76);
+  kit.print(G, tr('Pass'), 140, 46, 1090, 1580, 76); kit.print(G, tr('Fail'), 140, 46, 1090, 1420, 76);
   return {
     name: 'Inspection station', program: 'inspection', trend: [['Pass lamp', 'green_out', 'bit'], ['Fail lamp', 'red_out', 'bit']],
     anchor: new THREE.Vector3(0, 2300, 0), look: { x: 600, z: 300, d: 6200, y: 1300 },
@@ -494,7 +498,7 @@ export function centrifugeUnit(kit, T, G) {
   put(block(420, 360, 60, 10, 3), M.dark, 0, 480, 760);
   const status = lamp(G, T.lamp, -100, 520, 790, { r: 32 });
   flush(G);
-  kit.print(G, 'Status', 160, 46, 100, 520, 792);
+  kit.print(G, tr('Status'), 160, 46, 100, 520, 792);
   return {
     name: 'Centrifuge', program: 'centrifuge', trend: [['Status lamp', 'bCentrifugeStatus', 'bit'], ['Setpoint (test)', 'iSetpoint', 'num', [0, 2000]]],
     anchor: new THREE.Vector3(0, 1700, 0), look: { x: 0, z: 400, d: 7500, y: 800 },
@@ -520,8 +524,8 @@ export function liftPanel(kit, T, G) {
   const floors = [1, 2, 3].map((n, i) => lamp(G, T.info, PX + 20, 1750 - i * 160, 100, { r: 26 }));
   const moving = lamp(G, T.lamp, PX + 190, 1750, 100, { r: 26 }), fault = lamp(G, T.alarm, PX + 190, 1590, 100, { r: 26 }), off = lamp(G, T.alarm, PX + 190, 1430, 100, { r: 26 });
   flush(G);
-  kit.print(G, 'Call', 120, 44, PX - 170, 1900, 102); kit.print(G, 'Floor', 120, 44, PX + 20, 1900, 102);
-  kit.print(G, 'Moving', 140, 40, PX + 190, 1830, 102); kit.print(G, 'Fault', 140, 40, PX + 190, 1670, 102); kit.print(G, 'Disabled', 140, 40, PX + 190, 1510, 102);
+  kit.print(G, tr('Call'), 120, 44, PX - 170, 1900, 102); kit.print(G, tr('Floor'), 120, 44, PX + 20, 1900, 102);
+  kit.print(G, tr('Moving', 'panel'), 140, 40, PX + 190, 1830, 102); kit.print(G, tr('Fault'), 140, 40, PX + 190, 1670, 102); kit.print(G, tr('Disabled'), 140, 40, PX + 190, 1510, 102);
   return {
     name: 'Goods lift', program: 'elevator',
     trend: [['Call floor 1', 'CALL_FLOOR_1', 'bit'], ['Call floor 2', 'CALL_FLOOR_2', 'bit'], ['Call floor 3', 'CALL_FLOOR_3', 'bit'], ['Disabled', 'ELEVATOR_DISABLE', 'bit'], ['Moving', 'PUB_ELEVATOR_MOVING', 'bit'], ['Fault', 'PUB_ELEVATOR_FAULT', 'bit'], ['Floor shown', 'PUB_CURRENT_FLOOR', 'num', [0, 3]]],

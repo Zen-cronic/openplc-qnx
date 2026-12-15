@@ -192,3 +192,17 @@ html[data-palette="b2"] #plant3d.floor[data-embed][data-layout="tall"]:not([data
 @media (hover: none) { #floor-hint { display: none; } }
 #plant3d:not(.floor) :is(#floor-hint, .open-line) { display: none; }
 @media (prefers-reduced-motion: reduce) { #plant3d.floor .machine-tags .mtag { transition: none; } }
+
+/* The language switch, the last line of the credits */
+.langs { display: flex; gap: calc(22 * var(--u)); margin-top: calc(4 * var(--u)); }
+.langs a { color: inherit; padding-block: calc(6 * var(--u)); text-underline-offset: 0.15em; }
+.langs a[aria-current="true"] { font-weight: 700; text-decoration: none; }
+.langs a:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+#plant3d.floor[data-film] .langs { display: none; }
+#plant3d.floor[data-no3d] .credits { visibility: visible; }
+#plant3d.floor[data-layout="tall"] .langs a { min-height: 24px; }
+/* French words run longer: the rung's rule may take two lines, and the station names sit above the credits */
+:lang(fr) .rung p { white-space: normal; }
+#plant3d.floor:lang(fr):not([data-frame="hero"], [data-layout="tall"]) .station-tags { bottom: calc(266 * var(--u)); gap: calc(8 * var(--u)); left: calc(50% - 404 * var(--u)); }
+/* The French title plate is taller, so a name in use shows over it */
+.floor:lang(fr):not([data-frame="hero"]) .mtag:is([data-selected], [data-hover], :hover, :focus-visible) { z-index: 3; }
