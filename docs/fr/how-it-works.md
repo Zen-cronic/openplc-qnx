@@ -31,7 +31,7 @@ Au-delà de l'automobile, QNX dit viser la robotique, l'automatisation industrie
 
 Latcho exécute aussi les programmes d'autres personnes. Une suite de tests a exécuté sous QNX 10 projets OpenPLC publiés sur GitHub (7 en ladder et 3 en texte structuré, un langage d'automate textuel) : chaque sortie vérifiée était juste à chaque cycle, et le test a détecté les deux copies témoins contenant une faute injectée ([F23](../../FACTS.fr.md#le-portage), [docs/fr/third-party-programs.md](./third-party-programs.md)).
 
-Les pull requests et les tickets en amont sont listés dans le README, sous [Contributions en amont](../../README.fr.md#contributions-en-amont), et tous les détails sont dans [UPSTREAM.md](../../UPSTREAM.md).
+Les demandes de tirage (pull requests) et les tickets en amont sont listés dans le README, sous [Contributions en amont](../../README.fr.md#contributions-en-amont), et tous les détails sont dans [UPSTREAM.md](../../UPSTREAM.md).
 
 Le serveur web et la page de téléversement d'OpenPLC ne sont pas encore portés. À la place, on crée un programme dans l'OpenPLC Editor sur son ordinateur, on le compile pour QNX avec `qnx/build-program.sh`, puis on le charge dans la cible en marche avec `qnx/load-program.sh`. Ce script arrête l'ancien programme, le remplace par le nouveau et le redémarre dans le même processus `plc_main` ([F5](../../FACTS.fr.md#la-ligne), [F16](../../FACTS.fr.md#le-portage)). Les commandes START et STOP passent par `plcctl`. Les plugiciels Python d'OpenPLC, eux, fonctionnent : `MODBUS=1` active son serveur Modbus TCP ([F27](../../FACTS.fr.md#le-portage)). La liste complète de ce qui est simulé ou manquant se trouve sous [Limites connues](../../README.fr.md#limites-connues).
 
@@ -72,7 +72,7 @@ Le serveur web et la page de téléversement d'OpenPLC ne sont pas encore porté
 
 Dans l'adressage des automates, `%IX` est une entrée numérique, `%ID` est une entrée entière (utilisée ici pour le compte du codeur) et `%QX` est une sortie numérique. Les projets de l'éditeur se trouvent dans `editor-projects/`, et `programs/` contient la sortie compilée par le compilateur de l'éditeur. `editor-projects/ldgen.py` lit le délai de 1,5 s, les 3000 impulsions et l'impulsion de volet de 200 ms dans `config/line.conf`. Ainsi, une fois que `qnx/calibrate.sh` a mesuré un convoyeur, les échelons sont régénérés à partir des valeurs étalonnées.
 
-Ce dépôt est un portage, pas une copie : il épingle [OpenPLC Runtime v4](https://github.com/Autonomy-Logic/openplc-runtime) à `v4.4.0` (`4bae930`), le récupère à la compilation et applique cinq petits correctifs. [UPSTREAM.md](../../UPSTREAM.md) liste les versions épinglées, les correctifs et leurs pull requests et tickets ouverts en amont.
+Ce dépôt est un portage, pas une copie : il épingle [OpenPLC Runtime v4](https://github.com/Autonomy-Logic/openplc-runtime) à `v4.4.0` (`4bae930`), le récupère à la compilation et applique cinq petits correctifs. [UPSTREAM.md](../../UPSTREAM.md) liste les versions épinglées, les correctifs et leurs demandes de tirage et tickets ouverts en amont.
 
 ## Organisation du dépôt
 

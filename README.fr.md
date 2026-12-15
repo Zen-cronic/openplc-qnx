@@ -68,7 +68,7 @@ Latcho exécute aussi les programmes d'autres personnes : 10 projets OpenPLC su
 ## Les tests d'OpenPLC sous QNX
 
 - **Tests du projet OpenPLC (host tests) : 25 réussis sur 25** sur la cible QNX, compilés comme le font les scripts du projet en amont, après deux petits correctifs dont ces tests ont révélé le besoin ([F12](FACTS.fr.md#le-portage)).
-- **Tests Modbus : 69 réussis sur 73.** Les 4 échecs sont les 2 mêmes tests dans deux copies de la suite de tests du plugiciel, et ils échouent de la même façon sur la branche de développement d'OpenPLC ([pull request 227](https://github.com/Autonomy-Logic/openplc-runtime/pull/227), [F27, F27a](FACTS.fr.md#le-portage)).
+- **Tests Modbus : 69 réussis sur 73.** Les 4 échecs sont les 2 mêmes tests dans deux copies de la suite de tests du plugiciel, et ils échouent de la même façon sur la branche de développement d'OpenPLC ([demande de tirage 227](https://github.com/Autonomy-Logic/openplc-runtime/pull/227), [F27, F27a](FACTS.fr.md#le-portage)).
 - **Non exécutés :** les tests Unity/CMock exigent Ceedling, qui n'est ni dans l'arborescence du projet en amont ni sur la machine de compilation. Les autres suites Python ne s'appliquent pas, parce que le portage laisse de côté la pile Web d'OpenPLC. Les vérifications des scripts de compilation de l'hôte et la compilation avec sanitizers n'ont pas été exécutées non plus ([F12](FACTS.fr.md#le-portage), [journal](docs/evidence/upstream-tests.txt)).
 
 ## Ce que l'on voit
@@ -145,7 +145,7 @@ Voici les principales limites à connaître d'emblée. Tous les temps mesurés d
 
 ## Contributions en amont
 
-Envoyés en amont : 3 pull requests à OpenPLC ([288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [290](https://github.com/Autonomy-Logic/openplc-runtime/pull/290), [293](https://github.com/Autonomy-Logic/openplc-runtime/pull/293)), 2 tickets à OpenPLC ([286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) et 1 pull request pour une recette de compilation de QNX ports ([build-files 357](https://github.com/qnx-ports/build-files/pull/357)). Deux des pull requests, 290 et 293, répondent aux tickets 286 et 287, où le projet OpenPLC a invité à proposer des correctifs. Tous sont ouverts en date du 14 déc. 2026. Les cinq correctifs que ce portage applique à OpenPLC sont tous dans ces pull requests ([UPSTREAM.md](UPSTREAM.md), [F14](FACTS.fr.md#le-portage)).
+Envoyés en amont : 3 demandes de tirage (pull requests) à OpenPLC ([288](https://github.com/Autonomy-Logic/openplc-runtime/pull/288), [290](https://github.com/Autonomy-Logic/openplc-runtime/pull/290), [293](https://github.com/Autonomy-Logic/openplc-runtime/pull/293)), 2 tickets à OpenPLC ([286](https://github.com/Autonomy-Logic/openplc-runtime/issues/286), [287](https://github.com/Autonomy-Logic/openplc-runtime/issues/287)) et 1 demande de tirage pour une recette de compilation de QNX ports ([build-files 357](https://github.com/qnx-ports/build-files/pull/357)). Deux des demandes de tirage, 290 et 293, répondent aux tickets 286 et 287, où le projet OpenPLC a invité à proposer des correctifs. Tous sont ouverts en date du 14 déc. 2026. Les cinq correctifs que ce portage applique à OpenPLC sont tous dans ces demandes de tirage ([UPSTREAM.md](UPSTREAM.md), [F14](FACTS.fr.md#le-portage)).
 
 ## Licence
 
