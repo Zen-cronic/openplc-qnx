@@ -1,6 +1,6 @@
 [English version](README.md)
 
-# Latcho
+# Latcho, le runtime OpenPLC sous QNX 8.0
 
 Un logiciel d'usine qui plante ne doit pas laisser un convoyeur en marche. Sous QNX 8.0, le runtime libre OpenPLC respecte son temps de cycle sous charge et, s'il plante, un gestionnaire de ressources QNX arrête le convoyeur.
 

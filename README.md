@@ -1,6 +1,6 @@
 [Version française](README.fr.md)
 
-# Latcho
+# Latcho, the OpenPLC runtime on QNX 8.0
 
 Crashed factory software shouldn't keep a belt running. On QNX 8.0, the open-source OpenPLC runtime stays on time under load, and if it crashes, a QNX resource manager stops the belt.
 
