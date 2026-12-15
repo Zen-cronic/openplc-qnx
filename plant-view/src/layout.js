@@ -35,7 +35,7 @@ export const MACHINES = [
 export const byId = new Map(MACHINES.map(m => [m.id, m]));
 
 // The pallet carrier's loop: a rounded rectangle around the production floor
-export const AGV_LOOP = { x: 26.5, z: 12.6, zBack: -10.6, r: 3 };
+export const AGV_LOOP = { x: 27.8, z: 12.6, zBack: -8.3, r: 2.3 };
 // Aisles painted on the floor: [x, z, w, d]
 export const AISLES = [[-11, 0, 1.8, 20], [11, 0, 1.8, 20], [0, -10.6, 49, 1.6], [0, 9.8, 49, 1.6]];
 export const COLUMNS = [-28.8, -14.4, 14.4, 28.8].flatMap(x => [-10.6, 0, 10.6].map(z => [x, z]));

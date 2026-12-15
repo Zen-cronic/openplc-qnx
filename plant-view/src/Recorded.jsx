@@ -7,8 +7,17 @@ import { useFrame } from '@react-three/fiber';
 import { box, cyl, merged, damp } from './geo.js';
 import { mats, setBase, C } from './mats.js';
 import { world, out, int16 } from './world.js';
-import { beltFrame, beltTexture, noRay } from './parts.jsx';
+import { beltFrame, beltTexture, noRay, cover, POCKET } from './parts.jsx';
+import { motor, packagingMotion, sortingMotion, EXIT_Z, PIVOT, BLADE } from './belt-motion.js';
 
+// The tools and all belt sections read one sample per frame.
+function sample(motion) {
+  let t, state;
+  return () => {
+    if (t !== world.t) { t = world.t; state = motion.at(t); }
+    return state;
+  };
+}
 const tmp = new THREE.Object3D();
 // A lamp that follows one output
 function useLamp(m, key, on, colour) {
@@ -20,28 +29,37 @@ function useLamp(m, key, on, colour) {
 function Lamp({ mat, position, r = 0.1 }) {
   return <mesh position={position} material={mat} raycast={noRay}><cylinderGeometry args={[r, r, 0.08, 12]} /></mesh>;
 }
-// A belt whose motor is one output. Its cartons move only while that output is on.
-function OutputBelt({ m, len, on, position, rotation, boxes = 3, width = 0.6, h = 0.75 }) {
-  const frame = useMemo(() => beltFrame(len, width, h), [len, width, h]);
+// The infeed and receiver cover only the outer ends of a line. Adjacent belts
+// hand off full-size cases at their shared boundary.
+function OutputBelt({ m, len, travel, position, loads, feed, receive }) {
+  const width = 0.6, h = 0.75;
+  const frame = useMemo(() => merged([beltFrame(len, width, h),
+    ...(feed ? cover(0, h, width, -1) : []), ...(receive ? cover(len, h, width, 1) : [])]), [len, feed, receive]);
   const tex = useMemo(() => beltTexture(len), [len]);
   const mat = useMemo(() => m.custom(`belt${len}${position}`, '#ffffff', 'std', { map: tex, roughness: 0.9 }), [m, tex, len, position]);
   const geo = useMemo(() => new THREE.BoxGeometry(0.36, 0.26, 0.32), []);
-  const inst = useRef(), st = useRef({ v: 0, s: 0 });
+  const inst = useRef();
   useFrame(() => {
-    st.current.v = damp(st.current.v, on() ? 0.4 : 0, 4, world.dt); st.current.s += st.current.v * world.dt;
-    tex.offset.x = -(st.current.s / 0.5) % 1;
-    if (!inst.current) return;
-    for (let i = 0; i < boxes; i++) {
-      const x = (st.current.s + i * len / boxes) % len, k = Math.max(0.0001, Math.min(1, x / 0.25, (len - x) / 0.25));
-      tmp.position.set(x, h + 0.13, 0); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(k); tmp.updateMatrix(); inst.current.setMatrixAt(i, tmp.matrix);
+    const s = travel(world.t);
+    tex.offset.x = -(s * tex.repeat.x / len) % 1;
+    const mesh = inst.current;
+    let n = 0;
+    const add = (x, z) => {
+      tmp.position.set(x - position[0], h + 0.132, z - position[2]);
+      tmp.updateMatrix(); mesh.setMatrixAt(n++, tmp.matrix);
+    };
+    if (loads) loads(add);
+    else {
+      const gap = len / 3;
+      for (let x = (s % gap) - gap; x <= len + POCKET; x += gap) if (x >= -POCKET) add(x + position[0], position[2]);
     }
-    inst.current.instanceMatrix.needsUpdate = true;
+    mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
   });
   return (
-    <group position={position} rotation={rotation}>
+    <group position={position}>
       <mesh geometry={frame} material={m.steel} castShadow receiveShadow raycast={noRay} />
       <mesh position={[len / 2, h + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mat} raycast={noRay}><planeGeometry args={[len, width]} /></mesh>
-      {boxes > 0 && <instancedMesh ref={inst} args={[geo, m.box, boxes]} castShadow frustumCulled={false} raycast={noRay} />}
+      <instancedMesh ref={inst} args={[geo, m.box, 6]} castShadow frustumCulled={false} raycast={noRay} />
     </group>
   );
 }
@@ -51,13 +69,23 @@ const panel = (x, y, z, w = 0.5, h = 0.7) => box(w, h, 0.25, x, y, z);
 export function Packaging({ position }) {
   const m = mats('packaging'), P = 'packaging';
   const head = useLamp(m, 'fill', () => out(P, 'Filling_Process'), C.blue), led = useLamp(m, 'led', () => out(P, 'LED'), C.green);
-  const push = useRef();
-  const frame = useMemo(() => merged([box(0.08, 2.0, 0.08, -0.5, 1.0, -0.5), box(0.08, 2.0, 0.08, 0.5, 1.0, -0.5), box(0.08, 2.0, 0.08, -0.5, 1.0, 0.5), box(0.08, 2.0, 0.08, 0.5, 1.0, 0.5), box(1.1, 0.25, 1.1, 0, 2.0, 0), panel(1.4, 1.0, 1.2)]), []);
-  useFrame(() => { if (push.current) push.current.position.z = damp(push.current.position.z, out(P, 'Linear_actuator') ? 0.15 : -0.55, 6, world.dt || 1); });
+  const push = useRef(), motion = useMemo(() => packagingMotion(world.programs[P]), []);
+  const frame = useMemo(() => merged([
+    ...[-0.5, 0.5].flatMap(x => [-0.5, 1.15].map(z => box(0.08, 2.0, 0.08, x, 1.0, z))),
+    box(1.1, 0.25, 1.75, 0, 2.0, 0.325), panel(1.4, 1.0, 1.2),
+    ...Array.from({ length: 7 }, (_, i) => cyl(0.05, 0.7, -0.35 + i * 0.1, 0.702, 0.06, 12, 'z')),
+  ]), []);
+  const current = useMemo(() => sample(motion), [motion]);
+  const loads = exit => add => {
+    for (const { x, z } of current().boxes) {
+      if ((z >= EXIT_Z) === exit && x >= -2.6 - POCKET && x <= 2.8 + POCKET) add(x, z);
+    }
+  };
+  useFrame(() => { push.current.position.z = current().ram; });
   return (
     <group position={position}>
-      <OutputBelt m={m} len={2.4} on={() => out(P, 'Motor_1')} position={[-2.6, 0, 0]} />
-      <OutputBelt m={m} len={2.4} on={() => out(P, 'Motor_2')} position={[0.4, 0, 0]} boxes={2} />
+      <OutputBelt m={m} len={2.2} travel={motion.feed} position={[-2.6, 0, 0]} loads={loads(false)} feed />
+      <OutputBelt m={m} len={3.05} travel={motion.exit} position={[-0.25, 0, EXIT_Z]} loads={loads(true)} receive />
       <mesh geometry={frame} material={m.body} castShadow receiveShadow raycast={noRay} />
       <mesh position={[0, 1.75, 0]} material={head} raycast={noRay}><cylinderGeometry args={[0.1, 0.06, 0.4, 12]} /></mesh>
       <mesh ref={push} position={[0, 0.95, -0.55]} material={m.yellow} raycast={noRay}><boxGeometry args={[0.4, 0.2, 0.06]} /></mesh>
@@ -82,13 +110,24 @@ export function Inspection({ position }) {
 export function Sorting({ position }) {
   const m = mats('sorting'), P = 'sorting';
   const fault = useLamp(m, 'fault', () => out(P, 'FAULT_LAMP'), C.yellow);
-  const paddle = useRef();
-  useFrame(() => { if (paddle.current) paddle.current.rotation.y = damp(paddle.current.rotation.y, out(P, 'REJECT_SOL') ? -0.8 : 0, 8, world.dt || 1); });
+  const paddle = useRef(), motion = useMemo(() => sortingMotion(world.programs[P]), []);
+  const drives = useMemo(() => [motion.travel, motor(world.programs[P], 'CONV_MOTOR_2'), motor(world.programs[P], 'CONV_MOTOR_3')], [motion]);
+  const bin = useMemo(() => merged([box(1.4, 0.5, 0.8, 1.2, 0.42, -1.06),
+    ...cover(0, 0.75, 1.4, 1).map(g => g.rotateY(Math.PI / 2).translate(1.2, 0, -0.66)),
+    box(1.4, 0.08, 0.36, 1.2, 0.71, -0.48)]), []);
+  const current = useMemo(() => sample(motion), [motion]);
+  const loads = i => add => {
+    for (const { x, z } of current().boxes) {
+      if (x < -3.3 - POCKET || x > 3.3 + POCKET || z < -0.66 - POCKET) continue;
+      if ((x < -1.125 ? 0 : x < 1.125 ? 1 : 2) === i) add(x, z);
+    }
+  };
+  useFrame(() => { paddle.current.rotation.y = current().angle; });
   return (
     <group position={position}>
-      {[1, 2, 3].map(i => <OutputBelt key={i} m={m} len={2.1} on={() => out(P, `CONV_MOTOR_${i}`)} position={[-3.3 + (i - 1) * 2.25, 0, 0]} boxes={2} />)}
-      <group ref={paddle} position={[1.0, 0.95, -0.4]}><mesh position={[0.35, 0, 0]} material={m.yellow} raycast={noRay}><boxGeometry args={[0.7, 0.16, 0.05]} /></mesh></group>
-      <mesh position={[1.0, 0.5, -0.9]} material={m.steel} raycast={noRay}><boxGeometry args={[0.9, 0.5, 0.6]} /></mesh>
+      {drives.map((travel, i) => <OutputBelt key={i} m={m} len={2.1} travel={travel} position={[-3.3 + i * 2.25, 0, 0]} loads={loads(i)} feed={i === 0} receive={i === 2} />)}
+      <group ref={paddle} position={[PIVOT[0], 0.95, PIVOT[1]]}><mesh position={[BLADE / 2, 0, 0]} material={m.yellow} raycast={noRay}><boxGeometry args={[BLADE, 0.16, 0.05]} /></mesh></group>
+      <mesh geometry={bin} material={m.steel} raycast={noRay} />
       <mesh position={[3.2, 0.8, 0.6]} material={m.body} raycast={noRay}><boxGeometry args={[0.4, 1.6, 0.3]} /></mesh>
       <Lamp mat={fault} position={[3.2, 1.65, 0.6]} />
     </group>
@@ -98,11 +137,11 @@ export function Sorting({ position }) {
 export function WarnBelt({ position }) {
   const m = mats('conveyor'), P = 'conveyor';
   const run = useLamp(m, 'run', () => out(P, 'Run_Lamp'), C.green), horn = useLamp(m, 'horn', () => out(P, 'Warning_Horn'), C.yellow);
-  const spin = useRef();
+  const spin = useRef(), travel = useMemo(() => motor(world.programs[P], 'Motor'), []);
   useFrame(() => { if (spin.current && out(P, 'Warning_Horn')) spin.current.rotation.y += world.dt * 8; });
   return (
     <group position={position}>
-      <OutputBelt m={m} len={4.0} on={() => out(P, 'Motor')} position={[-2.0, 0, 0]} />
+      <OutputBelt m={m} len={4.0} travel={travel} feed receive position={[-2.0, 0, 0]} />
       <mesh position={[1.9, 0.9, 0.6]} material={m.body} raycast={noRay}><boxGeometry args={[0.35, 1.8, 0.3]} /></mesh>
       <Lamp mat={run} position={[1.9, 1.2, 0.77]} />
       <group ref={spin} position={[1.9, 1.95, 0.6]}><mesh material={horn} raycast={noRay}><cylinderGeometry args={[0.1, 0.12, 0.22, 12]} /></mesh><mesh position={[0.08, 0, 0]} material={m.dark} raycast={noRay}><boxGeometry args={[0.04, 0.2, 0.18]} /></mesh></group>
