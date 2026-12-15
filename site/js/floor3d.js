@@ -3,6 +3,8 @@
 // is allowed. Elsewhere a button loads it. Conveyor 1 replays its recorded run, ten machines replay programs by other
 // people recorded on QNX, and the rest is scenery. It draws nothing while it is out of view or the tab is hidden, and
 // holds still while the page's motion is paused.
+import { L } from './lang.js';
+
 const root = document.documentElement, hero = root.dataset.hero;
 const stage = document.getElementById('floor-stage');
 const play = document.getElementById('floor-play'), note = document.getElementById('floor-note');
@@ -31,7 +33,7 @@ const coil = { motor: document.querySelector('[data-f="motor"]'), gate: document
 function follow({ motor, gate, level, word: text }) {
   coil.motor?.toggleAttribute('data-on', motor); coil.gate?.toggleAttribute('data-on', gate);
   if (!word) return;
-  word.textContent = level === 'alarm' ? 'Outputs off' : level === 'info' ? 'Waiting for Start' : level === 'warn' ? text : 'Running';
+  word.textContent = level === 'alarm' ? L('Outputs off', 'Sorties coupées') : level === 'info' ? L('Waiting for Start', 'En attente de Marche') : level === 'warn' ? text : L('Running', 'En marche');
   word.dataset.level = level;
 }
 async function load(byHand) {

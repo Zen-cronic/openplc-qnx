@@ -2,7 +2,7 @@
 // scan by scan on the QNX virtual machine (floor/recordings/third-party/), in a loop at the recorded scan time.
 // Nothing here is live: a recording is a list of [scan, value] steps for each output. The rungs move on to the
 // recording's next moment only every 3 s, so the coils change calmly rather than blink.
-const BASE = 'floor/recordings/third-party/';
+const BASE = new URL('../floor/recordings/third-party/', import.meta.url);
 // While the page stands still, each machine shows the moment this far through its recording
 const STILL_AT = 0.43;
 const STEP_MS = 3000;
@@ -11,7 +11,7 @@ const valueAt = (steps, scan) => { let v = 0; for (const [s, x] of steps) { if (
 
 export async function createFloor(list) {
   const rungs = [...list.querySelectorAll('[data-prog]')];
-  const loaded = await Promise.all(rungs.map(li => fetch(`${BASE}${li.dataset.prog}.json`).then(r => r.ok ? r.json() : null).catch(() => null)));
+  const loaded = await Promise.all(rungs.map(li => fetch(new URL(`${li.dataset.prog}.json`, BASE)).then(r => r.ok ? r.json() : null).catch(() => null)));
   const machines = rungs.map((li, i) => ({
     rec: loaded[i],
     coils: [...li.querySelectorAll('[data-out]')].map(n => ({ n, key: n.dataset.out, on: null })),

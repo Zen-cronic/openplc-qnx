@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { line } from '../main.js';
+import { L } from '../lang.js';
 import { createLine } from '../../floor/plant3d-line.js';
 import { BELT_W, TOP } from '../../floor/plant3d-machine.js';
 
@@ -243,7 +244,7 @@ function annotations(view, m, bench, tall) {
   const bin = [binX, chute.height(depth, 0), chute.z(depth)];
   const z = bench ? -93 : -105;
   const { dim, print, middle, reading, measure } = dimensions(view, arrival, z, tall);
-  const speed = 'Belt at half speed';
+  const speed = L('Belt at half speed', 'Convoyeur à mi-vitesse');
   let gateTag, motorTag, slowTag, was, early, stack, placeGate;
   if (tall) {
     // Keep the drive, heads and infeed on the left. The space under the
@@ -254,7 +255,7 @@ function annotations(view, m, bench, tall) {
     motorTag = left(motor, '', project(motor).y - 20);
     // Reach the lower face of the sensor from just below the drive cable.
     const head = [G - 3, TOP + 13, arrival[2]], headY = project(head).y;
-    callout(view, head, 'Gate beam', 'bottom-right', w * 0.3, headY - 4, w * 0.3 - 5);
+    callout(view, head, L('Gate beam', 'Cellule du volet'), 'bottom-right', w * 0.3, headY - 4, w * 0.3 - 5);
     const paddle = callout(view, gate, '', 'right', w * 0.331, headY, w * 0.331 - 5);
     gateTag = paddle.el;
     placeGate = () => {
@@ -263,9 +264,9 @@ function annotations(view, m, bench, tall) {
       const clear = headY + 4 + height + 6;
       dim.style.marginTop = Math.max(0, clear + dim.offsetHeight / 2 - parseFloat(dim.style.top)) + 'px';
     };
-    left(arrival, 'Arrival beam', project(arrival).y + 12, w * 0.331);
-    left(feed, 'Boxes come in here', Math.min(h - 36, project(feed).y + 22), w * 0.36);
-    callout(view, bin, 'Bin', 'bottom', w * 0.755, h * 0.22, w * 0.28);
+    left(arrival, L('Arrival beam', 'Cellule d’arrivée'), project(arrival).y + 12, w * 0.331);
+    left(feed, L('Boxes come in here', 'Les boîtes entrent ici'), Math.min(h - 36, project(feed).y + 22), w * 0.36);
+    callout(view, bin, L('Bin', 'Bac'), 'bottom', w * 0.755, h * 0.22, w * 0.28);
     const start = h / 2 + 12;
     early = right(reading, '', start);
     was = right(print, '', start);
@@ -281,9 +282,9 @@ function annotations(view, m, bench, tall) {
     function above(point, text, left, right, base = baseline) {
       return tag(point, { text, left: left * w, right: right * w, lead: project(point).y - base });
     }
-    above(arrival, 'Arrival beam', 0.012, bench ? 0.26 : 0.23, Math.min(baseline, project([0, arrival[1], z - 8]).y - 6));
+    above(arrival, L('Arrival beam', 'Cellule d’arrivée'), 0.012, bench ? 0.26 : 0.23, Math.min(baseline, project([0, arrival[1], z - 8]).y - 6));
     gateTag = above(gate, '', bench ? 0.275 : 0.245, bench ? 0.665 : 0.5);
-    above(beam, 'Gate beam', bench ? 0.68 : 0.51, bench ? 0.982 : 0.69,
+    above(beam, L('Gate beam', 'Cellule du volet'), bench ? 0.68 : 0.51, bench ? 0.982 : 0.69,
       Math.min(baseline, project([G, arrival[1], z - 8]).y - 6));
     const below = (point, text, x, y, span) => callout(view, point, text, 'top', x * w, y, span * w);
     if (bench) {
@@ -296,16 +297,16 @@ function annotations(view, m, bench, tall) {
       // Wrap to two lines between the print's leader and the bin.
       early = callout(view, reading, '', 'top-left', w * (w < 435 ? 0.47 : 0.43), bottom - 62, w * (w < 435 ? 0.33 : 0.17));
       // Run the leader up the gap between columns of diverted boxes.
-      below(bin, 'Bin', project(bin).x / w, w < 435 ? bottom - 36 : h - 40, 0.16);
+      below(bin, L('Bin', 'Bac'), project(bin).x / w, w < 435 ? bottom - 36 : h - 40, 0.16);
     } else {
       motorTag = above(motor, '', 0.7, 0.985, Math.min(baseline, project(motor).y - 15));
       const bottom = project([-cfg.infeed_mm, 0, -arrival[2]]).y + 10;
-      below(feed, 'Boxes come in here', 0.09, bottom, 0.16);
+      below(feed, L('Boxes come in here', 'Les boîtes entrent ici'), 0.09, bottom, 0.16);
       slowTag = below(slow, speed, 0.244, bottom, 0.136).el;
       was = below(print, '', 0.305, h - 54, 0.41);
       was.el.style.setProperty('--edge-x', '70%');
       early = below(reading, '', 0.444, bottom, 0.16);
-      callout(view, bin, 'Bin', 'left', w * 0.74, project(bin).y, w * 0.24);
+      callout(view, bin, L('Bin', 'Bac'), 'left', w * 0.74, project(bin).y, w * 0.24);
     }
   }
   for (const tag of [was, early]) tag.el.toggleAttribute('data-miss', true);
@@ -314,8 +315,8 @@ function annotations(view, m, bench, tall) {
   return (phase, at) => {
     if (phase !== lastPhase) {
       const safe = phase === 'safe', waiting = phase === 'waiting';
-      gateTag.textContent = safe ? 'Gate closed' : waiting ? 'Gate closed until Start' : 'The gate pushes a box into the bin';
-      if (motorTag) motorTag.textContent = safe ? 'Motor off' : waiting ? 'Motor off until Start' : 'Motor';
+      gateTag.textContent = safe ? L('Gate closed', 'Volet fermé') : waiting ? L('Gate closed until Start', 'Volet fermé jusqu’à Marche') : L('The gate pushes a box into the bin', 'Le volet pousse une boîte dans le bac');
+      if (motorTag) motorTag.textContent = safe ? L('Motor off', 'Moteur arrêté') : waiting ? L('Motor off until Start', 'Moteur arrêté jusqu’à Marche') : L('Motor', 'Moteur');
       for (const el of [gateTag, motorTag]) {
         el?.toggleAttribute('data-stop', safe);
         el?.toggleAttribute('data-wait', waiting);
@@ -329,8 +330,8 @@ function annotations(view, m, bench, tall) {
       measure(at, id);
       was.el.hidden = early.el.hidden = at == null;
       if (at != null) {
-        was.el.textContent = `Box ${line.last.id} was here when the gate opened`;
-        early.el.textContent = `${-line.last.offset} mm short of the gate`;
+        was.el.textContent = L(`Box ${line.last.id} was here when the gate opened`, `La boîte ${line.last.id} était ici à l’ouverture du volet`);
+        early.el.textContent = L(`${-line.last.offset} mm short of the gate`, `${-line.last.offset}\u00a0mm avant le volet`);
         was.place();
         early.place();
       }

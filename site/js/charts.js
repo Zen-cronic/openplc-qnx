@@ -1,5 +1,7 @@
 // Two measured records, drawn on canvas: 205 terminations, and 60,347 scans.
 import { TERMINATIONS_MS } from '../data/terminations.js';
+import { L, fixed } from './lang.js';
+
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = k => k * k * (3 - 2 * k);
@@ -44,7 +46,7 @@ export function createTimes(canvas) {
   }
   function median(g) {
     const W = box.w - PAD.l - PAD.r, x = PAD.l + W * MED / 0.5, left = W >= 600;
-    note(g, 'Median 0.151 ms', left ? x - 10 : x + 10, PAD.t - 9, left ? 'right' : 'left');
+    note(g, L('Median 0.151 ms', 'Médiane 0,151\u00a0ms'), left ? x - 10 : x + 10, PAD.t - 9, left ? 'right' : 'left');
   }
   function axis(g, r, a) {
     if (a <= 0.01) return;
@@ -52,23 +54,23 @@ export function createTimes(canvas) {
     g.globalAlpha = a; g.lineWidth = 1;
     for (let v = 0; v <= max + 1e-9; v += step) {
       const x = PAD.l + W * v / max; g.strokeStyle = C.line; g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, base); g.stroke();
-      g.font = '14px Epilogue'; g.fillStyle = C.dim; g.textAlign = v === 0 ? 'left' : v > max - 1e-6 ? 'right' : 'center'; g.fillText(`${+v.toFixed(1)}${!narrow || v > max - 1e-6 ? ' ms' : ''}`, x, base + 24);
+      g.font = '14px Epilogue'; g.fillStyle = C.dim; g.textAlign = v === 0 ? 'left' : v > max - 1e-6 ? 'right' : 'center'; g.fillText(`${L(`${+v.toFixed(1)}`, `${+v.toFixed(1)}`.replace('.', ','))}${!narrow || v > max - 1e-6 ? ' ms' : ''}`, x, base + 24);
     }
     g.strokeStyle = C.fg; g.lineWidth = 2;
     if (r === 'detail') {
       const x = PAD.l + W * MED / max;
       g.beginPath(); g.moveTo(x, PAD.t - 24); g.lineTo(x, PAD.t); g.moveTo(x, base + 3); g.lineTo(x, base + 9); g.stroke();
-      median(g); note(g, narrow ? '4 took longer' : 'Four took longer, 2.1 to 4.09 ms', box.w - PAD.r, narrow ? PAD.t + 30 : PAD.t - 9, 'right');
+      median(g); note(g, narrow ? L('4 took longer', '4 plus longs') : L('Four took longer, 2.1 to 4.09 ms', 'Quatre plus longs, de 2,1 à 4,09\u00a0ms'), box.w - PAD.r, narrow ? PAD.t + 30 : PAD.t - 9, 'right');
     } else {
       // The part of the scan no stop needed
       const late = PAD.l + W * 0.4091;
       // Outlined only, so the blocks carry the contrast
       g.strokeStyle = C.dim; g.lineWidth = 1; g.strokeRect(late + 0.5, PAD.t + 0.5, W * 0.5909 - 1, base - PAD.t - 1);
-      note(g, narrow ? 'Time left' : 'Time left in the scan', late + W * 0.5909 / 2, PAD.t + (base - PAD.t) / 2, 'center');
+      note(g, narrow ? L('Time left', 'Temps restant') : L('Time left in the scan', 'Temps restant dans le cycle'), late + W * 0.5909 / 2, PAD.t + (base - PAD.t) / 2, 'center');
       g.strokeStyle = C.fg; g.lineWidth = 2;
       const lx = PAD.l + W * 0.05 + (narrow ? 8 : 12);
-      note(g, narrow ? '201 of 205' : '201 of 205 took', lx, PAD.t + 22); note(g, 'under 0.5 ms', lx, PAD.t + 45);
-      const sx = PAD.l + W * 0.4091; g.beginPath(); g.moveTo(sx, base - 5); g.lineTo(sx, base - 28); g.stroke(); if (narrow) { note(g, 'Slowest', sx - 9, base - 50, 'right'); note(g, '4.09 ms', sx - 9, base - 27, 'right'); } else note(g, 'Slowest, 4.09 ms', sx - 12, base - 24, 'right');
+      note(g, narrow ? L('201 of 205', '201 sur 205') : L('201 of 205 took', '201 sur 205'), lx, PAD.t + 22); note(g, L('under 0.5 ms', 'en moins de 0,5\u00a0ms'), lx, PAD.t + 45);
+      const sx = PAD.l + W * 0.4091; g.beginPath(); g.moveTo(sx, base - 5); g.lineTo(sx, base - 28); g.stroke(); if (narrow) { note(g, L('Slowest', 'Le plus lent'), sx - 9, base - 50, 'right'); note(g, L('4.09 ms', '4,09\u00a0ms'), sx - 9, base - 27, 'right'); } else note(g, L('Slowest, 4.09 ms', 'Le plus lent, 4,09\u00a0ms'), sx - 12, base - 24, 'right');
     }
     g.globalAlpha = 1;
   }
@@ -105,7 +107,7 @@ export function createTimes(canvas) {
       g.fillStyle = C.fg; g.fillRect(0, base, w, 3);
       const tip = hover >= 0 ? hover : !moving && !dropping ? yours : -1;
       if (tip >= 0) {
-        const p = lay[range][tip], text = hover >= 0 ? `${TERMINATIONS_MS[tip].toFixed(3)} ms` : `Yours, ${TERMINATIONS_MS[tip].toFixed(3)} ms`;
+        const p = lay[range][tip], text = hover >= 0 ? `${fixed(TERMINATIONS_MS[tip], 3)} ms` : `${L('Yours', 'Le vôtre')}, ${fixed(TERMINATIONS_MS[tip], 3)} ms`;
         g.font = '650 15px Epilogue'; g.textAlign = 'left'; const tw = g.measureText(text).width + 18, cx = p.x + p.w / 2, tx = clamp(cx - 1, 0, w - tw);
         // The tag stands in its own lane at the top, with a thin line down to the block
         if (p.x <= w) { g.fillStyle = C.fg; g.fillRect(cx - 1, 28, 2, Math.max(0, p.y - 28)); g.fillRect(p.x - 2, p.y - 2, p.w + 4, p.h + 4); g.fillStyle = C.you; g.fillRect(p.x, p.y, p.w, p.h); g.fillRect(tx, 0, tw, 30); g.fillStyle = C.onYou; g.fillText(text, tx + 9, 20); if (range === 'detail') median(g); }

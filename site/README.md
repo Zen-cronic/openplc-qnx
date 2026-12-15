@@ -24,6 +24,18 @@ python3 -m http.server 5393 --bind 127.0.0.1 --directory site
 
 Before publishing, check that the repo is public and that the pull requests and issues are still open, because the page says they are.
 
+## French
+
+The page is in English at `/` and in Canadian French at `/fr/`, with a switch in the header and the footer. `site/fr/index.html` is written from `site/index.html`, so change the English page first, then run:
+
+```
+node scripts/site-fr.mjs
+```
+
+It stops and names any English text whose French is missing, and it also writes the four stations into both pages. The French lives in four places: the page text in `scripts/site-fr.mjs`, the stations in `scripts/site-stations.mjs`, the words the scripts show in `L(english, french)` calls (`js/lang.js`), and the 3D plant in `plant-view/src/` (its side cards in `floor/recordings/floor-cards.fr.json`). The page fonts have no narrow no-break space (U+202F) and no "œ", so French numbers use U+00A0.
+
+Once the public address is known, put it in front of the `hreflang` links on both pages.
+
 ## What drives it
 
 `js/line.js` replays the sorting line. It reads the geometry, belt speed and restart times from `data/recorded/`, which was recorded on the QNX 8.0 virtual machine, and runs the same rungs as `editor-projects/` every 10 ms. It isn't connected to a QNX machine, and the page says so. `data/terminations.js` holds the 205 measured times behind F3 in `FACTS.md`.

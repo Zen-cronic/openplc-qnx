@@ -1,6 +1,7 @@
 // Runs the page: one replayed line (js/line.js), one animation loop, and every part of the page drawn from that line.
 // The ten other machines on the first screen replay their own recordings (js/floor.js).
 import { SITE } from '../config.js';
+import { L, fixed } from './lang.js';
 import { TERMINATIONS_MS } from '../data/terminations.js';
 import { Line, loadRecording, RECORDED_FALLBACK } from './line.js';
 import { createDrawing } from './drawing.js';
@@ -14,8 +15,8 @@ const root = document.documentElement;
 // Video: no id in config.js, no section
 if (SITE.DEMO_VIDEO_YOUTUBE_ID) {
   const v = $('#video'), f = document.createElement('iframe');
-  v.className = 'sec'; v.innerHTML = '<div class="head"><h2 id="video-h">Watch the demo</h2></div>';
-  Object.assign(f, { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(SITE.DEMO_VIDEO_YOUTUBE_ID)}`, title: 'Demo video', allowFullscreen: true, loading: 'lazy' });
+  v.className = 'sec'; v.innerHTML = '<div class="head"><h2 id="video-h">' + L('Watch the demo', 'Voir la démo') + '</h2></div>';
+  Object.assign(f, { src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(SITE.DEMO_VIDEO_YOUTUBE_ID)}`, title: L('Demo video', 'Vidéo de démonstration'), allowFullscreen: true, loading: 'lazy' });
   f.style.cssText = 'width:100%;aspect-ratio:16/9;border:2px solid var(--ink)'; v.append(f); v.hidden = false;
 }
 
@@ -67,9 +68,9 @@ watch('hero', machineFigure); watch('draw', $('#draw')); watch('bench', $('.benc
 // State: the words, colours and buttons that follow the line
 const word = p => SITE.STATES[p][0], say1 = p => SITE.STATES[p][1];
 const FLOW = {
-  running: { sup: ['', 'Watching the runtime'], run: ['', 'Running the ladder program'], dev: ['', 'Controls the motor and gate'] },
-  safe: { sup: ['act', 'Restarting the runtime'], run: ['gone', 'Terminated'], dev: ['safe', 'Turned the outputs off'] },
-  waiting: { sup: ['', 'Watching the runtime'], run: ['', 'Running the program again'], dev: ['wait', 'Keeps the outputs off until Start'] },
+  running: { sup: ['', L('Watching the runtime', 'Surveille le runtime')], run: ['', L('Running the ladder program', 'Exécute le programme ladder')], dev: ['', L('Controls the motor and gate', 'Commande le moteur et le volet')] },
+  safe: { sup: ['act', L('Restarting the runtime', 'Redémarre le runtime')], run: ['gone', L('Terminated', 'Arrêté de force')], dev: ['safe', L('Turned the outputs off', 'A coupé les sorties')] },
+  waiting: { sup: ['', L('Watching the runtime', 'Surveille le runtime')], run: ['', L('Running the program again', 'Exécute de nouveau le programme')], dev: ['wait', L('Keeps the outputs off until Start', 'Garde les sorties coupées jusqu’à Marche')] },
 };
 const say = (k, t) => { const n = $(`[data-say="${k}"]`); if (n.textContent !== t) n.textContent = t; };
 const sayLine = t => { for (const n of $$('[data-line]')) if (n.textContent !== t) n.textContent = t; };
@@ -82,7 +83,7 @@ function showPhase() {
   for (const b of $$('[data-act="terminate"]')) { enable(b, p === 'running'); }
   for (const b of $$('[data-act="start"]')) enable(b, p === 'waiting');
   for (const b of $$('[data-act="line"]')) {
-    b.textContent = p === 'waiting' ? 'Start' : 'Terminate the runtime';
+    b.textContent = p === 'waiting' ? L('Start', 'Marche') : L('Terminate the runtime', 'Forcer l’arrêt du runtime');
     b.dataset.does = p === 'waiting' ? 'start' : 'stop'; enable(b, p !== 'safe');
   }
   for (const [k, [look, text]] of Object.entries(FLOW[p])) { $(`[data-node="${k}"]`).dataset.look = look; say(k, text); }
@@ -99,12 +100,12 @@ function terminate() {
   last = i;
   const ms = TERMINATIONS_MS[i];
   times?.mark(i);
-  $('#ruler-text').innerHTML = `<b>${ms.toFixed(3)} ms</b><span>Outputs off. One of the 205 measured times, picked at random.</span>`;
+  $('#ruler-text').innerHTML = `<b>${fixed(ms, 3)} ms</b><span>${L('Outputs off. One of the 205 measured times, picked at random.', 'Sorties coupées. Un des 205 temps mesurés, choisi au hasard.')}</span>`;
   mark.style.left = `${ms * 10}%`;
   for (const a of mark.getAnimations()) a.cancel();
   mark.style.opacity = 1;
   if (!still) mark.animate([{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 110, easing: 'ease-in' });
-  sayLine(`${say1('safe')} ${ms.toFixed(3)} ms after terminate, in one of the 205 measured runs.`);
+  sayLine(L(`${say1('safe')} ${ms.toFixed(3)} ms after terminate, in one of the 205 measured runs.`, `${say1('safe')} ${fixed(ms, 3)}\u00a0ms après l’arrêt forcé, dans un des 205 essais mesurés.`));
   step(1); setTimeout(() => line.phase === 'safe' && step(2), still ? 0 : 320);
 }
 const start = () => { if (line.start()) step(4); };
@@ -122,18 +123,18 @@ line.addEventListener('phase', () => { const p = line.phase, kept = p === 'safe'
 const verdict = $('#verdict');
 const setVerdict = (look, text) => { verdict.dataset.look = look; if (verdict.textContent !== text) verdict.textContent = text; };
 line.addEventListener('box', ({ detail: b }) => {
-  if (b.result === 'diverted') setVerdict('diverted', `Box ${b.id} diverted. The gate opened within ${Math.max(1, b.offset)} mm.`);
-  else if (b.result === 'missed') setVerdict('missed', `Box ${b.id} missed. The gate opened ${-b.offset} mm early.`);
+  if (b.result === 'diverted') setVerdict('diverted', L(`Box ${b.id} diverted. The gate opened within ${Math.max(1, b.offset)} mm.`, `Boîte ${b.id} déviée. Le volet s’est ouvert à ${Math.max(1, b.offset)}\u00a0mm près.`));
+  else if (b.result === 'missed') setVerdict('missed', L(`Box ${b.id} missed. The gate opened ${-b.offset} mm early.`, `Boîte ${b.id} manquée. Le volet s’est ouvert ${-b.offset}\u00a0mm trop tôt.`));
   else {
-    setVerdict('note', `Box ${b.id} passed. The restarted program never saw it arrive.`);
-    if (line.phase === 'running') sayLine(`Box ${b.id} goes past the gate. The restarted program never saw it arrive.`);
+    setVerdict('note', L(`Box ${b.id} passed. The restarted program never saw it arrive.`, `La boîte ${b.id} est passée. Le programme redémarré ne l’a pas vue arriver.`));
+    if (line.phase === 'running') sayLine(L(`Box ${b.id} goes past the gate. The restarted program never saw it arrive.`, `La boîte ${b.id} dépasse le volet. Le programme redémarré ne l’a pas vue arriver.`));
     return;
   }
   if (line.phase === 'running') sayLine(say1('running'));
 });
 line.addEventListener('program', () => {
-  if (!still && line.nextProgram) setVerdict('note', 'The program changes after this box.');
-  else if (!still && line.pauseUntil > line.t) setVerdict('note', 'Changing the program. The belt keeps moving.');
+  if (!still && line.nextProgram) setVerdict('note', L('The program changes after this box.', 'Le programme change après cette boîte.'));
+  else if (!still && line.pauseUntil > line.t) setVerdict('note', L('Changing the program. The belt keeps moving.', 'Changement de programme. Le convoyeur continue d’avancer.'));
   else if (verdict.dataset.look === 'note') setVerdict('', '');
   poke();
 });
@@ -147,7 +148,7 @@ scrub.addEventListener('input', pose);
 function setStill(v) {
   still = v; root.classList.toggle('still', v);
   $('#scrub').hidden = !v;
-  const b = $('#motion'); b.textContent = v ? 'Play all motion' : 'Pause all motion'; b.setAttribute('aria-pressed', String(v));
+  const b = $('#motion'); b.textContent = v ? L('Play all motion', 'Relancer les animations') : L('Pause all motion', 'Mettre les animations en pause'); b.setAttribute('aria-pressed', String(v));
   if (!v) line.resume(); poke();
 }
 $('#motion').addEventListener('click', () => setStill(!still));
@@ -173,7 +174,7 @@ function drawFlow(dt) {
   const a = msg < 0.5, k = a ? msg * 2 : msg * 2 - 1;
   wIn.toggleAttribute('data-go', live && a); wOut.toggleAttribute('data-go', live && !a);
   wIn.style.setProperty('--p', (1 - k).toFixed(3)); wOut.style.setProperty('--p', k.toFixed(3));
-  say('motor', line.motor ? 'On' : 'Off'); say('gate', line.gate ? 'Open' : 'Closed');
+  say('motor', line.motor ? L('On', 'En marche') : L('Off', 'Arrêté')); say('gate', line.gate ? L('Open', 'Ouvert') : L('Closed', 'Fermé'));
 }
 // Conveyor 1's coils on the first screen
 const c1 = { motor: $('[data-c1="motor"]'), gate: $('[data-c1="gate"]') };

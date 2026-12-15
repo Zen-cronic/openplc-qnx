@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { block } from '../../floor/shopfloor-kit.js';
+import { L, fixed } from '../lang.js';
 import { SCAN_MS, DETAIL_MS, TERMINATIONS_MS } from './facts.js';
 
 const count = TERMINATIONS_MS.length;
@@ -110,13 +111,13 @@ function ruler({ model, w, kit, M, T, aim, project, tag, print }, detail, marked
     const limit = index ? DETAIL_MS : SCAN_MS;
     for (let i = 0; i <= 5; i++) {
       const tick = +(limit * i / 5).toFixed(1);
-      const value = i === 5 ? `${tick} ms` : String(tick);
+      const value = (i === 5 ? `${tick} ms` : String(tick)).replace('.', L('.', ','));
       print(numbers, value, i === 5 ? 2 * (540 - start - span) : 134, height * 0.66,
         start + span * i / 5, height * 0.51, front + 0.4);
     }
-    const tags = [caption(peak, `${under} of ${count} under ${DETAIL_MS} ms`, 0, index ? 0.56 : 0.343)];
+    const tags = [caption(peak, L(`${under} of ${count} under ${DETAIL_MS} ms`, `${under} sur ${count} en moins de ${String(DETAIL_MS).replace('.', ',')}\u00a0ms`), 0, index ? 0.56 : 0.343)];
     if (index) {
-      tags.push(caption(end, `${count - under} more, up to ${slowest.toFixed(1)} ms`, 0.56, 1));
+      tags.push(caption(end, L(`${count - under} more, up to ${slowest.toFixed(1)} ms`, `${count - under} autres, jusqu’à ${fixed(slowest, 1)}\u00a0ms`), 0.56, 1));
     } else {
       // Print the remaining interval flush with the steel, behind the ticks.
       const left = start + span * slowest / SCAN_MS, length = start + span - left;
@@ -130,8 +131,8 @@ function ruler({ model, w, kit, M, T, aim, project, tag, print }, detail, marked
       }
       surface(T['rule-strong'], 0, 0, 0.1);
       surface(T['sheet-2'], border, border / Math.sin(angle), 0.2);
-      tags.push(caption(end, `Slowest: ${slowest.toFixed(2)} ms`, 0.343, 0.635),
-        caption([left + length * 0.56, height + 0.2, z], 'Time left in the scan', 0.635, 1));
+      tags.push(caption(end, L(`Slowest: ${slowest.toFixed(2)} ms`, `Le plus lent\u00a0: ${fixed(slowest, 2)}\u00a0ms`), 0.343, 0.635),
+        caption([left + length * 0.56, height + 0.2, z], L('Time left in the scan', 'Temps restant dans le cycle'), 0.635, 1));
     }
     return { numbers, tags };
   });

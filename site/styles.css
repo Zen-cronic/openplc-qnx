@@ -64,6 +64,11 @@ a:hover { text-decoration-thickness: 2px; }
 .top nav a:hover, .top nav a[aria-current] { border-bottom-color: var(--ink); }
 .top-acts { justify-self: end; display: flex; gap: 0.5rem; }
 .menu { display: none; }
+/* English and French, in the header */
+.lang { display: flex; align-items: center; gap: 0.9rem; margin-right: 0.5rem; font-weight: 600; font-size: 0.9375rem; }
+.lang a { text-decoration: none; padding: 0.6rem 0; border-bottom: 2px solid transparent; }
+.lang a:hover, .lang a[aria-current] { border-bottom-color: var(--ink); }
+.foot-grid ul + h3 { margin-top: 1.25rem; } .foot-grid a[aria-current] { font-weight: 650; }
 
 /* The page rails. A grey rail with a blue one over it that loses power from the top down. */
 .rails i { position: absolute; top: 0; bottom: 0; left: var(--rail-x); width: var(--rail-w); background: var(--rule); }
@@ -268,6 +273,13 @@ h1 span { display: block; white-space: nowrap; }
   [data-hero="bg"] .hero-text { max-width: max(15rem, 29vw); }
   [data-hero="bg"] .floor-stage::after { --scrim-end: max(34%, 15rem + var(--gut)); }
 }
+
+/* French runs longer: a wider text column, and room under the button for the floor's hint */
+@media (min-width: 1081px) {
+  [data-hero="bg"]:lang(fr) .hero-text { max-width: min(31vw, 28.5rem); }
+  [data-hero="bg"]:lang(fr) .hero-top { padding-bottom: 6.5rem; }
+}
+@media (max-width: 720px) { :lang(fr) .st-k b { margin-left: 0; } }
 
 /* Line drawings (js/drawing.js) */
 .draw svg, .draw-s svg { display: block; width: 100%; height: auto; overflow: visible; }

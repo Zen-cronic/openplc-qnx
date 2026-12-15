@@ -6,8 +6,8 @@
 const LAST = a => a[a.length - 1];
 
 // Config and restart times from the recorded payloads
-export async function loadRecording(base = 'data/recorded/') {
-  const get = n => fetch(`${base}plant3d-${n}.json`).then(r => { if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.json(); });
+export async function loadRecording(base = new URL('../data/recorded/', import.meta.url)) {
+  const get = n => fetch(new URL(`plant3d-${n}.json`, base)).then(r => { if (!r.ok) throw new Error(`${n}: ${r.status}`); return r.json(); });
   const [config, running, waiting] = await Promise.all([get('config'), get('running'), get('waiting')]);
   const when = re => LAST(waiting.events.filter(e => re.test(e.text))).t_ms;
   const closed = when(/link to \/dev\/plc closed/);

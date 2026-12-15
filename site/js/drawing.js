@@ -1,5 +1,7 @@
 // The line drawn flat, seen from above, like a sheet of a machine drawing: belt, arrival beam, gate, bin and motor.
 // Blue marks what is energised: a broken beam, an open gate, a running motor. It follows the one replayed line.
+import { L } from './lang.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const el = (p, name, a = {}, text) => { const n = document.createElementNS(NS, name); for (const k in a) n.setAttribute(k, a[k]); if (text != null) n.textContent = text; p.appendChild(n); return n; };
 let uid = 0;
@@ -10,7 +12,7 @@ export function createDrawing(root, line, compact = false) {
   const BIN = compact ? 128 : 168, MX = X1 + 46;
   const svg = el(root, 'svg', compact
     ? { viewBox: `${X0 - 12} -14 660 150`, 'aria-hidden': 'true' }
-    : { viewBox: '-130 -86 760 330', role: 'img', 'aria-label': 'The conveyor from above: the arrival beam, the gate 300 mm further on, the bin the gate pushes boxes into, and the motor.' });
+    : { viewBox: '-130 -86 760 330', role: 'img', 'aria-label': L('The conveyor from above: the arrival beam, the gate 300 mm further on, the bin the gate pushes boxes into, and the motor.', 'Le convoyeur vu de dessus\u00a0: la cellule d’arrivée, le volet 300\u00a0mm plus loin, le bac où le volet pousse les boîtes, et le moteur.') });
   const cp = el(el(svg, 'defs'), 'clipPath', { id: `${id}c` }); el(cp, 'rect', { x: X0, y: 0, width: X1 - X0, height: 84 });
   const ink = 'var(--ink)', power = 'var(--power)';
   // Belt and frame
@@ -35,16 +37,16 @@ export function createDrawing(root, line, compact = false) {
   if (!compact) {
     // Leader-line labels and the one dimension that matters: beam to gate
     const label = (x, y, y2, text, anchor = 'middle') => { el(svg, 'line', { x1: x, x2: x, y1: y + 6, y2, stroke: ink, 'stroke-width': 1.2 }); el(svg, 'text', { x, y, 'text-anchor': anchor }, text); };
-    label(-62, -48, -18, 'Arrival beam'); el(svg, 'line', { x1: -62, x2: -8, y1: -18, y2: -18, stroke: ink, 'stroke-width': 1.2 });
-    label(G + 62, -48, -18, 'Gate beam'); el(svg, 'line', { x1: G + 62, x2: G + 8, y1: -18, y2: -18, stroke: ink, 'stroke-width': 1.2 });
+    label(-62, -48, -18, L('Arrival beam', 'Cellule d’arrivée')); el(svg, 'line', { x1: -62, x2: -8, y1: -18, y2: -18, stroke: ink, 'stroke-width': 1.2 });
+    label(G + 62, -48, -18, L('Gate beam', 'Cellule du volet')); el(svg, 'line', { x1: G + 62, x2: G + 8, y1: -18, y2: -18, stroke: ink, 'stroke-width': 1.2 });
     const dy = -66;
     el(svg, 'path', { d: `M0 ${dy}H${G}M0 ${dy - 9}V${dy + 9}M${G} ${dy - 9}V${dy + 9}M-5 ${dy + 5}L5 ${dy - 5}M${G - 5} ${dy + 5}L${G + 5} ${dy - 5}`, stroke: 'var(--muted)', 'stroke-width': 1.5, fill: 'none' });
     el(svg, 'rect', { x: G / 2 - 34, y: dy - 11, width: 68, height: 20, fill: 'var(--sheet)' });
     el(svg, 'text', { x: G / 2, y: dy + 5, 'text-anchor': 'middle', class: 'dim' }, '300 mm');
-    el(svg, 'text', { x: G + 112, y: 140 }, 'Bin');
-    el(svg, 'text', { x: MX, y: 96, 'text-anchor': 'middle' }, 'Motor');
-    el(svg, 'text', { x: X0, y: 124, class: 'note' }, 'Boxes come in here');
-    el(svg, 'text', { x: G - 128, y: 200, class: 'dim note' }, 'The gate pushes a box into the bin');
+    el(svg, 'text', { x: G + 112, y: 140 }, L('Bin', 'Bac'));
+    el(svg, 'text', { x: MX, y: 96, 'text-anchor': 'middle' }, L('Motor', 'Moteur'));
+    el(svg, 'text', { x: X0, y: 124, class: 'note' }, L('Boxes come in here', 'Les boîtes entrent ici'));
+    el(svg, 'text', { x: G - 128, y: 200, class: 'dim note' }, L('The gate pushes a box into the bin', 'Le volet pousse une boîte dans le bac'));
   }
   const boxes = el(svg, 'g');
   // Gate: a pusher arm on a pivot. It swings onto the belt when the gate output is on.

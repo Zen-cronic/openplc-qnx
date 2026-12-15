@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="fr-CA" data-phase="running" data-palette="b2">
+<head>
+<!-- Written by scripts/site-fr.mjs from site/index.html. Change the French there. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The project title is set here and nowhere else on the page. The main heading is #headline. -->
+<title>Latcho, le runtime OpenPLC sous QNX 8.0</title>
+<meta name="description" content="Un logiciel d’usine qui plante ne doit pas laisser un convoyeur en marche. Sous QNX 8.0, le runtime libre OpenPLC respecte son temps de cycle sous charge et, s’il plante, un gestionnaire de ressources QNX arrête le convoyeur.">
+<!-- Social preview. Most sites need a full address here, so add the public URL in front once it is chosen. -->
+<meta property="og:image" content="../img/preview.png">
+<!-- The two languages. Search engines want full addresses here too, so put the public URL in front once it is chosen. -->
+<link rel="alternate" hreflang="en" href="../">
+<link rel="alternate" hreflang="fr-CA" href="./">
+<link rel="alternate" hreflang="x-default" href="../">
+<meta name="theme-color" content="#121110">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preload" href="../fonts/r2/SairaSemiCondensed-Medium.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="../fonts/r2/Literata.woff" as="font" type="font/woff" crossorigin media="(min-width: 721px)">
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../css/3d.css">
+<link rel="stylesheet" href="../palette-b2.css">
+<script>
+// The first screen shows the shop floor as its background (bg). ?hero=center and ?hero=ladder keep the two earlier
+// versions for comparison.
+// B2 Night floor is the palette (data-palette="b2" above). ?palette=current shows the earlier light drawing-paper look.
+(() => { const r = document.documentElement, u = new URLSearchParams(location.search), h = u.get('hero'); r.classList.add('js'); r.dataset.hero = ['bg', 'center', 'ladder'].includes(h) ? h : 'bg';
+  const other = u.get('palette') === 'current';
+  if (other) delete r.dataset.palette;
+  // Working product name and descriptor, provisional: change them here and nowhere else.
+  const PRODUCT = { name: 'Latcho', desc: 'le runtime OpenPLC sous QNX 8.0' };
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-product]').forEach((e) => { e.textContent = PRODUCT[e.dataset.product]; });
+    if (other) document.querySelectorAll('#floor-stage [srcset], #floor-stage img').forEach((e) => { for (const a of ['srcset', 'src']) if (e.getAttribute(a)) e.setAttribute(a, e.getAttribute(a).replace(/floor-b2-/g, 'floor-')); });
+  }); })();
+</script>
+<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="../img/floor-plant-wide-1200.webp 1200w, ../img/floor-plant-wide-1880.webp 1880w, ../img/floor-plant-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="../img/floor-plant-tall-780.webp" fetchpriority="high">
+<script type="importmap">
+{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}
+</script>
+<script type="module" src="../js/main.js"></script>
+<script type="module" src="../js/floor3d.js"></script>
+<script type="module" src="../js/3d/mount.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="top" id="top">
+  <div class="top-in">
+    <!-- Working name, provisional: set in the PRODUCT variable in the head script -->
+    <a class="brand" href="#top"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M1 16H7.5M24.5 16H31" stroke="currentColor" stroke-width="3"/><path d="M11 6.5C6.2 10.5 6.2 21.5 11 25.5M21 6.5C25.8 10.5 25.8 21.5 21 25.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/><rect x="12.5" y="12.5" width="7" height="7" fill="var(--brand-sig)"/></svg><span class="brand-words"><span class="brand-name" data-product="name"></span><span class="brand-desc" data-product="desc"></span></span></a>
+    <nav aria-label="Sections de la page" id="nav">
+      <a href="#line">La ligne</a>
+      <a href="#program">Programme</a>
+      <a href="#processes">L’arrêt</a>
+      <a href="#timing">Temps mesurés</a>
+      <a href="#load">Sous charge</a>
+      <a href="#contributions">Contributions</a>
+    </nav>
+    <div class="top-acts">
+      <div class="lang" role="group" aria-label="Langue"><a href="../" lang="en" hreflang="en">English</a><a href="./" lang="fr-CA" hreflang="fr-CA" aria-current="page">Français</a></div>
+      <a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx">Code source</a>
+      <button type="button" class="btn btn-line btn-s menu" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="frame">
+  <div class="rails" aria-hidden="true"><i></i><i></i></div>
+  <section class="sec hero" id="floor" aria-labelledby="headline">
+    <span class="no" aria-hidden="true">1</span>
+    <div class="hero-top">
+      <div class="hero-text">
+        <h1 id="headline"><span>Forcez l’arrêt</span> <span>du runtime.</span> <span>Le convoyeur</span> <span>s’arrête.</span></h1>
+        <div class="hero-copy">
+          <p class="lead lead-ladder">Latcho porte vers QNX 8.0 le runtime libre OpenPLC, le logiciel qui exécute le programme d’un automate (l’ordinateur qui commande une machine). Forcez l’arrêt du runtime du Convoyeur 1, et un processus QNX distinct coupe le moteur et le volet en moins d’un cycle de 10 ms. Relecture d’une ligne simulée sur une machine virtuelle QNX 8.0.</p>
+          <p class="lead lead-3d">Latcho porte vers QNX 8.0 le runtime libre OpenPLC, le logiciel qui exécute le programme d’un automate (l’ordinateur qui commande une machine). Forcez l’arrêt du runtime du Convoyeur 1, et un processus QNX distinct coupe le moteur et le volet jusqu’à ce qu’on appuie sur Marche. Relecture d’une ligne simulée sur une machine virtuelle QNX 8.0.</p>
+          <div class="keys">
+            <button type="button" class="btn btn-stop" data-act="terminate">Forcer l’arrêt du runtime</button>
+            <button type="button" class="btn btn-line" data-act="start" aria-disabled="true">Marche</button>
+          </div>
+          <div class="keys-3d"><a class="btn btn-stop" href="#line">Revoir un arrêt forcé</a></div>
+          <p class="say" aria-live="polite"><b data-word>En marche</b> <span data-line>Le convoyeur amène chaque boîte au volet de tri.</span></p>
+        </div>
+      </div>
+      <div class="stage-wrap">
+        <div class="floor-stage" id="floor-stage">
+          <picture>
+            <source media="(max-width: 720px)" type="image/webp" srcset="../img/floor-plant-tall-780.webp">
+            <img class="floor-poster" src="../img/floor-plant-wide-1880.webp" srcset="../img/floor-plant-wide-1200.webp 1200w, ../img/floor-plant-wide-1880.webp 1880w, ../img/floor-plant-wide-2880.webp 2880w" sizes="100vw" width="1880" height="1003" fetchpriority="high" alt="Une usine en 3D, dessinée dans le navigateur. Au milieu, le Convoyeur 1 est arrêté, ses sorties coupées, et l’armoire de son automate se trouve derrière lui. Devant, quatre postes : lectures Modbus, permissions, trace du noyau et test d’arrêt. D’autres convoyeurs, des armoires et des rayonnages occupent le reste du bâtiment.">
+          </picture>
+          <button type="button" class="btn btn-line btn-s floor-play" id="floor-play" hidden>Animer l’usine en 3D</button>
+          <p class="floor-note" id="floor-note" hidden>Ce navigateur ne peut pas dessiner l’usine en 3D. En voici une image fixe.</p>
+        </div>
+        <div class="c1-read" aria-label="Le Convoyeur 1 dans l’usine">
+          <p class="c1-read-name">Convoyeur 1<small>Le programme de ce projet</small></p>
+          <span class="coils" aria-hidden="true"><span class="coil" data-f="motor" data-on><i></i>Moteur</span><span class="coil" data-f="gate"><i></i>Volet</span></span>
+          <p class="tag" data-f-word data-level="none">En marche</p>
+        </div>
+      </div>
+    </div>
+
+    <section class="sheet floor stations" aria-labelledby="stations-h">
+      <h2 class="rungs-h" id="stations-h">Les quatre postes à l’avant</h2>
+      <ol class="rungs" id="stations">
+        <!-- stations:start -->
+        <li class="m" data-station="modbus">
+          <h3 class="m-name">Écran opérateur par Modbus</h3>
+          <p class="st-big"><b>541</b> <span>lectures Modbus en 12 s, une toutes les 20 ms, toutes avec réponse</span></p>
+          <div class="st-fig"><p class="st-k">Tests Modbus d’OpenPLC sous QNX <b>69 réussis sur 73</b></p><div class="st-cells" role="img" aria-label="69 réussis sur 73, 4 échecs"><span class="st-cells-row" style="--n:73"><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i></i><i></i><i></i><i></i></span></div></div>
+          <p class="st-line">Les 4 échecs se produisent de la même façon dans la branche de développement d’OpenPLC.</p>
+          <div class="station-records"><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/modbus-2026-12-12.txt">Lire le relevé</a></div>
+        </li>
+        <li class="m" data-station="access">
+          <h3 class="m-name">Permissions des processus</h3>
+          <p class="st-big"><b>13 sur 13</b> <span>vérifications de privilèges conformes</span></p>
+          <figure class="st-fig st-scale" aria-label="Priorités de fil d’exécution de 1 à 100. Le runtime peut utiliser 48, 98, 99. La priorité 100 est refusée."><p class="st-k">Priorités que le runtime peut utiliser, de 1 à 99</p><span class="st-ticks" aria-hidden="true"><span class="st-mid" style="left:47.47%">48</span><span class="st-end st-high">98, 99</span></span><span class="st-track"><span class="st-band" style="width:98.99%"></span><i class="st-tick" style="left:47.47%"></i><i class="st-tick" style="left:97.98%"></i><i class="st-tick" style="left:98.99%"></i><i class="st-dot st-x" style="left:100%"></i></span><span class="st-ticks" aria-hidden="true"><span class="st-end">Priorité 100 refusée</span></span></figure>
+          <p class="st-line">Le runtime OpenPLC s’exécute sous l’utilisateur plc, pas root.</p>
+          <div class="station-records"><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/least-privilege-2026-12-12.txt">Lire le relevé</a><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/secpol-2026-12-12.txt">Lire le relevé de la politique de sécurité</a></div>
+        </li>
+        <li class="m" data-station="trace">
+          <h3 class="m-name">Trace du noyau d’un arrêt forcé</h3>
+          <figure class="st-fig st-time" aria-label="Arrêt forcé du runtime à 0 µs. Sorties à l’état sûr à 179 µs. Réveil du superviseur à 2 283 µs."><span class="st-row" aria-hidden="true"><span>Arrêt forcé du runtime <b>0 µs</b></span><span class="st-end">Réveil du superviseur <b>2 283 µs</b></span></span><span class="st-track"><i class="st-dot st-stop" style="left:0"></i><i class="st-dot st-stop" style="left:7.84%"></i><i class="st-dot st-ink" style="left:100%"></i></span><span class="st-gap" style="margin-left:7.84%" aria-hidden="true"><span>environ 2 ms</span></span><span class="st-row" aria-hidden="true"><span style="padding-left:7.84%">Sorties à l’état sûr <b>179 µs</b></span></span></figure>
+          <p class="st-line">Le noyau ferme la connexion du runtime arrêté, et les sorties passent à l’état sûr.</p>
+          <p class="st-big"><b>318</b> <span>messages d’E/S en deux essais tracés, tous traités à la priorité du runtime, 98</span></p>
+          <div class="station-records"><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/trace-termination-2026-12-12.txt">Lire le relevé</a></div>
+        </li>
+        <li class="m" data-station="soak">
+          <h3 class="m-name">Tableau du test d’arrêt</h3>
+          <p class="st-big"><b>423 sur 423</b> <span>arrêts forcés réussis</span></p>
+          <div class="st-fig"><p class="st-k">Un carré par arrêt forcé</p><span class="st-board" role="img" aria-label="423 arrêts forcés réussis sur 423, un carré chacun" style="--cols:47"><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i><i data-on></i></span></div>
+          <p class="st-line">Toutes les 5 minutes pendant 35,9 heures, le test a forcé l’arrêt du runtime OpenPLC, avec les deux processeurs de la machine virtuelle QNX occupés.</p>
+          <details class="st-more"><summary>Détails et 233 cycles en retard</summary><p class="st-k">Un arrêt réussi remplit les trois conditions</p><ol class="st-checks"><li>Sorties à l’état sûr</li><li>Convoyeur arrêté jusqu’à Marche</li><li>Reprise quand on appuie sur Marche</li></ol><dl class="st-rows"><div><dt>Période</dt><dd>Du sam. 12 déc., 21 h 36 HNE, au lun. 14 déc., 9 h 30 HNE</dd></div><div><dt>Sorties à l’état sûr en</dt><dd>0,096 à 0,762 ms, médiane de 0,138 ms</dd></div><div><dt>Cycles, un toutes les 10 ms</dt><dd>12 799 006</dd></div><div><dt>Cycles en retard</dt><dd>233</dd></div></dl><p class="st-note">Un cycle en retard arrive plus de 15 ms après le précédent. Sur les 233, 223 sont survenus entre environ 23 h 08 samedi et 0 h 50 dimanche (HNE), pendant de gros travaux sur le portable hôte. Cause non confirmée.</p></details>
+          <div class="station-records"><a class="btn btn-line btn-s" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/docs/evidence/soak-36h-2026-12-14.txt">Lire le relevé</a></div>
+        </li>
+        <!-- stations:end -->
+      </ol>
+    </section>
+    <figure class="sheet floor" aria-labelledby="floor-cap">
+      <p class="rungs-h">Les dix autres machines et les auteurs de leurs programmes</p>
+      <ol class="rungs" aria-label="Onze machines et les auteurs de leurs programmes">
+        <li class="m c1" id="c1">
+          <p class="m-name">Convoyeur 1<small>Le programme de ce projet</small></p>
+          <div class="c1-belt" id="c1-belt" aria-hidden="true"></div>
+          <span class="coils" aria-hidden="true"><span class="coil" data-c1="motor"><i></i>Moteur</span><span class="coil" data-c1="gate"><i></i>Volet</span></span>
+          <span class="tag" data-word>En marche</span>
+        </li>
+        <li class="m" data-prog="packaging"><p class="m-name">Emballage de boîtes<small>nishitojha, licence MIT</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="Motor_1"><i></i>Convoyeur</span><span class="coil" data-out="Linear_actuator"><i></i>Poussoir</span><span class="coil" data-out="Filling_Process"><i></i>Remplissage</span><span class="coil" data-out="LED"><i></i>Voyant</span></span></li>
+        <li class="m" data-prog="sorting"><p class="m-name">Convoyeur de tri<small>Dhruv Patel, licence MIT</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="CONV_MOTOR_1"><i></i>Convoyeurs</span><span class="coil" data-out="REJECT_SOL"><i></i>Rejet</span><span class="coil" data-out="FAULT_LAMP"><i></i>Voyant de défaut</span></span></li>
+        <li class="m" data-prog="garage"><p class="m-name">Porte à enroulement<small>Jeanne McClure, licence MIT</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="motor_up"><i></i>Montée</span><span class="coil" data-out="motor_down"><i></i>Descente</span><span class="coil" data-out="open_lamp"><i></i>Voyant ouvert</span><span class="coil" data-out="shut_lamp"><i></i>Voyant fermé</span></span></li>
+        <li class="m" data-prog="semaforo"><p class="m-name">Feu de traverse<small>JW Control, licence MIT</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="H1"><i></i>Rouge</span><span class="coil" data-out="H2"><i></i>Jaune</span><span class="coil" data-out="H3"><i></i>Vert</span><span class="coil" data-out="H4"><i></i>Piétons</span></span></li>
+        <li class="m" data-prog="tank"><p class="m-name">Réservoir<small>MH.Lu, licence MIT</small></p><span class="coils" aria-hidden="true"><span class="blk" data-num="level_hmi">Niveau <b>0</b></span><span class="coil" data-out="pump_out"><i></i>Pompe</span></span></li>
+        <li class="m" data-prog="inspection"><p class="m-name">Poste d’inspection<small>Victor Emma-Wele, licence MIT</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="green_out"><i></i>Voyant conforme</span><span class="coil" data-out="red_out"><i></i>Voyant non conforme</span></span></li>
+        <li class="m" data-prog="centrifuge"><p class="m-name">Centrifugeuse<small>Chu Trung Anh, licence Apache-2.0</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="bCentrifugeStatus"><i></i>Voyant d’état</span></span></li>
+        <li class="m" data-prog="conveyor"><p class="m-name">Convoyeur avec avertisseur<small>Gattex11, licence MIT</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="Warning_Horn"><i></i>Avertisseur</span><span class="coil" data-out="Motor"><i></i>Moteur</span><span class="coil" data-out="Run_Lamp"><i></i>Voyant de marche</span></span></li>
+        <li class="m" data-prog="startup"><p class="m-name">Paire de pompes<small>Basil Saad Alqahtani, licence MIT</small></p><span class="coils" aria-hidden="true"><span class="coil" data-out="Motor_1"><i></i>Pompe 1</span><span class="coil" data-out="Motor_2"><i></i>Pompe 2</span></span></li>
+        <li class="m" data-prog="elevator"><p class="m-name">Monte-charge<small>lfoliveira08, licence MIT</small></p><span class="coils" aria-hidden="true"><span class="blk" data-num="PUB_CURRENT_FLOOR">Étage <b>0</b></span><span class="coil" data-out="CALL_FLOOR_1"><i></i>Appel 1</span><span class="coil" data-out="CALL_FLOOR_2"><i></i>Appel 2</span><span class="coil" data-out="CALL_FLOOR_3"><i></i>Appel 3</span></span></li>
+      </ol>
+      <figcaption id="floor-cap">Programmes libres publiés sur GitHub par les personnes nommées, rejoués en boucle à partir d’enregistrements faits sur une machine virtuelle QNX 8.0. Un cercle plein indique une sortie activée.</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec" id="line" aria-labelledby="line-h">
+    <span class="no" aria-hidden="true">2</span>
+    <div class="head">
+      <h2 id="line-h">Sans runtime, le convoyeur s’arrête et attend qu’on appuie sur Marche</h2>
+      <p>Un runtime arrêté ne peut plus couper un moteur. Quand on force son arrêt, le noyau QNX ferme sa connexion, et le gestionnaire de ressources coupe le moteur et le volet en moins de 10 ms. Les deux restent coupés jusqu’à ce qu’une personne appuie sur Marche, au cas où quelqu’un dégagerait un bourrage.</p>
+    </div>
+    <div class="line-grid">
+      <figure class="sheet drawing">
+        <div class="mount-3d" data-3d="line">
+          <picture>
+            <source media="(max-width: 720px)" srcset="../img/3d/line-tall.webp">
+            <img class="still-3d" loading="lazy" decoding="async" src="../img/3d/line-wide.webp" alt="">
+          </picture>
+        </div>
+        <div class="draw" id="draw"></div>
+      </figure>
+      <div class="console" id="console">
+        <div class="plate">
+          <p class="plate-word" data-word>En marche</p>
+          <p class="plate-line" data-line>Le convoyeur amène chaque boîte au volet de tri.</p>
+        </div>
+        <div class="keys">
+          <button type="button" class="btn btn-stop" data-act="terminate">Forcer l’arrêt du runtime</button>
+          <button type="button" class="btn btn-line" data-act="start" aria-disabled="true">Marche</button>
+        </div>
+        <div class="ruler" id="ruler">
+          <p id="ruler-text">Un cycle dure 10 ms. Forcez l’arrêt du runtime pour chronométrer l’arrêt.</p>
+          <div class="ruler-track" aria-hidden="true"><i class="ruler-mark"></i></div>
+          <div class="ruler-ends" aria-hidden="true"><span>0 ms</span><span>5 ms</span><span>10 ms</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="fine">Chaque pression montre un des 205 temps mesurés.</p>
+    <noscript><p class="fine">La ligne animée et les graphiques ont besoin de JavaScript. Le texte et les chiffres mesurés sont tous ici sans lui.</p></noscript>
+  </section>
+
+  <section class="video" id="video" hidden aria-labelledby="video-h"></section>
+
+  <section class="sec" id="program" aria-labelledby="program-h">
+    <span class="no" aria-hidden="true">3</span>
+    <div class="head">
+      <h2 id="program-h">Changez le programme à chaud pour trier des boîtes sur un convoyeur ralenti</h2>
+      <p>L’OpenPLC Editor compile un programme en langage à contacts (ladder), un dessin fait de règles appelées échelons, pour l’exécuter sous QNX 8.0 à chaque cycle de 10 ms. L’échelon à temporisation manque des boîtes quand le convoyeur ralentit. L’échelon à distance prend sa place dans le même processus, sans l’arrêter, et les attrape. Choisissez Temporisation et ralentissez le convoyeur ci-dessous pour voir une boîte manquée.</p>
+    </div>
+    <div class="bench">
+      <div class="bench-line">
+        <div class="controls">
+          <fieldset class="seg">
+            <legend>Ouvrir le volet selon</legend>
+            <label><input type="radio" name="program" value="gate_position" checked><span>Distance parcourue</span></label>
+            <label><input type="radio" name="program" value="gate_time"><span>Temporisation</span></label>
+          </fieldset>
+          <label class="switch"><input type="checkbox" id="slow"><i aria-hidden="true"></i><span>Ralentir le convoyeur à mi-parcours</span></label>
+        </div>
+        <div class="mount-3d" data-3d="bench">
+          <picture>
+            <source media="(max-width: 720px)" srcset="../img/3d/bench-tall.webp">
+            <img class="still-3d" loading="lazy" decoding="async" src="../img/3d/bench-wide.webp" alt="">
+          </picture>
+        </div>
+        <div class="sheet draw-s" id="draw-program"></div>
+        <p class="verdict" id="verdict" aria-live="off"></p>
+        <label class="scrub" id="scrub" hidden><span>Déplacer la boîte sur le convoyeur</span><input type="range" min="-20" max="330" step="2" value="304" id="scrub-in"></label>
+        <p class="fine">Dans les essais enregistrés sur le convoyeur ralenti, l’échelon à temporisation a ouvert le volet 74 à 75 mm trop tôt et a manqué la boîte. L’échelon à distance l’a ouvert à 2 mm près et a dévié les 10 boîtes en 5 essais. Le changement de programme suspend le cycle pendant environ 0,6 s. Les sorties gardent leur état et le convoyeur continue d’avancer.</p>
+      </div>
+      <div class="sheet ladder-sheet">
+        <div class="ladder-top"><h3>Les échelons du programme</h3><p>Le bleu indique ce qui est activé. Calculé par cette page, pas enregistré.</p></div>
+        <ol class="ladder" id="ladder"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="processes" aria-labelledby="processes-h">
+    <span class="no" aria-hidden="true">4</span>
+    <div class="head">
+      <h2 id="processes-h">Un gestionnaire de ressources QNX distinct coupe les sorties</h2>
+      <p>Latcho sépare le runtime, le superviseur et la commande des sorties en processus QNX distincts. Le moteur et le volet sont derrière un gestionnaire de ressources, un processus en espace utilisateur accessible par <code>/dev/plc</code>. Le runtime n’accède jamais à la mémoire de la ligne : il doit passer par ce fichier pour atteindre les sorties. Quand le runtime s’arrête, le noyau QNX ferme sa connexion et le gestionnaire de ressources coupe le moteur et le volet.</p>
+    </div>
+    <div class="wiring sheet" id="flow">
+      <div class="mount-3d" data-3d="stops">
+        <picture>
+          <source media="(max-width: 720px)" srcset="../img/3d/stops-tall.webp">
+          <img class="still-3d" loading="lazy" decoding="async" src="../img/3d/stops-wide.webp" alt="">
+        </picture>
+      </div>
+      <div class="node" data-node="sup"><h3>Superviseur</h3><p data-say="sup">Surveille le runtime</p></div>
+      <div class="wire wire-sup" aria-hidden="true"></div>
+      <div class="node" data-node="run"><h3>Runtime de l’automate</h3><p data-say="run">Exécute le programme ladder</p></div>
+      <div class="wire wire-io" aria-hidden="true"><span class="w w-in"><em>Entrées</em><i></i></span><span class="w w-out"><em>Sorties</em><i></i></span><span class="cut">Connexion fermée</span></div>
+      <div class="node" data-node="dev"><h3>Gestionnaire de ressources</h3><p data-say="dev">Commande le moteur et le volet</p><p class="path"><code>/dev/plc</code></p></div>
+      <div class="wire wire-plant" aria-hidden="true"></div>
+      <div class="node node-plant" data-node="plant"><h3>Convoyeur simulé</h3><div class="draw-p" id="draw-plant"></div><dl><div><dt>Moteur</dt><dd data-say="motor">En marche</dd></div><div><dt>Volet</dt><dd data-say="gate">Fermé</dd></div></dl></div>
+    </div>
+    <div class="flow-act"><button type="button" class="btn btn-stop" data-act="line">Forcer l’arrêt du runtime</button><p class="fine">À chaque cycle de 10 ms, le runtime échange les entrées et les sorties avec le gestionnaire de ressources.</p></div>
+    <ol class="steps" id="steps">
+      <li data-step="1"><b>0&nbsp;ms</b><span>Le runtime est arrêté de force, sans pouvoir rien remettre en ordre.</span></li>
+      <li data-step="2"><b>0,151 ms, médiane</b><span>Le noyau QNX ferme sa connexion, et le gestionnaire de ressources coupe le moteur et le volet.</span></li>
+      <li data-step="3"><b>Environ 1,7 s</b><span>Le superviseur redémarre le runtime, et les sorties restent verrouillées à l’arrêt.</span></li>
+      <li data-step="4"><b>Quand tout est prêt</b><span>Une personne appuie sur Marche, et le convoyeur repart.</span></li>
+    </ol>
+    <p class="fine">Cet arrêt est un verrou logiciel. Ce n’est pas une fonction de sécurité, et rien ici n’est certifié. Sur une vraie machine, l’arrêt d’urgence reste matériel.</p>
+  </section>
+
+  <section class="sec" id="timing" aria-labelledby="timing-h">
+    <span class="no" aria-hidden="true">5</span>
+    <div class="head">
+      <h2 id="timing-h">Les 205 arrêts forcés ont tous verrouillé les sorties à l’arrêt en moins d’un cycle</h2>
+      <p>Chaque bloc est un arrêt forcé enregistré, placé selon le temps qu’il a fallu pour verrouiller le moteur à l’arrêt et le volet fermé. Tous les essais enregistrés sont ici, y compris les plus lents, quand le portable hôte était occupé.</p>
+    </div>
+    <dl class="figs">
+      <div><dt>Médiane</dt><dd>0,151<small>ms</small></dd></div>
+      <div><dt>Le plus lent</dt><dd>4,09<small>ms</small></dd></div>
+      <div><dt>Un cycle</dt><dd>10<small>ms</small></dd></div>
+    </dl>
+    <div class="sheet chart">
+      <div class="seg seg-b" role="group" aria-label="Durée affichée">
+        <button type="button" data-range="scan" aria-pressed="true">Le cycle complet de 10 ms</button>
+        <button type="button" data-range="detail" aria-pressed="false">De 0 à 0,5 ms</button>
+      </div>
+      <div class="mount-3d" data-3d="timing">
+        <picture>
+          <source media="(max-width: 720px)" srcset="../img/3d/timing-tall.webp">
+          <img class="still-3d" loading="lazy" decoding="async" src="../img/3d/timing-wide.webp" alt="">
+        </picture>
+      </div>
+      <canvas id="times" role="img" aria-label="Graphique de 205 arrêts forcés selon le temps jusqu’aux sorties coupées. 150 ont pris 0,2 ms ou moins, 201 moins de 0,5 ms, et quatre entre 2,1 et 4,1 ms. Un cycle dure 10 ms."></canvas>
+    </div>
+    <p class="fine" id="times-note">Mesuré sur un convoyeur simulé dans une machine virtuelle QNX 8.0 (QEMU) sur le portable hôte, dont la charge influence les essais les plus lents. Le temps va de l’arrêt forcé du runtime jusqu’au moment où le gestionnaire de ressources verrouille le moteur à l’arrêt et le volet fermé. Le convoyeur simulé s’arrête au pas suivant de 1 ms.</p>
+  </section>
+
+  <section class="sec" id="load" aria-labelledby="load-h">
+    <span class="no" aria-hidden="true">6</span>
+    <div class="head">
+      <h2 id="load-h">Aucun cycle en retard en 10&nbsp;minutes, avec tous les processeurs occupés</h2>
+      <p>Les deux processeurs de la machine virtuelle étaient occupés par du travail à la priorité 9, sous le cycle d’OpenPLC à la priorité 48. Chaque trait ci-dessous est un cycle de cet essai. Un cycle commencé plus de 15 ms après le précédent serait en rouge.</p>
+    </div>
+    <dl class="figs">
+      <div><dt>Cycles</dt><dd>60 347</dd></div>
+      <div><dt>En retard</dt><dd>0</dd></div>
+      <div><dt>Entre deux débuts de cycle</dt><dd>9,66 à 10,38<small>ms</small></dd></div>
+    </dl>
+    <div class="sheet chart chart-scans"><canvas id="scans" role="img" aria-label="60 347 traits, un pour chaque cycle de l’essai de 10 minutes. Aucun n’est marqué en retard."></canvas></div>
+  </section>
+
+  <section class="sec" id="contributions" aria-labelledby="upstream-h">
+    <span class="no" aria-hidden="true">7</span>
+    <div class="head">
+      <h2 id="upstream-h">Quatre pull requests et deux tickets sont ouverts dans les projets d’origine</h2>
+      <p>Chaque correctif requis pour compiler et exécuter OpenPLC sous QNX est ouvert à la révision dans le projet OpenPLC, avec une recette de compilation pour QNX ports. Les responsables d’OpenPLC ont répondu aux deux tickets et ont invité à envoyer des pull requests.</p>
+    </div>
+    <div class="sheet parts">
+      <table>
+        <thead><tr><th scope="col">N<sup>o</sup></th><th scope="col">Changement</th><th scope="col">Projet</th><th scope="col">État</th></tr></thead>
+        <tbody>
+          <tr><td class="num">288</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/288">Utiliser une priorité de fil d’exécution que QNX accepte</a><span>Corrige la création de fils d’exécution sous QNX pour que celui qui démarre et arrête les programmes puisse se lancer.</span></td><td>Runtime OpenPLC<span>Pull request</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">293</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/293">Compiler et démarrer le noyau d’OpenPLC et son plugiciel IHM sous QNX</a><span>Isole un appel propre à Linux, rend le dossier d’exécution configurable et corrige deux bogues trouvés par les tests d’OpenPLC.</span></td><td>Runtime OpenPLC<span>Pull request</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">290</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/290">Corriger le guide et l’exemple des plugiciels natifs</a><span>Corrige le mauvais type de retour de la fonction de démarrage du plugiciel, dans le guide et dans l’exemple de code.</span></td><td>Runtime OpenPLC<span>Pull request</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">357</td><td><a href="https://github.com/qnx-ports/build-files/pull/357">Ajouter une recette de compilation pour le runtime OpenPLC</a><span>Pour que d’autres puissent compiler le noyau du runtime OpenPLC pour QNX 8.0.</span></td><td>QNX ports, fichiers de compilation<span>Pull request</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">286</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/286">Documentation et exemple des plugiciels natifs</a><span>Signale le mauvais type de retour dans le guide et l’exemple des plugiciels. Le pull request 290 propose le correctif.</span></td><td>Runtime OpenPLC<span>Ticket</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">287</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/287">Un chemin de dossier fixe et un appel système propre à Linux</a><span>Signale un dossier d’exécution fixé dans le code, sur un chemin en lecture seule, et un appel Linux que QNX n’offre pas. Le pull request 293 propose le correctif.</span></td><td>Runtime OpenPLC<span>Ticket</span></td><td><b class="open">Ouvert</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tests">
+      <p><b>Les 25 tests du projet OpenPLC (host tests) réussissent tous sous QNX 8.0</b>, avec cinq petits correctifs au runtime.</p>
+      <div class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </section>
+
+  <section class="sec try" id="try" aria-labelledby="try-h">
+    <span class="no" aria-hidden="true">8</span>
+    <div class="head">
+      <h2 id="try-h">Lancez la démo et vérifiez chaque mesure</h2>
+      <p>Latcho s’adresse aux intégrateurs en automatisation qui montent de petites lignes de tri et aux laboratoires qui enseignent le langage à contacts. La démo en machine virtuelle se lance en une heure environ, sur un ordinateur Linux avec une licence QNX gratuite. Chaque journal de mesure se trouve dans le dépôt. Le code comprend aussi une version pour banc d’essai Raspberry Pi, qui n’a pas encore tourné sur un Pi.</p>
+    </div>
+    <div class="try-acts"><a class="btn btn-ink" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/README.fr.md#essayer">Lire les étapes d’installation</a><a class="btn btn-line" href="https://github.com/Zen-cronic/openplc-qnx/blob/main/FACTS.fr.md">Voir comment c’est mesuré</a></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="frame foot-in">
+    <div class="foot-grid">
+      <div class="foot-about"><p>Latcho est un portage libre du runtime OpenPLC vers QNX 8.0, testé sur un convoyeur de tri simulé.</p><button type="button" class="btn btn-line btn-s" id="motion" aria-pressed="false">Mettre les animations en pause</button></div>
+      <div><h3>Cette page</h3><ul><li><a href="#floor">L’usine</a></li><li><a href="#line">La ligne</a></li><li><a href="#program">Programme</a></li><li><a href="#processes">L’arrêt</a></li><li><a href="#timing">Temps mesurés</a></li><li><a href="#load">Sous charge</a></li><li><a href="#contributions">Contributions</a></li></ul></div>
+      <div><h3>Projet</h3><ul><li><a href="https://github.com/Zen-cronic/openplc-qnx">Code source</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/README.fr.md#essayer">Étapes d’installation</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/FACTS.fr.md">Mesures</a></li><li><a href="https://github.com/Zen-cronic/openplc-qnx/blob/main/LICENSE">Licence GPL-3.0</a></li></ul></div>
+      <div><h3>Contributions à</h3><ul><li><a href="https://github.com/Autonomy-Logic/openplc-runtime">Runtime OpenPLC</a></li><li><a href="https://github.com/qnx-ports/build-files">QNX ports, fichiers de compilation</a></li></ul><h3>Langue</h3><ul><li><a href="../" lang="en" hreflang="en">English</a></li><li><a href="./" lang="fr-CA" hreflang="fr-CA" aria-current="page">Français</a></li></ul></div>
+    </div>
+    <div class="foot-legal">
+      <p>© 2026 Kaung Zin Hein.</p>
+      <p>QNX est une marque de commerce ou une marque déposée de BlackBerry Limited. Ce projet est indépendant. Il n’est ni affilié à BlackBerry, à QNX ou au projet OpenPLC, ni approuvé par eux.</p>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

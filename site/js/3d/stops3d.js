@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { block, rod, turned, lathe, cable, QUARTER } from '../../floor/shopfloor-kit.js';
 import { PLATFORM, SCAN_MS } from './facts.js';
+import { FR, L } from '../lang.js';
 
-const watching = 'Watches the runtime.';
+const MANAGER = 'Resource manager';
+const watching = L('Watches the runtime.', 'Surveille le runtime.');
 const captions = {
-  running: [watching, `Runs the program every ${SCAN_MS} ms.`, 'Owns the motor and gate.'],
-  safe: ['Restarting the runtime.', 'Terminated.', 'Turned the motor off.', 'Motor off. Gate closed.'],
-  waiting: [watching, 'Running again.', 'Keeps the motor off until Start.', 'Stopped. Waiting for Start.'],
+  running: [watching, L(`Runs the program every ${SCAN_MS} ms.`, `Exécute le programme toutes les ${SCAN_MS}\u00a0ms.`), L('Owns the motor and gate.', 'Commande le moteur et le volet.')],
+  safe: [L('Restarting the runtime.', 'Redémarre le runtime.'), L('Terminated.', 'Arrêté de force.'), L('Turned the motor off.', 'A coupé le moteur.'), L('Motor off. Gate closed.', 'Moteur arrêté. Volet fermé.')],
+  waiting: [watching, L('Running again.', 'De nouveau en marche.'), L('Keeps the motor off until Start.', 'Garde le moteur arrêté jusqu’à Marche.'), L('Stopped. Waiting for Start.', 'Arrêté. En attente de Marche.')],
 };
 
 export function connect({ mount, watch }) {
@@ -14,7 +16,7 @@ export function connect({ mount, watch }) {
   const motor = flow.querySelector('[data-say="motor"]'), gate = flow.querySelector('[data-say="gate"]');
   watch(document.documentElement, { attributeFilter: ['data-phase'] });
   for (const word of [motor, gate]) watch(word, { childList: true, characterData: true, subtree: true });
-  const outputs = () => `Motor ${motor.textContent.toLowerCase()}. Gate ${gate.textContent.toLowerCase()}.`;
+  const outputs = () => `${L('Motor', 'Moteur')} ${motor.textContent.toLowerCase()}. ${L('Gate', 'Volet')} ${gate.textContent.toLowerCase()}.`;
   return {
     flat: [...flow.children].filter(el => el !== mount),
     light: { half: 850, reach: 2000, maps: [1536, 1024], normalBias: 0.85 },
@@ -98,7 +100,7 @@ function processes(look, outputs, motor) {
     }
     put(block(bw - 18, 20, 6, 2), M.base, x, y + 48, face);
     for (let i = -4; i <= 4; i++) put(rod(5.3, 3, 12), M.fastener, x + i * 20, y + 48, face + 4, QUARTER);
-    const lines = name === 'Resource manager' ? name.split(' ') : [name];
+    const lines = name === MANAGER ? (FR ? ['Gestionnaire', 'de ressources'] : name.split(' ')) : [name];
     const lettering = lines.map((text, i) => print(model, text, bw - 24, lines.length > 1 ? 49 : 64,
       x, y + 116 + ((lines.length - 1) / 2 - i) * 52, face + 0.5));
     put(turned(38, 13, 3), M.sensor, x, y + 217, z);
@@ -110,8 +112,8 @@ function processes(look, outputs, motor) {
   // Isolate the runtime's cover and body from the kit's shared enclosure finish.
   const housing = M.enclosure.clone();
   const dim = housing.color.clone().lerp(new THREE.Color(T['rule-strong']), 0.9);
-  const supervisor = unit(sup, 'Supervisor'), runtime = unit(run, 'PLC runtime', housing);
-  const manager = unit(dev, 'Resource manager');
+  const supervisor = unit(sup, L('Supervisor', 'Superviseur')), runtime = unit(run, L('PLC runtime', 'Runtime'), housing);
+  const manager = unit(dev, MANAGER);
   const idle = std(T['sheet-2'], 0.55, 0, 0.2), dark = std(T['rule-strong'], 0.65, 0, 0.15);
   const power = signal(T.power), red = signal(T.red), yellow = signal(T.yellow);
   const watchLead = tall
@@ -159,7 +161,7 @@ function processes(look, outputs, motor) {
   const gap = tall
     ? caption(plug.gap, 0.03, 0.97, h / 2 - w * 0.05)
     : caption(plug.gap, 0.32, 0.69, h / 2 + w * 0.09, true);
-  gap.textContent = 'Connection closed by QNX.';
+  gap.textContent = L('Connection closed by QNX.', 'Connexion fermée par QNX.');
 
   let position = 0, from = 0, goal = 0, since = 0;
   return (now, jump) => {
@@ -174,7 +176,7 @@ function processes(look, outputs, motor) {
     housing.color.copy(safe ? dim : M.enclosure.color);
     for (const { face } of runtime.lettering) face.material.opacity = safe ? 0.62 : 1;
     manager.lens.material = safe ? red : phase === 'waiting' ? yellow : power;
-    conveyor.run(phase === 'running' && motor.textContent === 'On', 0);
+    conveyor.run(phase === 'running' && motor.textContent === L('On', 'En marche'), 0);
     if (goal !== Number(safe)) {
       from = position;
       goal = Number(safe);
