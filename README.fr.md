@@ -23,7 +23,7 @@ Un programme d'automate s'exécute en **cycle** répété (lire les capteurs, ex
 - **Exécute les programmes d'autres personnes et Modbus :** **10 projets OpenPLC sur 10** publiés sur GitHub ont fonctionné sous QNX, et chaque sortie vérifiée était juste à chaque cycle ([F23](FACTS.fr.md#le-portage)). Le serveur Modbus TCP d'OpenPLC (un protocole réseau courant en usine) réussit **69 tests sur 73** du projet OpenPLC en amont sous QNX ([F27](FACTS.fr.md#le-portage)).
 - **Fonctionne sans root :** Le runtime s'exécute sous l'utilisateur `plc`, et non root. Sous une politique de sécurité QNX appliquée, il se voit refuser la priorité FIFO 100, `setuid(0)` et les privilèges d'E/S ([F25, F29](FACTS.fr.md#fonctions-qnx-utilisées)).
 
-<!-- VIDEO LINK: set at upload -->
+**Vidéo de démonstration (2 min 44 s, en anglais) :** [à voir sur YouTube](https://youtu.be/LxntxIsYqHk)
 
 Pour vérifier ces affirmations, il suffit de lancer la démo en quatre étapes décrite sous [Essayer](#essayer) (installation complète dans [docs/fr/run.md](docs/fr/run.md)), ou de consulter les commandes de mesure et les journaux derrière chaque numéro F dans [FACTS.fr.md](FACTS.fr.md).
 

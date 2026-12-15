@@ -23,7 +23,7 @@ A PLC program runs in a repeating **scan** (read sensors, run every rule, set ou
 - **Runs other people's programs and Modbus:** **10 of 10** published GitHub OpenPLC projects ran on QNX with every checked output right at every scan ([F23](FACTS.md#the-port)). OpenPLC's Modbus TCP server (a standard factory network protocol) passes **69 of 73** upstream tests on QNX ([F27](FACTS.md#the-port)).
 - **Runs without root:** The runtime runs as user `plc`, not root, and under an enforced QNX security policy it is refused FIFO priority 100, `setuid(0)` and I/O privileges ([F25, F29](FACTS.md#qnx-features-used)).
 
-<!-- VIDEO LINK: set at upload -->
+**Demo video (2:44):** [watch on YouTube](https://youtu.be/LxntxIsYqHk)
 
 To check these claims, run the four-step demo yourself under [Try it](#try-it) (full setup in [docs/run.md](docs/run.md)), or inspect the measurement commands and logs behind every F-number in [FACTS.md](FACTS.md).
 
