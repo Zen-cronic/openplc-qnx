@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.jsx';
 import { conveyorReplay, programReplay } from './replay.js';
 import { world } from './world.js';
+import { L } from './lang.js';
 import css from './plant.css?inline';
 
 const PROGRAMS = ['packaging', 'inspection', 'sorting', 'conveyor', 'startup', 'tank', 'centrifuge', 'garage', 'semaforo', 'elevator'];
@@ -15,7 +16,7 @@ export async function mount(el, options = {}) {
   const base = options.base ? new URL(options.base, document.baseURI) : new URL('../floor/recordings/', import.meta.url);
   const get = path => fetch(new URL(path, base)).then(r => { if (!r.ok) throw new Error(`Missing ${path}`); return r.json(); });
   const [data, c1, ...docs] = await Promise.all([
-    get(options.cards ?? 'floor-cards.json'), get(options.conveyor ?? 'conveyor1.json'),
+    get(options.cards ?? L('floor-cards.json', 'floor-cards.fr.json')), get(options.conveyor ?? 'conveyor1.json'),
     ...PROGRAMS.map(p => get(`third-party/${p}.json`).catch(() => null)),
   ]);
   const programs = {};

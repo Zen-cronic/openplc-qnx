@@ -1,0 +1,553 @@
+{
+  "about": "French copy of floor-cards.json, with the same structure and the same figures. Change both files together.",
+  "repo": "https://github.com/Zen-cronic/openplc-qnx/blob/main/",
+  "pills": {
+    "passed": "Réussi",
+    "recorded": "Enregistré",
+    "checked": "Vérifié",
+    "interim": "Provisoire",
+    "finding": "Constat"
+  },
+  "overview_line": "Les 423 arrêts forcés du test d’arrêts répétés sur 36 heures ont tous arrêté le convoyeur et l’ont gardé à l’arrêt jusqu’à Marche. Un constat reste ouvert : 233 cycles en retard, cause non confirmée.",
+  "counts": [
+    {
+      "value": "423 sur 423",
+      "label": "Arrêts forcés réussis au test d’arrêts répétés sur 36 heures",
+      "item": "soak",
+      "status": "passed",
+      "date": "14 déc."
+    },
+    {
+      "value": "13 sur 13",
+      "label": "Vérifications de privilèges conformes",
+      "item": "access",
+      "status": "passed",
+      "date": "12 déc."
+    },
+    {
+      "value": "541 sur 541",
+      "label": "Lectures Modbus avec réponse",
+      "item": "modbus",
+      "status": "passed",
+      "date": "12 déc."
+    },
+    {
+      "value": "10 sur 10",
+      "label": "Programmes d’autres personnes exacts à chaque cycle",
+      "item": "sorting",
+      "status": "passed",
+      "date": "8 déc."
+    }
+  ],
+  "groups": [
+    {
+      "title": "La ligne de ce projet et ses relevés",
+      "items": [
+        "soak",
+        "line",
+        "trace",
+        "access",
+        "modbus",
+        "controller"
+      ]
+    },
+    {
+      "title": "Programmes d’autres personnes, en relecture",
+      "items": [
+        "packaging",
+        "sorting",
+        "garage",
+        "semaforo",
+        "tank",
+        "inspection",
+        "centrifuge",
+        "conveyor",
+        "startup",
+        "elevator"
+      ]
+    }
+  ],
+  "items": {
+    "line": {
+      "kind": "Le programme de ce projet",
+      "name": "Convoyeur 1",
+      "verdict": "Quand on force l’arrêt du runtime OpenPLC, ce convoyeur s’arrête et attend qu’une personne appuie sur Marche.",
+      "rows": [
+        {
+          "category": "Test d’arrêt, un arrêt forcé toutes les 5 minutes",
+          "result": "423 réussis sur 423 en 35,9 heures : sorties coupées, convoyeur à l’arrêt jusqu’à Marche, puis remis en marche",
+          "status": "passed",
+          "date": "14 déc."
+        },
+        {
+          "category": "Série d’arrêts forcés, runtime sous son propre utilisateur",
+          "result": "15 arrêts forcés, sorties à l’état sûr de 0,126 à 0,378 ms après chacun",
+          "status": "passed",
+          "date": "12 déc."
+        }
+      ],
+      "records": [
+        "closepath"
+      ],
+      "action": "try"
+    },
+    "controller": {
+      "kind": "Armoire de l’automate",
+      "name": "Automate",
+      "verdict": "Exécute le runtime OpenPLC qui commande le Convoyeur 1.",
+      "rows": [
+        {
+          "category": "Exécute",
+          "result": "Le runtime OpenPLC sous QNX 8.0, dans une machine virtuelle. Il ne commande que le Convoyeur 1."
+        },
+        {
+          "category": "Utilisateur du runtime",
+          "result": "plc, uid 1100, pas root",
+          "status": "checked",
+          "date": "12 déc."
+        }
+      ],
+      "records": [
+        "privcheck"
+      ],
+      "action": "try"
+    },
+    "modbus": {
+      "kind": "Écran opérateur par Modbus TCP",
+      "name": "Écran opérateur par Modbus",
+      "verdict": "Chaque lecture Modbus a reçu une réponse pendant que la ligne tournait.",
+      "rows": [
+        {
+          "category": "Lectures pendant que la ligne tournait, toutes les 20 ms",
+          "result": "541 lectures sur 541 avec réponse, en 12 s",
+          "status": "passed",
+          "date": "12 déc."
+        },
+        {
+          "category": "Tests Modbus d’OpenPLC sous QNX",
+          "result": "69 réussis sur 73. Les 4 échecs sont les 2 mêmes tests dans deux dossiers, non propres à QNX selon la lecture du code",
+          "status": "checked",
+          "date": "12 déc."
+        }
+      ],
+      "records": [
+        "modbus"
+      ],
+      "action": "github"
+    },
+    "access": {
+      "kind": "Tableau des permissions",
+      "name": "Permissions des processus",
+      "verdict": "Un processus lancé comme le runtime s’est vu refuser la priorité 100 et l’accès root.",
+      "rows": [
+        {
+          "category": "Vérification des privilèges, avec un processus lancé comme le runtime",
+          "result": "13 conformes sur 13 : priorités 48, 98 et 99 permises, priorité 100 et setuid(0) refusés",
+          "status": "passed",
+          "date": "12 déc."
+        },
+        {
+          "category": "Politique de sécurité QNX appliquée, sur une deuxième image",
+          "result": "La démo a réussi 16 vérifications sur 16 sous cette politique",
+          "status": "passed",
+          "date": "12 déc."
+        }
+      ],
+      "records": [
+        "privcheck",
+        "secpol"
+      ],
+      "action": "github"
+    },
+    "trace": {
+      "kind": "Enregistreur graphique, trace du noyau",
+      "name": "Trace du noyau d’un arrêt forcé",
+      "verdict": "La trace du noyau QNX montre les sorties à l’état sûr 0,179 ms après l’arrêt forcé.",
+      "rows": [
+        {
+          "category": "Un arrêt forcé, enregistré par le noyau instrumenté de QNX",
+          "result": "Sorties à l’état sûr 0,179 ms après l’arrêt forcé du runtime",
+          "status": "recorded",
+          "date": "12 déc."
+        },
+        {
+          "category": "Héritage de priorité dans la même trace",
+          "result": "Les 318 messages d’E/S du runtime, dans deux essais tracés, ont été traités à la priorité de l’expéditeur, 98",
+          "status": "recorded",
+          "date": "12 déc."
+        }
+      ],
+      "records": [
+        "trace"
+      ],
+      "action": "github"
+    },
+    "soak": {
+      "kind": "Test d’arrêt, un arrêt forcé toutes les 5 minutes",
+      "name": "Tableau du test d’arrêt",
+      "big": {
+        "value": "423 sur 423",
+        "label": "arrêts forcés réussis"
+      },
+      "verdict": "Pendant 35,9 heures, avec les deux processeurs de la machine virtuelle QNX occupés.",
+      "more": "Détails et 233 cycles en retard",
+      "rows": [
+        {
+          "category": "Arrêts forcés, un toutes les 5 minutes",
+          "result": "423 réussis sur 423 en 35,9 heures",
+          "status": "passed",
+          "date": "14 déc."
+        },
+        {
+          "category": "Sorties à l’état sûr après chaque arrêt forcé",
+          "result": "De 0,096 à 0,762 ms, médiane de 0,138 ms",
+          "status": "recorded",
+          "date": "14 déc."
+        },
+        {
+          "category": "Cycles en retard, plus de 15 ms après le précédent",
+          "result": "233 sur 12 799 006. De ce nombre, 223 sont survenus entre environ 23 h 08 samedi et 0 h 50 dimanche (HNE), pendant de gros travaux sur le portable qui héberge la machine virtuelle. Cause non confirmée",
+          "status": "finding",
+          "date": "14 déc."
+        }
+      ],
+      "records": [
+        "soak"
+      ],
+      "action": "try"
+    },
+    "packaging": {
+      "kind": "Programme d’une autre personne",
+      "check": "156 250 valeurs, 0 erreur"
+    },
+    "sorting": {
+      "kind": "Programme d’une autre personne",
+      "check": "6 125 valeurs, 0 erreur"
+    },
+    "garage": {
+      "kind": "Programme d’une autre personne",
+      "check": "1 250 valeurs, 0 erreur"
+    },
+    "semaforo": {
+      "kind": "Programme d’une autre personne",
+      "check": "20 000 valeurs, 0 erreur"
+    },
+    "tank": {
+      "kind": "Programme d’une autre personne",
+      "check": "220 valeurs, 0 erreur"
+    },
+    "inspection": {
+      "kind": "Programme d’une autre personne",
+      "check": "130 valeurs, 0 erreur"
+    },
+    "centrifuge": {
+      "kind": "Programme d’une autre personne",
+      "check": "2 000 valeurs, 0 erreur"
+    },
+    "conveyor": {
+      "kind": "Programme d’une autre personne",
+      "check": "2 500 valeurs, 0 erreur"
+    },
+    "startup": {
+      "kind": "Programme d’une autre personne",
+      "check": "1 300 valeurs, 0 erreur"
+    },
+    "elevator": {
+      "kind": "Programme d’une autre personne",
+      "check": "2 340 valeurs, 0 erreur"
+    }
+  },
+  "machine_rows": {
+    "check_category": "Chaque sortie vérifiée à chaque cycle sous QNX",
+    "check_status": "passed",
+    "check_date": "8 déc.",
+    "verdict": "Sous QNX, ses sorties ont donné les valeurs attendues à chaque cycle.",
+    "records": [
+      "thirdparty"
+    ],
+    "action": "github"
+  },
+  "records": {
+    "soak": {
+      "file": "docs/evidence/soak-36h-2026-12-14.txt",
+      "title": "Test d’arrêt",
+      "id": "Test d’arrêts répétés sur 36 heures, un arrêt forcé toutes les 5 minutes",
+      "fields": [
+        [
+          "Équipement",
+          "Convoyeur 1 et son automate"
+        ],
+        [
+          "Date",
+          "Du sam. 12 déc. 2026, 21 h 36 HNE, au lun. 14 déc., 9 h 30 HNE"
+        ],
+        [
+          "Machine",
+          "Machine virtuelle QEMU x86_64, QNX 8.0.0, les deux processeurs occupés à la priorité 9"
+        ],
+        [
+          "Arrêts forcés",
+          "423, chacun avec le signal 9, que le runtime ne peut pas intercepter"
+        ]
+      ],
+      "checks_title": "Vérifications",
+      "checks": [
+        "423 réussis sur 423 : sorties coupées, convoyeur à l’arrêt jusqu’à Marche, puis remis en marche",
+        "Sorties verrouillées à l’état sûr de 0,096 à 0,762 ms après l’arrêt forcé du runtime, médiane de 0,138 ms",
+        "Convoyeur simulé arrêté de 0,148 à 1,329 ms après, médiane de 0,709 ms",
+        "12 799 006 cycles, dont 233 en retard",
+        "Lectures Modbus toutes les 10 s : 12 694 réponses sur 12 694"
+      ],
+      "findings": [
+        "Une machine virtuelle QEMU sur un portable, pas du matériel réel.",
+        "Un cycle en retard a commencé plus de 15 ms après le précédent. Sur les 233, 223 sont survenus entre environ 23 h 08 samedi et 0 h 50 dimanche (HNE), pendant de gros travaux sur le portable. Les autres sont survenus un à la fois. Cause non confirmée.",
+        "Le portable ne s’est jamais mis en veille pendant l’essai : 0 interruption en 35,9 heures."
+      ]
+    },
+    "closepath": {
+      "file": "docs/evidence/close-path-set-runtime-user-2026-12-12.txt",
+      "title": "Série d’arrêts forcés",
+      "id": "Série par fermeture de connexion, runtime sous son propre utilisateur",
+      "fields": [
+        [
+          "Équipement",
+          "Convoyeur 1"
+        ],
+        [
+          "Date",
+          "Sam. 12 déc. 2026, de 19 h 38 à 19 h 41 HNE"
+        ],
+        [
+          "Machine",
+          "Machine virtuelle QEMU x86_64, QNX 8.0.0"
+        ],
+        [
+          "Arrêts forcés",
+          "15, chacun avec le signal 9, que le runtime ne peut pas intercepter"
+        ]
+      ],
+      "checks_title": "Vérifications",
+      "checks": [
+        "Sorties verrouillées à l’état sûr de 0,126 à 0,378 ms après l’arrêt forcé du runtime, médiane de 0,160 ms",
+        "Convoyeur simulé arrêté de 0,384 à 1,136 ms après, médiane de 0,657 ms",
+        "Runtime redémarré, sorties coupées jusqu’à Marche",
+        "Convoyeur toujours arrêté 1 s plus tard, en attente de Marche",
+        "Boîte 6 déviée après le redémarrage",
+        "Script de démo, 7 essais : chaque étape réussie dans les 7 (7 ALL BEATS PASS, 0 SOME BEATS FAILED)"
+      ],
+      "findings": [
+        "Une machine virtuelle QEMU sur un portable, pas du matériel réel.",
+        "10 des 15 arrêts forcés ont eu lieu avec les deux processeurs virtuels occupés à la priorité 9.",
+        "Sans la fermeture de connexion, c’est le superviseur qui a mis les sorties à l’état sûr : 2 arrêts forcés, de 0,639 à 0,978 ms."
+      ]
+    },
+    "modbus": {
+      "file": "docs/evidence/modbus-2026-12-12.txt",
+      "title": "Serveur Modbus TCP",
+      "id": "Le serveur Modbus d’OpenPLC, dans le runtime",
+      "fields": [
+        [
+          "Équipement",
+          "Écran opérateur par Modbus"
+        ],
+        [
+          "Date",
+          "Sam. 12 déc. 2026, de 20 h 31 à 20 h 33 HNE"
+        ],
+        [
+          "Machine",
+          "Machine virtuelle QEMU x86_64, QNX 8.0"
+        ],
+        [
+          "Serveur",
+          "Le plugiciel modbus_slave d’OpenPLC, port 5020, inchangé"
+        ]
+      ],
+      "checks_title": "Vérifications",
+      "checks": [
+        "Serveur à l’écoute dans le runtime, qui s’exécute sous plc (uid 1100), pas root",
+        "541 lectures en 12 s, 20 changements vus, 0 lecture sans réponse",
+        "Démo avec le serveur actif : ALL BEATS PASS (13 vérifications, dont l’arrêt forcé, l’attente de Marche et le redémarrage)",
+        "Le fichier de tests exigé par l’intégration continue d’OpenPLC : 26 réussis sur 26"
+      ],
+      "findings": [
+        "Tests Modbus d’OpenPLC sous QNX : 69 réussis sur 73. Les 2 tests en échec, test_datablock_invalid_sba et test_read_zero_length, échouent dans les deux copies de la suite du plugiciel.",
+        "L’intégration continue d’OpenPLC saute ce dossier, déjà en échec sur la branche de développement d’OpenPLC. Non exécuté sous Linux pour comparer."
+      ]
+    },
+    "privcheck": {
+      "file": "docs/evidence/least-privilege-2026-12-12.txt",
+      "title": "Vérification des privilèges",
+      "id": "privcheck, lancé de la même façon que le runtime",
+      "fields": [
+        [
+          "Équipement",
+          "Le runtime OpenPLC, plc_main"
+        ],
+        [
+          "Date",
+          "Sam. 12 déc. 2026, 20 h 11 HNE (une 13e vérification ajoutée à 21 h 33)"
+        ],
+        [
+          "Machine",
+          "Machine virtuelle QEMU x86_64, QNX 8.0"
+        ],
+        [
+          "S’exécute sous",
+          "plc, uid 1100, avec les priorités 1 à 99 et le verrouillage de la mémoire"
+        ]
+      ],
+      "checks_title": "13 conformes sur 13",
+      "checks": [
+        "SCHED_FIFO 48 (tâche de cycle) permis",
+        "SCHED_FIFO 98 (répartiteur) permis",
+        "SCHED_FIFO 99 (chien de garde) permis",
+        "mlockall permis",
+        "Ouvrir /dev/plc en lecture et écriture (son groupe) permis",
+        "SCHED_FIFO 100 refusé",
+        "Ouvrir le bloc partagé de la ligne refusé",
+        "Ouvrir /etc/passwd en écriture refusé",
+        "Enregistrer un chemin (resmgr_attach) refusé",
+        "setuid(0) refusé",
+        "S’accorder l’accès aux E/S (procmgr_ability) refusé",
+        "Prendre les privilèges d’E/S (ThreadCtl) refusé",
+        "Envoyer un signal à procnto (kill(1, 0)) refusé"
+      ],
+      "findings": [
+        "Trouvé par cette vérification et corrigé avant le commit : dans la version initiale, le plafond de priorité n’était pas appliqué, et l’utilisateur du runtime pouvait choisir la priorité 100. include/runas.h transmet maintenant la plage en une entrée.",
+        "Le serveur de l’écran opérateur, hmi-server, abandonne aussi root. Il s’exécute sous plchmi, uid 1101."
+      ]
+    },
+    "secpol": {
+      "file": "docs/evidence/secpol-2026-12-12.txt",
+      "title": "Politique de sécurité",
+      "id": "La ligne sous une politique de sécurité QNX appliquée",
+      "fields": [
+        [
+          "Équipement",
+          "Les quatre processus de la ligne, chacun avec son propre type"
+        ],
+        [
+          "Date",
+          "Sam. 12 déc. 2026, 21 h 06, puis de 21 h 33 à 21 h 35 HNE"
+        ],
+        [
+          "Machine",
+          "Une deuxième image QEMU construite avec --secpol=secure"
+        ],
+        [
+          "Runtime",
+          "plc_main_t, uid 1100"
+        ]
+      ],
+      "checks_title": "Vérifications",
+      "checks": [
+        "Démo : ALL BEATS PASS, 16 sur 16, sorties mises à l’état sûr par la fermeture de connexion en 0,371 ms",
+        "Vérification des privilèges sous cette politique : tout est conforme",
+        "Modbus : 157 lectures en 8 s, 0 sans réponse"
+      ],
+      "findings": [
+        "Le SIGTERM envoyé par root aux processus non root de la ligne est refusé, SIGKILL fonctionne. Pas encore expliqué, consigné.",
+        "L’image standard utilisée partout ailleurs reste inchangée."
+      ]
+    },
+    "trace": {
+      "file": "docs/evidence/trace-termination-2026-12-12.txt",
+      "title": "Trace du noyau",
+      "id": "Essai 20261212-203602",
+      "fields": [
+        [
+          "Équipement",
+          "Convoyeur 1 et son automate"
+        ],
+        [
+          "Date",
+          "Sam. 12 déc. 2026, 20 h 36 HNE"
+        ],
+        [
+          "Machine",
+          "Machine virtuelle QEMU x86_64, QNX 8.0.0"
+        ],
+        [
+          "Noyau",
+          "procnto-smp-instr, tracé avec tracelogger"
+        ]
+      ],
+      "checks_title": "Vérifications",
+      "checks": [
+        "Sorties verrouillées à l’état sûr 0,179 ms après l’arrêt forcé du runtime (moteur arrêté, volet fermé), par le gestionnaire de fermeture /dev/plc de lineplant",
+        "Convoyeur simulé arrêté 0,252 ms après l’arrêt forcé du runtime, au pas suivant de 1 ms",
+        "158 messages d’E/S du répartiteur du runtime à la priorité 98, traités par lineplant à 98"
+      ],
+      "timeline_title": "Microsecondes après l’arrêt forcé du runtime",
+      "timeline": [
+        [
+          "0,0",
+          "linekill force l’arrêt de plc_main"
+        ],
+        [
+          "28,7 à 48,0",
+          "Les 6 fils d’exécution du runtime ont pris fin"
+        ],
+        [
+          "174,6",
+          "lineplant reçoit la fermeture de la connexion /dev/plc du runtime"
+        ],
+        [
+          "250,7",
+          "Le pas de 1 ms de lineplant s’exécute : le convoyeur s’arrête"
+        ],
+        [
+          "2283,4",
+          "Le superviseur, linesup, reprend après waitpid()"
+        ]
+      ],
+      "findings": [
+        "Une machine virtuelle QEMU sur un portable, pas du matériel réel.",
+        "La trace ne contient que les événements de l’application. Les fichiers de trace, de 2,5 Mo chacun, ne sont pas dans le dépôt.",
+        "Un deuxième essai le même soir : sorties à l’état sûr en 0,169 ms, convoyeur arrêté en 0,430 ms."
+      ]
+    },
+    "thirdparty": {
+      "file": "docs/evidence/third-party-programs-2026-12-08.txt",
+      "title": "Vérification des programmes de tiers",
+      "id": "third-party/run.sh au commit 1e3ebed",
+      "fields": [
+        [
+          "Équipement",
+          "10 machines de cette usine"
+        ],
+        [
+          "Date",
+          "Mar. 8 déc. 2026, 17 h 27 HNE"
+        ],
+        [
+          "Machine",
+          "Machine virtuelle QEMU x86_64, QNX 8.0.0"
+        ],
+        [
+          "Runtime",
+          "OpenPLC Runtime v4.4.0, un processus pour tous les programmes"
+        ]
+      ],
+      "checks_title": "Chaque sortie exacte à chaque cycle",
+      "checks": [
+        "packaging, nishitojha : 156 250 valeurs, 0 erreur",
+        "semaforo, JW Control : 20 000 valeurs, 0 erreur",
+        "sorting, Dhruv Patel : 6 125 valeurs, 0 erreur",
+        "conveyor, Gattex11 : 2 500 valeurs, 0 erreur",
+        "elevator, lfoliveira08 : 2 340 valeurs, 0 erreur",
+        "centrifuge, Chu Trung Anh : 2 000 valeurs, 0 erreur",
+        "startup, Basil Saad Alqahtani : 1 300 valeurs, 0 erreur",
+        "garage, Jeanne McClure : 1 250 valeurs, 0 erreur",
+        "tank, MH.Lu : 220 valeurs, 0 erreur",
+        "inspection, Victor Emma-Wele : 130 valeurs, 0 erreur",
+        "Contrôles avec une erreur introduite : 2 détectées sur 2"
+      ],
+      "findings": [
+        "Petits programmes seulement, avec des entrées simulées.",
+        "3 compilés tels que publiés. 7 ont demandé un changement aux réglages du projet. Aucun code source de programme n’a été modifié."
+      ]
+    }
+  }
+}

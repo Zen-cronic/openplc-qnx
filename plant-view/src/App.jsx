@@ -8,10 +8,11 @@ import { C } from './mats.js';
 import { Plant } from './Plant.jsx';
 import { CameraRig, restOf } from './Camera.jsx';
 import { buildItems, hoverLine } from './cards.js';
+import { FR, L, said } from './lang.js';
 
 // Conveyor 1, its four stations, the ten recorded machines and the controller, then the whole floor (the floor view's order)
 // Conveyor 1's state in the same words as the page beside it
-const stateWord = ({ level, word }) => (level === 'alarm' ? 'Outputs off' : level === 'info' ? 'Waiting for Start' : level === 'warn' ? word : 'Running');
+const stateWord = ({ level, word }) => (level === 'alarm' ? L('Outputs off', 'Sorties coupées') : level === 'info' ? L('Waiting for Start', 'En attente de Marche') : level === 'warn' ? said(word) : L('Running', 'En marche'));
 const TOUR = ['line', 'modbus', 'access', 'trace', 'soak', 'garage', 'sorting', 'semaforo', 'packaging', 'tank', 'inspection', 'centrifuge', 'conveyor', 'startup', 'elevator', 'controller'];
 const TOUR_MS = 6500;
 const COUNTS = (() => {
@@ -60,6 +61,10 @@ function Projector({ tags, leader, cardRef, layout }) {
   return null;
 }
 
+// A station's short label on the floor
+const TAGS = { modbus: 'Lectures Modbus', access: 'Permissions', trace: 'Trace du noyau', soak: 'Test d’arrêt' };
+const tagOf = m => m.tag && L(m.tag, TAGS[m.id]);
+
 function Pill({ row, pills }) {
   if (!row.status) return null;
   return <span className="pl-pill" data-status={row.status}>{pills[row.status]} {row.date}</span>;
@@ -67,17 +72,17 @@ function Pill({ row, pills }) {
 
 // The friendly name of each recorded output, as the landing page's machine list names them
 const OUTPUTS = {
-  packaging: [['Motor_1', 'Belt'], ['Linear_actuator', 'Pusher'], ['Filling_Process', 'Filling'], ['LED', 'Lamp']],
-  sorting: [['CONV_MOTOR_1', 'Belts'], ['REJECT_SOL', 'Reject'], ['FAULT_LAMP', 'Fault lamp']],
-  garage: [['motor_up', 'Up'], ['motor_down', 'Down'], ['open_lamp', 'Open lamp'], ['shut_lamp', 'Shut lamp'], ['ajar_lamp', 'Ajar lamp']],
-  semaforo: [['H1', 'Red'], ['H2', 'Yellow'], ['H3', 'Green'], ['H4', 'Walk']],
+  packaging: [['Motor_1', L('Belt', 'Convoyeur')], ['Linear_actuator', L('Pusher', 'Poussoir')], ['Filling_Process', L('Filling', 'Remplissage')], ['LED', L('Lamp', 'Voyant')]],
+  sorting: [['CONV_MOTOR_1', L('Belts', 'Convoyeurs')], ['REJECT_SOL', L('Reject', 'Rejet')], ['FAULT_LAMP', L('Fault lamp', 'Voyant de défaut')]],
+  garage: [['motor_up', L('Up', 'Montée')], ['motor_down', L('Down', 'Descente')], ['open_lamp', L('Open lamp', 'Voyant ouvert')], ['shut_lamp', L('Shut lamp', 'Voyant fermé')], ['ajar_lamp', L('Ajar lamp', 'Voyant entrouvert')]],
+  semaforo: [['H1', L('Red', 'Rouge')], ['H2', L('Yellow', 'Jaune')], ['H3', L('Green', 'Vert')], ['H4', L('Walk', 'Piétons')]],
   // The tank program declares its level as INT with no unit, so the card shows the signed raw value. Its gauge reads 0 to 200.
-  tank: [['level_hmi', 'Level, raw value', 'int16'], ['pump_out', 'Pump']],
-  inspection: [['green_out', 'Pass lamp'], ['red_out', 'Fail lamp']],
-  centrifuge: [['bCentrifugeStatus', 'Status lamp']],
-  conveyor: [['Warning_Horn', 'Horn'], ['Motor', 'Motor'], ['Run_Lamp', 'Run lamp']],
-  startup: [['Motor_1', 'Pump 1'], ['Motor_2', 'Pump 2']],
-  elevator: [['PUB_CURRENT_FLOOR', 'Floor', 'num'], ['PUB_ELEVATOR_MOVING', 'Moving'], ['CALL_FLOOR_1', 'Call 1'], ['CALL_FLOOR_2', 'Call 2'], ['CALL_FLOOR_3', 'Call 3']],
+  tank: [['level_hmi', L('Level, raw value', 'Niveau, valeur brute'), 'int16'], ['pump_out', L('Pump', 'Pompe')]],
+  inspection: [['green_out', L('Pass lamp', 'Voyant conforme')], ['red_out', L('Fail lamp', 'Voyant non conforme')]],
+  centrifuge: [['bCentrifugeStatus', L('Status lamp', 'Voyant d’état')]],
+  conveyor: [['Warning_Horn', L('Horn', 'Avertisseur')], ['Motor', L('Motor', 'Moteur')], ['Run_Lamp', L('Run lamp', 'Voyant de marche')]],
+  startup: [['Motor_1', L('Pump 1', 'Pompe 1')], ['Motor_2', L('Pump 2', 'Pompe 2')]],
+  elevator: [['PUB_CURRENT_FLOOR', L('Floor', 'Étage'), 'num'], ['PUB_ELEVATOR_MOVING', L('Moving', 'En mouvement')], ['CALL_FLOOR_1', L('Call 1', 'Appel 1')], ['CALL_FLOOR_2', L('Call 2', 'Appel 2')], ['CALL_FLOOR_3', L('Call 3', 'Appel 3')]],
 };
 // A recorded machine's outputs now, On or Off (or the number, for a level or a floor), from its recording
 function Outputs({ id, playing }) {
@@ -93,8 +98,8 @@ function Outputs({ id, playing }) {
   if (!list.length) return null;
   return (
     <div className="pl-outs">
-      <p className="pl-outs-h">Outputs now</p>
-      <ul>{list.map(([k, label, num], i) => <li key={k} data-on={on[i] && !num ? '1' : ''} data-num={num ? '1' : ''} data-wide={num === 'int16' ? '1' : ''}><i aria-hidden="true" />{label}<b>{num ? on[i] : on[i] ? 'On' : 'Off'}</b>{num === 'int16' && (on[i] < 0 || on[i] > 200) && <small>A test value out of range</small>}</li>)}</ul>
+      <p className="pl-outs-h">{L('Outputs now', 'Sorties en ce moment')}</p>
+      <ul>{list.map(([k, label, num], i) => <li key={k} data-on={on[i] && !num ? '1' : ''} data-num={num ? '1' : ''} data-wide={num === 'int16' ? '1' : ''}><i aria-hidden="true" />{label}<b>{num ? on[i] : on[i] ? L('On', 'Activé') : L('Off', 'Désactivé')}</b>{num === 'int16' && (on[i] < 0 || on[i] > 200) && <small>{L('A test value out of range', 'Une valeur de test hors plage')}</small>}</li>)}</ul>
     </div>
   );
 }
@@ -103,16 +108,16 @@ function Card({ item, data, onClose, onRecord, zoomed, onZoom, cardRef, c1, line
   const head = useRef();
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, [item.id]);
   const action = item.action === 'github' && item.records?.[0]
-    ? <a className="pl-btn pl-primary" href={data.repo + data.records[item.records[0]].file}>Open the record on GitHub</a>
-    : item.action === 'try' ? <a className="pl-btn pl-primary" href={lineHref}>Open the termination demo</a> : null;
-  const kind = item.group === 'scenery' ? `Scenery, ${item.kind.toLowerCase()}` : item.group === 'recorded' && item.author ? `Program by ${item.author}` : item.kind;
+    ? <a className="pl-btn pl-primary" href={data.repo + data.records[item.records[0]].file}>{L('Open the record on GitHub', 'Ouvrir le relevé sur GitHub')}</a>
+    : item.action === 'try' ? <a className="pl-btn pl-primary" href={lineHref}>{L('Open the termination demo', 'Ouvrir la démo d’arrêt forcé')}</a> : null;
+  const kind = item.group === 'scenery' ? `${L('Scenery', 'Décor')}, ${item.kind.toLowerCase()}` : item.group === 'recorded' && item.author ? `${L('Program by', 'Programme de')} ${item.author}` : item.kind;
   const hasMore = item.rows.length > 0 || item.id === 'line';
   return (
     <aside className="pl-card" ref={cardRef} aria-labelledby="pl-card-name" data-group={item.group}>
       <header>
         <p className="pl-kind">{kind}</p>
         <h2 id="pl-card-name" tabIndex={-1} ref={head}>{item.name}</h2>
-        <button type="button" className="pl-btn" onClick={onClose}>Close</button>
+        <button type="button" className="pl-btn" onClick={onClose}>{L('Close', 'Fermer')}</button>
       </header>
       <div className="pl-body">
         {(item.id === 'line' || item.id === 'controller') && c1}
@@ -121,8 +126,8 @@ function Card({ item, data, onClose, onRecord, zoomed, onZoom, cardRef, c1, line
         <p className="pl-verdict">{item.verdict}</p>
         {hasMore && (
           <details className="pl-more">
-          <summary>{item.more ?? 'Check results and records'}</summary>
-          {item.id === 'line' && <p className="pl-watch">When the runtime is terminated, the motor stops, the gate closes, and the belt waits until the recorded run presses Start, about 6 s later. The lines beside it keep moving.</p>}
+          <summary>{item.more ?? L('Check results and records', 'Résultats et relevés')}</summary>
+          {item.id === 'line' && <p className="pl-watch">{L('When the runtime is terminated, the motor stops, the gate closes, and the belt waits until the recorded run presses Start, about 6 s later. The lines beside it keep moving.', 'Quand on force l’arrêt du runtime, le moteur s’arrête, le volet se ferme et le convoyeur attend que l’on appuie sur Marche dans l’essai enregistré, environ 6\u00a0s plus tard. Les lignes voisines continuent de tourner.')}</p>}
           <dl className="pl-rows">
             {item.rows.map((r, i) => (
               <div key={i}><dt>{r.category}</dt><dd>{r.result}</dd><Pill row={r} pills={data.pills} /></div>
@@ -130,14 +135,14 @@ function Card({ item, data, onClose, onRecord, zoomed, onZoom, cardRef, c1, line
           </dl>
         {item.pending && <p className="pl-pending"><b>{item.pending.title}</b> {item.pending.note}</p>}
         {(item.records || []).map(id => data.records[id] && (
-          <button key={id} type="button" className="pl-btn pl-record-btn" onClick={() => onRecord(id)}>Read the record: {data.records[id].title.toLowerCase()}</button>
+          <button key={id} type="button" className="pl-btn pl-record-btn" onClick={() => onRecord(id)}>{L('Read the record: ', 'Lire le relevé\u00a0: ')}{FR ? data.records[id].title.charAt(0).toLowerCase() + data.records[id].title.slice(1) : data.records[id].title.toLowerCase()}</button>
         ))}
           </details>
         )}
       </div>
       <footer>
         {action}
-        <button type="button" className="pl-btn" onClick={onZoom}>{zoomed ? 'Whole floor' : 'Look closer'}</button>
+        <button type="button" className="pl-btn" onClick={onZoom}>{zoomed ? L('Whole floor', 'Toute l’usine') : L('Look closer', 'Voir de plus près')}</button>
       </footer>
     </aside>
   );
@@ -153,8 +158,12 @@ function licenceLine(list) {
   const [main] = [...count].sort((a, b) => b[1] - a[1])[0] ?? [];
   if (!main) return '';
   const rest = list.filter(it => it.licence && it.licence !== main);
+  if (FR) return rest.length ? `Licence ${main} pour tous, sauf ${rest.map(it => `${it.name} (${it.licence})`).join(' et ')}.` : `Licence ${main} pour tous.`;
   return rest.length ? `All ${main} licence except ${rest.map(it => `${it.name}, ${it.licence}`).join(' and ')}.` : `All ${main} licence.`;
 }
+
+// "423 of 423" in the cards' own language
+const OF = L(' of ', ' sur ');
 
 function Overview({ data, items, onPick, onClose }) {
   const ref = useRef();
@@ -167,17 +176,17 @@ function Overview({ data, items, onPick, onClose }) {
   const names = scenery.map((it, i) => (i ? it.name.charAt(0).toLowerCase() + it.name.slice(1) : it.name));
   return (
     <dialog className="pl-overview" ref={ref} aria-labelledby="pl-ov-h">
-      <header><h2 id="pl-ov-h">All machines</h2><button type="button" className="pl-btn" onClick={() => ref.current.close()}>Close</button></header>
-      <p className="pl-note">Pick a number or a machine to show it on the floor and open its card, with the dates and records.</p>
+      <header><h2 id="pl-ov-h">{L('All machines', 'Toutes les machines')}</h2><button type="button" className="pl-btn" onClick={() => ref.current.close()}>{L('Close', 'Fermer')}</button></header>
+      <p className="pl-note">{L('Pick a number or a machine to show it on the floor and open its card, with the dates and records.', 'Choisissez un chiffre ou une machine pour la voir dans l’usine et ouvrir sa fiche, avec les dates et les relevés.')}</p>
       <div className="pl-counts">
         {data.counts.map(c => (
           <button key={c.item} type="button" className="pl-count" onClick={() => pick(c.item)}>
-            <b>{c.value.split(' of ')[0]}{c.value.includes(' of ') && <small> of {c.value.split(' of ')[1]}</small>}</b><span>{c.label}</span>
+            <b>{c.value.split(OF)[0]}{c.value.includes(OF) && <small>{OF}{c.value.split(OF)[1]}</small>}</b><span>{c.label}</span>
           </button>
         ))}
       </div>
       <section>
-        <h3>Conveyor 1 and its records</h3>
+        <h3>{L('Conveyor 1 and its records', 'Le Convoyeur 1 et ses relevés')}</h3>
         <ul className="pl-list">
           {records.map(it => {
             const st = listStatus(it);
@@ -191,20 +200,20 @@ function Overview({ data, items, onPick, onClose }) {
             );
           })}
         </ul>
-        <p className="pl-note">Passed: the check is finished and passed. Finding: a problem a check found that is still open. Rows without a word are records with nothing to pass or fail.</p>
+        <p className="pl-note">{L('Passed: the check is finished and passed. Finding: a problem a check found that is still open. Rows without a word are records with nothing to pass or fail.', 'Réussi\u00a0: la vérification est terminée et réussie. Constat\u00a0: un problème trouvé par une vérification et encore ouvert. Une ligne sans mention est un relevé sans réussite ni échec.')}</p>
       </section>
       <section>
-        <h3>Programs by other people, recorded on QNX and replayed</h3>
+        <h3>{L('Programs by other people, recorded on QNX and replayed', 'Programmes d’autres personnes, enregistrés sous QNX et relus ici')}</h3>
         <ul className="pl-list pl-list-2">
           {recorded.map(it => (
-            <li key={it.id}><button type="button" onClick={() => pick(it.id)}><b>{it.name}</b><span>by {it.author}</span></button></li>
+            <li key={it.id}><button type="button" onClick={() => pick(it.id)}><b>{it.name}</b><span>{L('by', 'de')} {it.author}</span></button></li>
           ))}
         </ul>
-        <p className="pl-note">All ten matched the expected values at every scan on QNX. {licenceLine(recorded)}</p>
+        <p className="pl-note">{L('All ten matched the expected values at every scan on QNX.', 'Les dix ont donné les valeurs attendues à chaque cycle sous QNX.')} {licenceLine(recorded)}</p>
       </section>
       <section>
-        <h3>Scenery</h3>
-        <p className="pl-note">{names.join(', ')}. They move on a loop with no PLC behind them.</p>
+        <h3>{L('Scenery', 'Décor')}</h3>
+        <p className="pl-note">{names.join(', ')}. {L('They move on a loop with no PLC behind them.', 'Ces éléments bougent en boucle, sans automate pour les commander.')}</p>
       </section>
     </dialog>
   );
@@ -215,14 +224,14 @@ function Record({ data, id, onClose }) {
   useEffect(() => { const d = ref.current; d.showModal(); const c = () => onClose(); d.addEventListener('close', c); return () => d.removeEventListener('close', c); }, [onClose]);
   return (
     <dialog className="pl-record" ref={ref} aria-labelledby="pl-rec-h">
-      <div className="pl-file"><span>{r.file.split('/').at(-1)}</span><a className="pl-btn" href={href}>Open on GitHub</a><button type="button" className="pl-btn" onClick={() => ref.current.close()}>Close</button></div>
+      <div className="pl-file"><span>{r.file.split('/').at(-1)}</span><a className="pl-btn" href={href}>{L('Open on GitHub', 'Ouvrir sur GitHub')}</a><button type="button" className="pl-btn" onClick={() => ref.current.close()}>{L('Close', 'Fermer')}</button></div>
       <article className="pl-paper">
         <header><h2 id="pl-rec-h">{r.title}</h2><span>{r.id}</span></header>
         <dl>{r.fields.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         <h3>{r.checks_title}</h3>
         <ul>{r.checks.map(c => <li key={c}><svg viewBox="0 0 20 20" aria-hidden="true"><polyline points="2,10 8,16 18,4" /></svg><span>{c}</span></li>)}</ul>
         {r.timeline && (<><h3>{r.timeline_title}</h3><table><tbody>{r.timeline.map(([t, e]) => <tr key={t + e}><th>{t}</th><td>{e}</td></tr>)}</tbody></table></>)}
-        <h3>Findings</h3>
+        <h3>{L('Findings', 'Constats')}</h3>
         <div className="pl-findings">{r.findings.map(f => <p key={f}>{f}</p>)}</div>
       </article>
     </dialog>
@@ -231,7 +240,7 @@ function Record({ data, id, onClose }) {
 
 // Conveyor 1's state in the page's words, from the recording. 'big' is the card's state block: the state word large,
 // one line under it, and the motor and gate. The box count goes in the card's expand.
-const SUB = { alarm: 'The controller has stopped.', info: 'The controller is back. A person must press Start.' };
+const SUB = { alarm: L('The controller has stopped.', 'L’automate s’est arrêté.'), info: L('The controller is back. A person must press Start.', 'L’automate est de retour. Une personne doit appuyer sur Marche.') };
 function useC1(replay, playing) {
   const [s, set] = useState(null);
   useEffect(() => {
@@ -243,24 +252,25 @@ function useC1(replay, playing) {
   }, [playing, replay]);
   return s;
 }
+const stillAt = () => { const s = Math.round(world.c1Offset / 1000 + world.t); return L(`A still picture of the recorded run, ${s} s in.`, `Une image fixe de l’essai enregistré, à ${s}\u00a0s.`); };
 function C1State({ replay, playing, still, big }) {
   const s = useC1(replay, playing);
   if (!s) return null;
   if (big) return (
     <div className="pl-state" data-level={s.level} aria-live="polite">
       <p className="pl-state-word"><i aria-hidden="true" />{stateWord(s)}</p>
-      <p className="pl-state-line">{s.level === 'none' ? (still ? `A still picture of the recorded run, ${Math.round(world.c1Offset / 1000 + world.t)} s in.` : `Boxes sent to the chute so far: ${s.diverted}`) : SUB[s.level] ?? s.line}</p>
+      <p className="pl-state-line">{s.level === 'none' ? (still ? stillAt() : `${L('Boxes sent to the chute so far:', 'Boîtes déviées vers le bac jusqu’ici\u00a0:')} ${s.diverted}`) : SUB[s.level] ?? said(s.line)}</p>
       <ul className="pl-coils">
-        <li data-on={s.motor ? '1' : ''}>{s.motor ? 'Motor on' : 'Motor off'}</li>
-        <li data-on={s.gate ? '1' : ''}>{s.gate ? 'Gate open' : 'Gate closed'}</li>
+        <li data-on={s.motor ? '1' : ''}>{s.motor ? L('Motor on', 'Moteur en marche') : L('Motor off', 'Moteur arrêté')}</li>
+        <li data-on={s.gate ? '1' : ''}>{s.gate ? L('Gate open', 'Volet ouvert') : L('Gate closed', 'Volet fermé')}</li>
       </ul>
     </div>
   );
   return (
     <div className="pl-c1" data-level={s.level} aria-live="polite">
-      <p><b>Conveyor 1: {s.word}.</b>{s.line && !still ? ` ${s.line}` : ''}</p>
-      {still && <p className="pl-c1-count">A still picture of the recorded run, {Math.round(world.c1Offset / 1000 + world.t)} s in.</p>}
-      <p className="pl-c1-count">Boxes the gate has sent to the chute so far: <b>{s.diverted}</b></p>
+      <p><b>{L('Conveyor 1:', 'Convoyeur 1\u00a0:')} {FR ? said(s.word).toLowerCase().replace('marche', m => (s.level === 'info' ? 'Marche' : m)) : s.word}.</b>{s.line && !still ? ` ${said(s.line)}` : ''}</p>
+      {still && <p className="pl-c1-count">{stillAt()}</p>}
+      <p className="pl-c1-count">{L('Boxes the gate has sent to the chute so far:', 'Boîtes déviées vers le bac par le volet jusqu’ici\u00a0:')} <b>{s.diverted}</b></p>
     </div>
   );
 }
@@ -316,7 +326,7 @@ export function App({ data, replay, programs, opts }) {
   const openLine = useCallback(() => {
     setTouring(false);
     if (reduced) { pick('line'); return; }
-    setOpening('Opening Conveyor 1, a recorded run of the OpenPLC runtime on QNX 8.0');
+    setOpening(L('Opening Conveyor 1, a recorded run of the OpenPLC runtime on QNX 8.0', 'Ouverture du Convoyeur 1, un essai enregistré du runtime OpenPLC sous QNX 8.0'));
     setTimeout(() => { setOpening(null); pick('line'); }, 650);
   }, [pick, reduced]);
   useEffect(() => {
@@ -361,7 +371,7 @@ export function App({ data, replay, programs, opts }) {
   const item = selected && items.get(selected);
   return (
     <div className="pl-root" ref={root} data-layout={layout} data-selected={selected || ''} data-still={playing ? '' : '1'}
-      tabIndex={0} role="group" aria-roledescription="3D view" aria-label="Plant floor. Arrow keys turn the view, Shift and an arrow moves it, plus and minus zoom, Tab moves between machines."
+      tabIndex={0} role="group" aria-roledescription={L('3D view', 'vue 3D')} aria-label={L('Plant floor. Arrow keys turn the view, Shift and an arrow moves it, plus and minus zoom, Tab moves between machines.', 'Vue de l’usine. Les flèches font tourner la vue, Maj et une flèche la déplacent, plus et moins changent le zoom, Tab passe d’une machine à l’autre.')}
       onKeyDown={onKey} onFocus={() => setEngaged(true)}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setEngaged(false); }}
       onPointerDown={e => { if (e.target.closest('.pl-canvas') && document.activeElement !== root.current) root.current.focus({ preventScroll: true }); }}>
@@ -385,7 +395,7 @@ export function App({ data, replay, programs, opts }) {
             <button key={m.id} type="button" className="pl-tag" data-id={m.id} data-group={m.group} data-shown={shown(m.id) ? '1' : ''} data-sel={selected === m.id ? '1' : ''}
               ref={n => n ? tags.current.set(m.id, n) : tags.current.delete(m.id)}
               onFocus={e => { setFocus(m.id); if (e.target.matches(':focus-visible') && !selected) setLook(m.id); }} onBlur={() => setFocus(null)} onMouseEnter={() => setFocus(m.id)} onClick={() => userPick(m.id)}>
-              <span className="pl-tag-name">{m.tag && !(selected === m.id || focus === m.id) ? m.tag : it.name}</span>
+              <span className="pl-tag-name">{tagOf(m) && !(selected === m.id || focus === m.id) ? tagOf(m) : it.name}</span>
               {m.id === 'line' && c1 && <span className="pl-tag-state" data-level={c1.level}>{stateWord(c1)}</span>}
               <span className="pl-tag-line">{hoverLine(m.id, m.group)}</span>
             </button>
@@ -395,22 +405,22 @@ export function App({ data, replay, programs, opts }) {
 
       {opts.headline !== false && (
         <div className="pl-top">
-          <p className="pl-eyebrow">Plant floor, {COUNTS.machines} machines, {COUNTS.recorded} of them replaying QNX recordings</p>
-          <h2 className="pl-h">Click a machine.</h2>
-          <p className="pl-lead">Conveyor 1 replays this project&rsquo;s OpenPLC program, recorded on QNX 8.0. Ten machines replay programs by other people. The rest is scenery with no PLC behind it.</p>
-          <button type="button" className="pl-btn pl-primary pl-open" onClick={openLine}>Open Conveyor 1</button>
+          <p className="pl-eyebrow">{L(`Plant floor, ${COUNTS.machines} machines, ${COUNTS.recorded} of them replaying QNX recordings`, `Usine de ${COUNTS.machines} machines, dont ${COUNTS.recorded} rejouent des enregistrements QNX`)}</p>
+          <h2 className="pl-h">{L('Click a machine.', 'Cliquez sur une machine.')}</h2>
+          <p className="pl-lead">{L('Conveyor 1 replays this project’s OpenPLC program, recorded on QNX 8.0. Ten machines replay programs by other people. The rest is scenery with no PLC behind it.', 'Le Convoyeur 1 rejoue le programme OpenPLC de ce projet, enregistré sous QNX 8.0. Dix machines rejouent des programmes d’autres personnes. Le reste est un décor sans automate.')}</p>
+          <button type="button" className="pl-btn pl-primary pl-open" onClick={openLine}>{L('Open Conveyor 1', 'Ouvrir le Convoyeur 1')}</button>
         </div>
       )}
-      <div className="pl-views" role="group" aria-label="Plant view">
-        <button type="button" className="pl-btn" aria-pressed={view === 'floor' && !selected} onClick={() => { setTouring(false); clear(); }}>Whole floor</button>
-        <button type="button" className="pl-btn" aria-pressed={touring} onClick={() => setTouring(t => !t)}>{touring ? 'Stop tour' : 'Tour'}</button>
-        <button type="button" className="pl-btn" aria-haspopup="dialog" onClick={() => { setTouring(false); setOverview(true); }}>All machines</button>
-        {reducedPref && <button type="button" className="pl-btn" aria-pressed={motionAsked} onClick={() => setMotionAsked(v => !v)}>{motionAsked ? 'Hold still' : 'Play'}</button>}
+      <div className="pl-views" role="group" aria-label={L('Plant view', 'Vue de l’usine')}>
+        <button type="button" className="pl-btn" aria-pressed={view === 'floor' && !selected} onClick={() => { setTouring(false); clear(); }}>{L('Whole floor', 'Toute l’usine')}</button>
+        <button type="button" className="pl-btn" aria-pressed={touring} onClick={() => setTouring(t => !t)}>{touring ? L('Stop tour', 'Arrêter la visite') : L('Tour', 'Visite')}</button>
+        <button type="button" className="pl-btn" aria-haspopup="dialog" onClick={() => { setTouring(false); setOverview(true); }}>{L('All machines', 'Toutes les machines')}</button>
+        {reducedPref && <button type="button" className="pl-btn" aria-pressed={motionAsked} onClick={() => setMotionAsked(v => !v)}>{motionAsked ? L('Hold still', 'Figer') : L('Play', 'Animer')}</button>}
       </div>
       <div className="pl-hint">
-        <p>{coarse ? 'Drag to turn. Pinch to zoom. Tap a machine.' : 'Drag to turn, right-drag to move. Click a machine. Esc to go back.'}</p>
-        {!coarse && <p>{engaged ? 'Scroll to zoom. Arrow keys turn, Shift and arrow keys move, Home goes back.' : 'Click the floor to zoom with the scroll wheel and use the arrow keys.'}</p>}
-        {opts.note !== false && <p>A replay in your browser, not a live QNX machine.</p>}
+        <p>{coarse ? L('Drag to turn. Pinch to zoom. Tap a machine.', 'Glissez pour tourner. Pincez pour zoomer. Touchez une machine.') : L('Drag to turn, right-drag to move. Click a machine. Esc to go back.', 'Glissez pour tourner, bouton droit pour déplacer. Cliquez sur une machine. Échap pour revenir.')}</p>
+        {!coarse && <p>{engaged ? L('Scroll to zoom. Arrow keys turn, Shift and arrow keys move, Home goes back.', 'Molette pour zoomer. Les flèches tournent la vue, Maj et les flèches la déplacent, Origine revient.') : L('Click the floor to zoom with the scroll wheel and use the arrow keys.', 'Cliquez dans l’usine pour zoomer avec la molette et utiliser les flèches.')}</p>}
+        {opts.note !== false && <p>{L('A replay in your browser, not a live QNX machine.', 'Une relecture dans votre navigateur, pas une machine QNX en direct.')}</p>}
       </div>
       {opts.status !== false && !selected && <C1State replay={replay} playing={playing} still={!playing} />}
 
