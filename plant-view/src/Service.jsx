@@ -144,7 +144,7 @@ export function Agv() {
   const g = useMemo(() => ({
     body: merged([box(1.8, 0.32, 1.2, 0, 0.22, 0), box(1.84, 0.06, 1.24, 0, 0.4, 0)]),
     band: merged([box(1.82, 0.08, 1.22, 0, 0.18, 0)]),
-    load: merged([box(1.2, 0.14, 1.0, 0, 0.5, 0), ...[0, 1, 2, 3, 4, 5].map(i => box(0.52, 0.3, 0.46, -0.27 + (i % 2) * 0.54, 0.73 + Math.floor(i / 4) * 0.32, -0.24 + (Math.floor(i / 2) % 2) * 0.48))]),
+    load: merged([box(1.2, 0.14, 1.0, 0, 0.5, 0), ...[0, 1, 2, 3, 4, 5].map(i => box(0.52, 0.3, 0.46, -0.27 + (i % 2) * 0.54, 0.72 + Math.floor(i / 4) * 0.3, -0.24 + (Math.floor(i / 2) % 2) * 0.48))]),
   }), []);
   const lamp = useMemo(() => m.custom('beacon', C.yellow, 'lamp'), [m]);
   useFrame(() => {
@@ -152,7 +152,6 @@ export function Agv() {
     const s0 = st.current.s % AGV_PATH.total, dock = [20, 70].find(d => s0 >= d && s0 < d + 0.5);
     st.current.wait = dock != null ? (st.current.wait ?? 3) - world.dt : 3;
     if (dock == null || st.current.wait <= 0) st.current.s += 1.6 * world.dt;
-    if (st.current.wait <= 0 && dock != null) st.current.s = dock + 0.5;
     const [x, z, a] = AGV_PATH.at(st.current.s);
     if (ref.current) { ref.current.position.set(x, 0, z); ref.current.rotation.y = a + Math.PI / 2; }
     if (beacon.current) beacon.current.visible = Math.floor(world.t * 2) % 2 === 0 || !world.playing;
@@ -176,7 +175,7 @@ export function Forklift() {
     body: merged([box(1.3, 0.7, 1.0, 0, 0.55, 0), box(0.5, 0.5, 0.9, -0.5, 1.05, 0)]),
     cage: merged([box(0.05, 1.2, 0.05, 0.25, 1.5, 0.45), box(0.05, 1.2, 0.05, 0.25, 1.5, -0.45), box(0.05, 1.2, 0.05, -0.55, 1.5, 0.45), box(0.05, 1.2, 0.05, -0.55, 1.5, -0.45), box(0.9, 0.05, 1.0, -0.15, 2.1, 0), box(0.1, 2.2, 0.08, 0.72, 1.1, 0.3), box(0.1, 2.2, 0.08, 0.72, 1.1, -0.3)]),
     wheels: merged([cyl(0.2, 0.15, 0.45, 0.2, 0.5, 12, 'z'), cyl(0.2, 0.15, 0.45, 0.2, -0.5, 12, 'z'), cyl(0.18, 0.15, -0.45, 0.18, 0.5, 12, 'z'), cyl(0.18, 0.15, -0.45, 0.18, -0.5, 12, 'z')]),
-    forks: merged([box(0.9, 0.05, 0.1, 1.2, 0, 0.25), box(0.9, 0.05, 0.1, 1.2, 0, -0.25), box(0.06, 0.6, 0.7, 0.78, 0.3, 0), box(1.2, 0.14, 1.0, 1.2, 0.1, 0), box(0.52, 0.3, 0.46, 1.0, 0.32, 0.24), box(0.52, 0.3, 0.46, 1.0, 0.32, -0.24), box(0.52, 0.3, 0.46, 1.5, 0.32, 0.24)]),
+    forks: merged([box(0.9, 0.05, 0.1, 1.2, 0, 0.25), box(0.9, 0.05, 0.1, 1.2, 0, -0.25), box(0.06, 0.6, 0.7, 0.78, 0.3, 0), box(1.2, 0.14, 1.0, 1.41, 0.095, 0), box(0.52, 0.3, 0.46, 1.14, 0.315, 0.24), box(0.52, 0.3, 0.46, 1.14, 0.315, -0.24), box(0.52, 0.3, 0.46, 1.68, 0.315, 0.24)]),
   }), []);
   useFrame(() => {
     const cyc = 22, c = (world.t % cyc) / cyc;

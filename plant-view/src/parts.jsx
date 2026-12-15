@@ -23,6 +23,16 @@ export function beltTexture(length) {
   return t;
 }
 
+// Short enclosed feeds and receivers hide the end of a run. Merge them into the
+// existing frame so a full-size load can travel out of sight before its slot is reused.
+export const POCKET = 0.55;
+export function cover(x, h, width, dir, height = 0.36) {
+  const depth = POCKET + 0.25, mid = x + dir * depth / 2;
+  return [box(depth, 0.04, width, mid, h + height, 0), box(depth, 0.08, width, mid, h - 0.04, 0),
+    box(0.04, height, width, x + dir * depth, h + height / 2, 0),
+    ...[-1, 1].map(side => box(depth, height, 0.04, mid, h + height / 2, side * (width - 0.04) / 2))];
+}
+
 // A straight belt conveyor along +x, from x=0 to x=length, top at height h. Frame, legs and rollers are one mesh.
 export function beltFrame(length, width, h, legEvery = 1.6) {
   const parts = [box(length, 0.12, 0.06, length / 2, h - 0.06, width / 2 + 0.03), box(length, 0.12, 0.06, length / 2, h - 0.06, -width / 2 - 0.03)];
