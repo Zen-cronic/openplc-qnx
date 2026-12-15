@@ -14,17 +14,19 @@ const REPO = 'https://github.com/Zen-cronic/openplc-qnx';
 // Addresses: the page sits one folder down
 const PATHS = [
   ['<html lang="en"', '<html lang="fr-CA"'],
-  ['href="favicon', 'href="../favicon'], ['href="apple-touch-icon.png"', 'href="../apple-touch-icon.png"'], ['content="img/', 'content="../img/'],
+  ['href="favicon', 'href="../favicon'], ['href="apple-touch-icon.png"', 'href="../apple-touch-icon.png"'],
   ['href="fonts/', 'href="../fonts/'], ['href="styles.css"', 'href="../styles.css"'], ['href="css/', 'href="../css/'], ['href="palette-b2.css"', 'href="../palette-b2.css"'],
   ['href="img/', 'href="../img/'], ['src="img/', 'src="../img/'], ['srcset="img/', 'srcset="../img/'], ['w, img/', 'w, ../img/'], ['src="js/', 'src="../js/'],
   ['"./vendor/', '"../vendor/'],
-  ['hreflang="en" href="./"', 'hreflang="en" href="../"'], ['hreflang="fr-CA" href="fr/"', 'hreflang="fr-CA" href="./"'], ['hreflang="x-default" href="./"', 'hreflang="x-default" href="../"'],
+  // The hreflang links and the preview image are full addresses, the same on both pages
+  ['property="og:url" content="https://latcho.vercel.app/"', 'property="og:url" content="https://latcho.vercel.app/fr/"'],
   ['<a href="./" lang="en" hreflang="en" aria-current="page">', '<a href="../" lang="en" hreflang="en">'], ['<a href="fr/" lang="fr-CA" hreflang="fr-CA">', '<a href="./" lang="fr-CA" hreflang="fr-CA" aria-current="page">'],
   [`${REPO}#try-it`, `${REPO}/blob/main/README.fr.md#essayer`], [`${REPO}/blob/main/FACTS.md`, `${REPO}/blob/main/FACTS.fr.md`],
 ];
 const TEXT = [
   // Head
   ['<title>Latcho, the OpenPLC runtime on QNX 8.0</title>', '<title>Latcho, le runtime OpenPLC sous QNX 8.0</title>'],
+  ['property="og:title" content="Latcho, the OpenPLC runtime on QNX 8.0"', 'property="og:title" content="Latcho, le runtime OpenPLC sous QNX 8.0"'],
   ['Crashed factory software shouldn\'t keep a belt running. Latcho is a port of the open-source OpenPLC runtime to QNX 8.0 on a simulated conveyor. Terminate the runtime, and a QNX resource manager turns the motor and gate off within one 10 ms scan.',
     'Un logiciel d\'usine qui plante ne doit pas laisser un convoyeur en marche. Sous QNX 8.0, le runtime libre OpenPLC respecte son temps de cycle sous charge et, s\'il plante, un gestionnaire de ressources QNX arrête le convoyeur.'],
   ['desc: \'the OpenPLC runtime on QNX 8.0\'', 'desc: \'le runtime OpenPLC sous QNX 8.0\''],

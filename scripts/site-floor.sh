@@ -27,7 +27,7 @@ sed -e 's#"./vendor/three/three.module.js"#"../vendor/three/three.module.js"#' \
     -e 's#<link rel="icon" href="data:,">#<link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="../apple-touch-icon.png">#' \
     -e 's#<a href="shopfloor.html" lang="en"#<a href="./" lang="en"#' \
     -e 's#<a href="shopfloor.html?lang=fr"#<a href="../fr/floor/"#' \
-    -e 's#^<title>.*#&\n<link rel="alternate" hreflang="en" href="/floor/">\n<link rel="alternate" hreflang="fr-CA" href="/fr/floor/">\n<link rel="alternate" hreflang="x-default" href="/floor/">#' \
+    -e 's#^<title>.*#&\n<link rel="alternate" hreflang="en" href="https://latcho.vercel.app/floor/">\n<link rel="alternate" hreflang="fr-CA" href="https://latcho.vercel.app/fr/floor/">\n<link rel="alternate" hreflang="x-default" href="https://latcho.vercel.app/floor/">#' \
     hmi/shopfloor.html > "$out/index.html"
 grep -q '../vendor/three/three.module.js' "$out/index.html" || { echo "import map not rewritten" >&2; exit 1; }
 grep -q 'mock.js' "$out/index.html" && { echo "mock.js still loaded" >&2; exit 1; }

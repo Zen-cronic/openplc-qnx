@@ -20,7 +20,7 @@ python3 -m http.server 5393 --bind 127.0.0.1 --directory site
 | The tab icon | `favicon.svg`, with `favicon-32.png` and `apple-touch-icon.png` drawn from it at 32 and 180 px |
 | The 3D stills shown before each model loads | `img/3d/<name>-wide.webp` and `-tall.webp`, shot from the served page at 1440 and 390 px wide |
 | The demo video | `DEMO_VIDEO_YOUTUBE_ID` in `config.js`. While it's empty, the page has no video section |
-| The social preview image | `og:image` in `index.html`. Put the public address in front once there is one |
+| The social preview image | `og:image` in `index.html`, as a full address on https://latcho.vercel.app |
 
 Before publishing, check that the repo is public and that the pull requests and issues are still open, because the page says they are.
 
@@ -36,7 +36,7 @@ It stops and names any English text whose French is missing, and it also writes 
 
 The still pictures with words in them have French copies in `img/fr/`. Shoot them with the English ones: the plant's with `&lang=fr` added to the preview address, and the 3D drawings' from `/fr/`.
 
-Once the public address is known, put it in front of the `hreflang` links on both pages.
+The `hreflang` links and the `og:` tags use full addresses on https://latcho.vercel.app. If the address changes, update them in `index.html`, `../scripts/site-fr.mjs` and `../scripts/site-floor.sh`, then run both scripts. `site-floor.sh` rewrites all of `floor/` and removes `floor/recordings/conveyor1.json`, so check `git diff` before committing.
 
 ## What drives it
 
