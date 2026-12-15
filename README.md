@@ -13,6 +13,7 @@ Latcho is built for controls integrators who put together small sorting and pack
 A PLC program runs in a repeating **scan** (read sensors, run every rule, set outputs), every 10 ms here. Each rule in a ladder program is a **rung**. Every measurement below comes from the simulated conveyor in a QNX 8.0 virtual machine:
 
 - **Stops when terminated:** Terminate the runtime, even with `kill -9`, and the QNX kernel closes its connection so lineplant turns the motor and gate off a median **0.151 ms** later, over **205** terminations ([F3](FACTS.md#the-line), [F22](FACTS.md#qnx-features-used)). The belt stays stopped until a person presses Start.
+- **Why the QNX kernel matters here:** With that close signal out of use, the belt waits for a supervisor process to notice the runtime is gone, and the outputs turn off a median **0.68 ms** after termination instead of 0.151 ms, over 12 terminations on the same virtual machine ([F3a](FACTS.md#the-line)).
 - **Stops for 36 hours straight:** A 36-hour stop test terminated the runtime every 5 minutes, with both CPUs of the virtual machine busy. **423 of 423** passed ([F30](FACTS.md#real-time)).
 - **Stops on crashes:** In a crash test (abort, segfault and bus error, 5 runs each), the outputs latched off in **0.11 to 0.16 ms**, **15 of 15** ([F32](FACTS.md#the-line)).
 - **Stays on time under load:** With every CPU busy for 10 minutes, **0 of 60,347** scans started late ([F10](FACTS.md#real-time)).
