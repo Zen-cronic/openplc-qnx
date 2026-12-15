@@ -151,4 +151,4 @@ Envoyés en amont : 3 demandes de tirage (pull requests) à OpenPLC ([288](http
 
 ## Licence
 
-GPL-3.0-only, comme OpenPLC Runtime. Les en-têtes du runtime STruC++ utilisés par les modules de programme portent leur exception de runtime. La vue 3D utilise three.js 0.187.0, inclus sans modification dans `hmi/vendor/three/` sous sa licence MIT.
+GPL-3.0-only, comme OpenPLC Runtime. Les en-têtes du runtime STruC++ utilisés par les modules de programme portent leur exception de runtime. La vue 3D utilise three.js 0.187.0, inclus sans modification dans `hmi/vendor/three/` sous sa licence MIT. L'atelier 3D du site inclut aussi React et les bibliothèques react-three, présentés avec leurs licences MIT dans [site/plant/THIRD-PARTY-LICENSES.txt](site/plant/THIRD-PARTY-LICENSES.txt).

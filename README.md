@@ -151,4 +151,4 @@ Sent upstream: 3 OpenPLC pull requests ([288](https://github.com/Autonomy-Logic/
 
 ## Licence
 
-GPL-3.0-only, the same as OpenPLC Runtime. The STruC++ runtime headers used by the program modules carry their runtime exception. The 3D view uses three.js 0.187.0, vendored unchanged in `hmi/vendor/three/` under its MIT licence.
+GPL-3.0-only, the same as OpenPLC Runtime. The STruC++ runtime headers used by the program modules carry their runtime exception. The 3D view uses three.js 0.187.0, vendored unchanged in `hmi/vendor/three/` under its MIT licence. The site's 3D floor also bundles React and the react-three libraries, listed with their MIT licences in [site/plant/THIRD-PARTY-LICENSES.txt](site/plant/THIRD-PARTY-LICENSES.txt).

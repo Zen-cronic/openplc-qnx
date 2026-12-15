@@ -48,28 +48,28 @@ What the line did: the outputs latched safe when the runtime ended, the belt sta
 09:31:50 to the soak's stop, and nothing ran without a program. The 36 h figures (to 09:30:01)
 are unaffected. The resumed segment ended in this stop.
 
-== Host journal (journalctl -o short-precise)
-Dec 14 09:31:44.902322 zin-kg-P16s kernel: workqueue: acpi_ec_event_processor hogged CPU for >10000us 35 times, consider switching to WQ_UNBOUND
-Dec 14 09:31:44.935601 zin-kg-P16s systemd-logind[1360]: Lid closed.
-Dec 14 09:31:44.938139 zin-kg-P16s systemd-logind[1360]: Suspending...
-Dec 14 09:31:44.946087 zin-kg-P16s ModemManager[1546]: <msg> [sleep-monitor-systemd] system is about to suspend
-Dec 14 09:31:45.543713 zin-kg-P16s systemd-logind[1360]: Lid opened.
-Dec 14 09:31:47.728610 zin-kg-P16s systemd[1]: Starting systemd-suspend.service - System Suspend...
-Dec 14 09:31:47.739357 zin-kg-P16s systemd-sleep[358439]: Performing sleep operation 'suspend'...
-Dec 14 09:31:47.740294 zin-kg-P16s kernel: PM: suspend entry (s2idle)
-Dec 14 09:31:50.364293 zin-kg-P16s kernel: Freezing user space processes
-Dec 14 09:31:50.364489 zin-kg-P16s kernel: Freezing user space processes completed (elapsed 0.003 seconds)
-Dec 14 09:31:50.364536 zin-kg-P16s kernel: Freezing remaining freezable tasks
-Dec 14 09:31:50.364555 zin-kg-P16s kernel: Freezing remaining freezable tasks completed (elapsed 0.001 seconds)
-Dec 14 09:31:50.364586 zin-kg-P16s kernel: printk: Suspending console(s) (use no_console_suspend to debug)
-Dec 14 09:31:50.364606 zin-kg-P16s kernel: pcieport 0000:00:08.3: quirk: disabling D3cold for suspend
-Dec 14 09:31:50.427546 zin-kg-P16s systemd-sleep[358439]: System returned from sleep operation 'suspend'.
-Dec 14 09:31:50.427796 zin-kg-P16s kernel: PM: suspend exit
-Dec 14 09:31:50.592427 zin-kg-P16s systemd[1]: systemd-suspend.service: Deactivated successfully.
-Dec 14 09:31:50.592770 zin-kg-P16s systemd[1]: Finished systemd-suspend.service - System Suspend.
-Dec 14 09:31:50.593433 zin-kg-P16s systemd[1]: Reached target suspend.target - Suspend.
-Dec 14 09:31:50.594024 zin-kg-P16s systemd-logind[1360]: Operation 'suspend' finished.
-Dec 14 09:31:50.678711 zin-kg-P16s systemd[1]: Stopped target suspend.target - Suspend.
+== Host journal (journalctl -o short-precise, computer name replaced with "host")
+Dec 14 09:31:44.902322 host kernel: workqueue: acpi_ec_event_processor hogged CPU for >10000us 35 times, consider switching to WQ_UNBOUND
+Dec 14 09:31:44.935601 host systemd-logind[1360]: Lid closed.
+Dec 14 09:31:44.938139 host systemd-logind[1360]: Suspending...
+Dec 14 09:31:44.946087 host ModemManager[1546]: <msg> [sleep-monitor-systemd] system is about to suspend
+Dec 14 09:31:45.543713 host systemd-logind[1360]: Lid opened.
+Dec 14 09:31:47.728610 host systemd[1]: Starting systemd-suspend.service - System Suspend...
+Dec 14 09:31:47.739357 host systemd-sleep[358439]: Performing sleep operation 'suspend'...
+Dec 14 09:31:47.740294 host kernel: PM: suspend entry (s2idle)
+Dec 14 09:31:50.364293 host kernel: Freezing user space processes
+Dec 14 09:31:50.364489 host kernel: Freezing user space processes completed (elapsed 0.003 seconds)
+Dec 14 09:31:50.364536 host kernel: Freezing remaining freezable tasks
+Dec 14 09:31:50.364555 host kernel: Freezing remaining freezable tasks completed (elapsed 0.001 seconds)
+Dec 14 09:31:50.364586 host kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 14 09:31:50.364606 host kernel: pcieport 0000:00:08.3: quirk: disabling D3cold for suspend
+Dec 14 09:31:50.427546 host systemd-sleep[358439]: System returned from sleep operation 'suspend'.
+Dec 14 09:31:50.427796 host kernel: PM: suspend exit
+Dec 14 09:31:50.592427 host systemd[1]: systemd-suspend.service: Deactivated successfully.
+Dec 14 09:31:50.592770 host systemd[1]: Finished systemd-suspend.service - System Suspend.
+Dec 14 09:31:50.593433 host systemd[1]: Reached target suspend.target - Suspend.
+Dec 14 09:31:50.594024 host systemd-logind[1360]: Operation 'suspend' finished.
+Dec 14 09:31:50.678711 host systemd[1]: Stopped target suspend.target - Suspend.
 
 == VM: plc_main.log around the watchdog exit, sup.log, pidin info (excerpt saved 09:5x EST)
 [2026-12-14 14:32:24] [ERROR] Log socket connection failed: No such file or directory
