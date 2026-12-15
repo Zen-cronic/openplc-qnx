@@ -203,7 +203,7 @@ function Overview({ data, items, onPick, onClose }) {
         <p className="pl-note">{L('Passed: the check is finished and passed. Finding: a problem a check found that is still open. Rows without a word are records with nothing to pass or fail.', 'Réussi\u00a0: la vérification est terminée et réussie. Constat\u00a0: un problème trouvé par une vérification et encore ouvert. Une ligne sans mention est un relevé sans réussite ni échec.')}</p>
       </section>
       <section>
-        <h3>{L('Programs by other people, recorded on QNX and replayed', 'Programmes d’autres personnes, enregistrés sous QNX et relus ici')}</h3>
+        <h3>{L('Programs by other people, recorded on QNX and replayed', 'Programmes d’autres personnes, enregistrés sous QNX et rejoués ici')}</h3>
         <ul className="pl-list pl-list-2">
           {recorded.map(it => (
             <li key={it.id}><button type="button" onClick={() => pick(it.id)}><b>{it.name}</b><span>{L('by', 'de')} {it.author}</span></button></li>
@@ -240,7 +240,7 @@ function Record({ data, id, onClose }) {
 
 // Conveyor 1's state in the page's words, from the recording. 'big' is the card's state block: the state word large,
 // one line under it, and the motor and gate. The box count goes in the card's expand.
-const SUB = { alarm: L('The controller has stopped.', 'L’automate s’est arrêté.'), info: L('The controller is back. A person must press Start.', 'L’automate est de retour. Une personne doit appuyer sur Marche.') };
+const SUB = { alarm: L('The controller has stopped.', 'L’automate s’est arrêté.'), info: L('The controller is back. A person must press Start.', 'L’automate a redémarré. Une personne doit appuyer sur Marche.') };
 function useC1(replay, playing) {
   const [s, set] = useState(null);
   useEffect(() => {
@@ -419,8 +419,8 @@ export function App({ data, replay, programs, opts }) {
       </div>
       <div className="pl-hint">
         <p>{coarse ? L('Drag to turn. Pinch to zoom. Tap a machine.', 'Glissez pour tourner. Pincez pour zoomer. Touchez une machine.') : L('Drag to turn, right-drag to move. Click a machine. Esc to go back.', 'Glissez pour tourner, bouton droit pour déplacer. Cliquez sur une machine. Échap pour revenir.')}</p>
-        {!coarse && <p>{engaged ? L('Scroll to zoom. Arrow keys turn, Shift and arrow keys move, Home goes back.', 'Molette pour zoomer. Les flèches tournent la vue, Maj et les flèches la déplacent, Origine revient.') : L('Click the floor to zoom with the scroll wheel and use the arrow keys.', 'Cliquez dans l’usine pour zoomer avec la molette et utiliser les flèches.')}</p>}
-        {opts.note !== false && <p>{L('A replay in your browser, not a live QNX machine.', 'Une relecture dans votre navigateur, pas une machine QNX en direct.')}</p>}
+        {!coarse && <p>{engaged ? L('Scroll to zoom. Arrow keys turn, Shift and arrow keys move, Home goes back.', 'Molette pour zoomer. Les flèches tournent la vue, Maj et les flèches la déplacent, Début pour la vue initiale.') : L('Click the floor to zoom with the scroll wheel and use the arrow keys.', 'Cliquez dans l’usine pour zoomer avec la molette et utiliser les flèches.')}</p>}
+        {opts.note !== false && <p>{L('A replay in your browser, not a live QNX machine.', 'Un essai rejoué dans votre navigateur, pas une machine QNX en direct.')}</p>}
       </div>
       {opts.status !== false && !selected && <C1State replay={replay} playing={playing} still={!playing} />}
 

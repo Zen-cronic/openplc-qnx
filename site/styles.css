@@ -280,6 +280,9 @@ h1 span { display: block; white-space: nowrap; }
   [data-hero="bg"]:lang(fr) .hero-top { padding-bottom: 6.5rem; }
 }
 @media (max-width: 720px) { :lang(fr) .st-k b { margin-left: 0; } }
+/* Accents need room above capitals, and units keep their case. The ladder's label rows stand clear of the sentence above. */
+:lang(fr) .steps b { text-transform: none; line-height: 1.15; }
+:lang(fr) .rung-line { margin-top: 1.75rem; }
 
 /* Line drawings (js/drawing.js) */
 .draw svg, .draw-s svg { display: block; width: 100%; height: auto; overflow: visible; }

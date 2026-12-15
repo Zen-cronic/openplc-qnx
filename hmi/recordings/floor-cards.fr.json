@@ -33,7 +33,7 @@
     },
     {
       "value": "10 sur 10",
-      "label": "Programmes d’autres personnes exacts à chaque cycle",
+      "label": "Programmes de tiers conformes à chaque cycle",
       "item": "sorting",
       "status": "passed",
       "date": "8 déc."
@@ -52,7 +52,7 @@
       ]
     },
     {
-      "title": "Programmes d’autres personnes, en relecture",
+      "title": "Programmes d’autres personnes, rejoués",
       "items": [
         "packaging",
         "sorting",
@@ -80,7 +80,7 @@
           "date": "14 déc."
         },
         {
-          "category": "Série d’arrêts forcés, runtime sous son propre utilisateur",
+          "category": "Série d’arrêts forcés, runtime sous son propre compte",
           "result": "15 arrêts forcés, sorties à l’état sûr de 0,126 à 0,378 ms après chacun",
           "status": "passed",
           "date": "12 déc."
@@ -307,7 +307,7 @@
     "closepath": {
       "file": "docs/evidence/close-path-set-runtime-user-2026-12-12.txt",
       "title": "Série d’arrêts forcés",
-      "id": "Série par fermeture de connexion, runtime sous son propre utilisateur",
+      "id": "Série par fermeture de connexion, runtime sous son propre compte",
       "fields": [
         [
           "Équipement",

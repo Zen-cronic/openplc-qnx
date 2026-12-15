@@ -219,7 +219,7 @@
 .pl-root[data-layout="tall"] .pl-list-2 button span { grid-column: auto; grid-row: auto; }
 .pl-root[data-layout="tall"] .pl-overview { padding: 1rem 1rem 1.25rem !important; }
 .pl-root[data-layout="tall"] .pl-card header, .pl-root[data-layout="tall"] .pl-body, .pl-root[data-layout="tall"] .pl-card footer { padding-left: 1rem; padding-right: 1rem; }
-.pl-root[data-layout="tall"] .pl-paper { padding: 1.25rem; } .pl-root[data-layout="tall"] .pl-paper dl { grid-template-columns: 1fr; }
+.pl-root[data-layout="tall"] .pl-paper { padding: 1.25rem; } .pl-root[data-layout="tall"] .pl-paper header { flex-direction: column; gap: 0.5rem; } .pl-root[data-layout="tall"] .pl-paper dl { grid-template-columns: 1fr; }
 
 @media (prefers-reduced-motion: reduce) { .pl-tag { transition: none; } .pl-opening i { animation: none; } }
 

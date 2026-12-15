@@ -10,4 +10,4 @@ const WORDS = {
   'Running': 'En marche', 'Controller stopped': 'Automate arrêté', 'Waiting for Start': 'En attente de Marche',
   'The belt is moving.': 'Le convoyeur avance.', 'Outputs safe. Motor off, gate closed.': 'Sorties à l’état sûr. Moteur arrêté, volet fermé.',
 };
-export const said = s => (FR ? WORDS[s] ?? s.replace(/^Box (\d+) diverted\. Gate on target\.$/, 'Boîte $1 déviée. Volet bien placé.') : s);
+export const said = s => (FR ? WORDS[s] ?? s.replace(/^Box (\d+) diverted\. Gate on target\.$/, 'Boîte $1 déviée. Volet ouvert au bon point.') : s);

@@ -315,7 +315,7 @@ function annotations(view, m, bench, tall) {
   return (phase, at) => {
     if (phase !== lastPhase) {
       const safe = phase === 'safe', waiting = phase === 'waiting';
-      gateTag.textContent = safe ? L('Gate closed', 'Volet fermé') : waiting ? L('Gate closed until Start', 'Volet fermé jusqu’à Marche') : L('The gate pushes a box into the bin', 'Le volet pousse une boîte dans le bac');
+      gateTag.textContent = safe ? L('Gate closed', 'Volet fermé') : waiting ? L('Gate closed until Start', 'Volet fermé jusqu’à Marche') : L('The gate pushes a box into the bin', 'Le volet dévie une boîte vers le bac');
       if (motorTag) motorTag.textContent = safe ? L('Motor off', 'Moteur arrêté') : waiting ? L('Motor off until Start', 'Moteur arrêté jusqu’à Marche') : L('Motor', 'Moteur');
       for (const el of [gateTag, motorTag]) {
         el?.toggleAttribute('data-stop', safe);

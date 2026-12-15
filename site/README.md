@@ -34,6 +34,8 @@ node scripts/site-fr.mjs
 
 It stops and names any English text whose French is missing, and it also writes the four stations into both pages. The French lives in four places: the page text in `scripts/site-fr.mjs`, the stations in `scripts/site-stations.mjs`, the words the scripts show in `L(english, french)` calls (`js/lang.js`), and the 3D plant in `plant-view/src/` (its side cards in `floor/recordings/floor-cards.fr.json`). The page fonts have no narrow no-break space (U+202F) and no "œ", so French numbers use U+00A0.
 
+The still pictures with words in them have French copies in `img/fr/`. Shoot them with the English ones: the plant's with `&lang=fr` added to the preview address, and the 3D drawings' from `/fr/`.
+
 Once the public address is known, put it in front of the `hreflang` links on both pages.
 
 ## What drives it

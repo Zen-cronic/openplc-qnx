@@ -5,7 +5,7 @@ import { L, num } from './lang.js';
 export const SCENERY_VERDICT = L('Scenery. It moves on a loop in your browser, and no PLC drives it.', 'Décor. Il bouge en boucle dans votre navigateur, sans automate pour le commander.');
 const VERDICT = {
   line: L('Terminated 423 times in the 36-hour stop test, and the outputs went safe every time.', '423 arrêts forcés au test d’arrêts répétés sur 36 heures, et les sorties sont passées à l’état sûr chaque fois.'),
-  controller: L('Runs the OpenPLC runtime on QNX 8.0 as its own user, not root.', 'Exécute le runtime OpenPLC sous QNX 8.0 avec son propre utilisateur, pas root.'),
+  controller: L('Runs the OpenPLC runtime on QNX 8.0 as its own user, not root.', 'Exécute le runtime OpenPLC sous QNX 8.0 sous son propre compte, pas root.'),
   modbus: L('All 541 Modbus reads got an answer while the line ran.', 'Les 541 lectures Modbus ont toutes reçu une réponse pendant que la ligne tournait.'),
   access: L('All 13 privilege checks came out as expected.', 'Les 13 vérifications de privilèges sont conformes.'),
   trace: L('Outputs went safe 0.179 ms after the runtime was terminated, in this kernel trace.', 'Dans cette trace du noyau, les sorties sont à l’état sûr 0,179 ms après l’arrêt forcé du runtime.'),
@@ -51,7 +51,7 @@ export function buildItems(data, machines, programs) {
         rows: [
           ...(doc ? [{ category: L('Program', 'Programme'), result: L(`“${doc.program}” by ${doc.author}, ${doc.licence} licence`, `“${doc.program}” de ${doc.author}, licence ${doc.licence}`) }] : []),
           { category: shared.check_category, result: src.check, status: shared.check_status, date: shared.check_date },
-          ...(doc ? [{ category: L('On this floor', 'Dans cette usine'), result: `${L('Outputs recorded on QNX in a separate run from Conveyor 1. Plays in a loop of', 'Sorties enregistrées sous QNX dans un autre essai que celui du Convoyeur 1. Relecture en boucle de')} ${num(loop < 10 ? loop.toFixed(1) : Math.round(loop))}\u00a0s.` }] : []),
+          ...(doc ? [{ category: L('On this floor', 'Dans cette usine'), result: `${L('Outputs recorded on QNX in a separate run from Conveyor 1. Plays in a loop of', 'Sorties enregistrées sous QNX dans un autre essai que celui du Convoyeur 1. Rejouées en boucle de')} ${num(loop < 10 ? loop.toFixed(1) : Math.round(loop))}\u00a0s.` }] : []),
         ],
         records: shared.records, action: shared.action,
       });

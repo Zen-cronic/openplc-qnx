@@ -36,8 +36,8 @@
     if (other) document.querySelectorAll('#floor-stage [srcset], #floor-stage img').forEach((e) => { for (const a of ['srcset', 'src']) if (e.getAttribute(a)) e.setAttribute(a, e.getAttribute(a).replace(/floor-b2-/g, 'floor-')); });
   }); })();
 </script>
-<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="../img/floor-plant-wide-1200.webp 1200w, ../img/floor-plant-wide-1880.webp 1880w, ../img/floor-plant-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
-<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="../img/floor-plant-tall-780.webp" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" media="(min-width: 721px)" imagesrcset="../img/fr/floor-plant-wide-1200.webp 1200w, ../img/fr/floor-plant-wide-1880.webp 1880w, ../img/fr/floor-plant-wide-2880.webp 2880w" imagesizes="100vw" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" media="(max-width: 720px)" href="../img/fr/floor-plant-tall-780.webp" fetchpriority="high">
 <script type="importmap">
 {"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/"}}
 </script>
@@ -76,8 +76,8 @@
       <div class="hero-text">
         <h1 id="headline"><span>Forcez l’arrêt</span> <span>du runtime.</span> <span>Le convoyeur</span> <span>s’arrête.</span></h1>
         <div class="hero-copy">
-          <p class="lead lead-ladder">Latcho porte vers QNX 8.0 le runtime libre OpenPLC, le logiciel qui exécute le programme d’un automate (l’ordinateur qui commande une machine). Forcez l’arrêt du runtime du Convoyeur 1, et un processus QNX distinct coupe le moteur et le volet en moins d’un cycle de 10 ms. Relecture d’une ligne simulée sur une machine virtuelle QNX 8.0.</p>
-          <p class="lead lead-3d">Latcho porte vers QNX 8.0 le runtime libre OpenPLC, le logiciel qui exécute le programme d’un automate (l’ordinateur qui commande une machine). Forcez l’arrêt du runtime du Convoyeur 1, et un processus QNX distinct coupe le moteur et le volet jusqu’à ce qu’on appuie sur Marche. Relecture d’une ligne simulée sur une machine virtuelle QNX 8.0.</p>
+          <p class="lead lead-ladder">Latcho porte vers QNX 8.0 le runtime libre OpenPLC, le logiciel qui exécute le programme d’un automate (l’ordinateur qui commande une machine). Forcez l’arrêt du runtime du Convoyeur 1, et un processus QNX distinct coupe le moteur et le volet en moins d’un cycle de 10 ms. Essai enregistré sur une ligne simulée, dans une machine virtuelle QNX 8.0.</p>
+          <p class="lead lead-3d">Latcho porte vers QNX 8.0 le runtime libre OpenPLC, le logiciel qui exécute le programme d’un automate (l’ordinateur qui commande une machine). Forcez l’arrêt du runtime du Convoyeur 1, et un processus QNX distinct coupe le moteur et le volet jusqu’à ce qu’on appuie sur Marche. Essai enregistré sur une ligne simulée, dans une machine virtuelle QNX 8.0.</p>
           <div class="keys">
             <button type="button" class="btn btn-stop" data-act="terminate">Forcer l’arrêt du runtime</button>
             <button type="button" class="btn btn-line" data-act="start" aria-disabled="true">Marche</button>
@@ -89,8 +89,8 @@
       <div class="stage-wrap">
         <div class="floor-stage" id="floor-stage">
           <picture>
-            <source media="(max-width: 720px)" type="image/webp" srcset="../img/floor-plant-tall-780.webp">
-            <img class="floor-poster" src="../img/floor-plant-wide-1880.webp" srcset="../img/floor-plant-wide-1200.webp 1200w, ../img/floor-plant-wide-1880.webp 1880w, ../img/floor-plant-wide-2880.webp 2880w" sizes="100vw" width="1880" height="1003" fetchpriority="high" alt="Une usine en 3D, dessinée dans le navigateur. Au milieu, le Convoyeur 1 est arrêté, ses sorties coupées, et l’armoire de son automate se trouve derrière lui. Devant, quatre postes : lectures Modbus, permissions, trace du noyau et test d’arrêt. D’autres convoyeurs, des armoires et des rayonnages occupent le reste du bâtiment.">
+            <source media="(max-width: 720px)" type="image/webp" srcset="../img/fr/floor-plant-tall-780.webp">
+            <img class="floor-poster" src="../img/fr/floor-plant-wide-1880.webp" srcset="../img/fr/floor-plant-wide-1200.webp 1200w, ../img/fr/floor-plant-wide-1880.webp 1880w, ../img/fr/floor-plant-wide-2880.webp 2880w" sizes="100vw" width="1880" height="1003" fetchpriority="high" alt="Une usine en 3D, dessinée dans le navigateur. Au milieu, le Convoyeur 1 est arrêté, ses sorties coupées, et l’armoire de son automate se trouve derrière lui. Devant, quatre postes : lectures Modbus, permissions, trace du noyau et test d’arrêt. D’autres convoyeurs, des armoires et des rayonnages occupent le reste du bâtiment.">
           </picture>
           <button type="button" class="btn btn-line btn-s floor-play" id="floor-play" hidden>Animer l’usine en 3D</button>
           <p class="floor-note" id="floor-note" hidden>Ce navigateur ne peut pas dessiner l’usine en 3D. En voici une image fixe.</p>
@@ -173,8 +173,8 @@
       <figure class="sheet drawing">
         <div class="mount-3d" data-3d="line">
           <picture>
-            <source media="(max-width: 720px)" srcset="../img/3d/line-tall.webp">
-            <img class="still-3d" loading="lazy" decoding="async" src="../img/3d/line-wide.webp" alt="">
+            <source media="(max-width: 720px)" srcset="../img/fr/3d/line-tall.webp">
+            <img class="still-3d" loading="lazy" decoding="async" src="../img/fr/3d/line-wide.webp" alt="">
           </picture>
         </div>
         <div class="draw" id="draw"></div>
@@ -195,7 +195,7 @@
         </div>
       </div>
     </div>
-    <p class="fine">Chaque pression montre un des 205 temps mesurés.</p>
+    <p class="fine">Chaque arrêt forcé montre un des 205 temps mesurés.</p>
     <noscript><p class="fine">La ligne animée et les graphiques ont besoin de JavaScript. Le texte et les chiffres mesurés sont tous ici sans lui.</p></noscript>
   </section>
 
@@ -205,7 +205,7 @@
     <span class="no" aria-hidden="true">3</span>
     <div class="head">
       <h2 id="program-h">Changez le programme à chaud pour trier des boîtes sur un convoyeur ralenti</h2>
-      <p>L’OpenPLC Editor compile un programme en langage à contacts (ladder), un dessin fait de règles appelées échelons, pour l’exécuter sous QNX 8.0 à chaque cycle de 10 ms. L’échelon à temporisation manque des boîtes quand le convoyeur ralentit. L’échelon à distance prend sa place dans le même processus, sans l’arrêter, et les attrape. Choisissez Temporisation et ralentissez le convoyeur ci-dessous pour voir une boîte manquée.</p>
+      <p>L’OpenPLC Editor compile un programme en langage à contacts (ladder), un dessin fait de règles appelées échelons, pour l’exécuter sous QNX 8.0 à chaque cycle de 10 ms. L’échelon à temporisation manque des boîtes quand le convoyeur ralentit. L’échelon par distance prend sa place dans le même processus, sans l’arrêter, et les attrape. Choisissez Temporisation et ralentissez le convoyeur ci-dessous pour voir une boîte manquée.</p>
     </div>
     <div class="bench">
       <div class="bench-line">
@@ -219,14 +219,14 @@
         </div>
         <div class="mount-3d" data-3d="bench">
           <picture>
-            <source media="(max-width: 720px)" srcset="../img/3d/bench-tall.webp">
-            <img class="still-3d" loading="lazy" decoding="async" src="../img/3d/bench-wide.webp" alt="">
+            <source media="(max-width: 720px)" srcset="../img/fr/3d/bench-tall.webp">
+            <img class="still-3d" loading="lazy" decoding="async" src="../img/fr/3d/bench-wide.webp" alt="">
           </picture>
         </div>
         <div class="sheet draw-s" id="draw-program"></div>
         <p class="verdict" id="verdict" aria-live="off"></p>
         <label class="scrub" id="scrub" hidden><span>Déplacer la boîte sur le convoyeur</span><input type="range" min="-20" max="330" step="2" value="304" id="scrub-in"></label>
-        <p class="fine">Dans les essais enregistrés sur le convoyeur ralenti, l’échelon à temporisation a ouvert le volet 74 à 75 mm trop tôt et a manqué la boîte. L’échelon à distance l’a ouvert à 2 mm près et a dévié les 10 boîtes en 5 essais. Le changement de programme suspend le cycle pendant environ 0,6 s. Les sorties gardent leur état et le convoyeur continue d’avancer.</p>
+        <p class="fine">Dans les essais enregistrés sur le convoyeur ralenti, l’échelon à temporisation a ouvert le volet 74 à 75 mm trop tôt et a manqué la boîte. L’échelon par distance l’a ouvert à 2 mm près et a dévié les 10 boîtes en 5 essais. Le changement de programme suspend le cycle pendant environ 0,6 s. Les sorties gardent leur état et le convoyeur continue d’avancer.</p>
       </div>
       <div class="sheet ladder-sheet">
         <div class="ladder-top"><h3>Les échelons du programme</h3><p>Le bleu indique ce qui est activé. Calculé par cette page, pas enregistré.</p></div>
@@ -244,8 +244,8 @@
     <div class="wiring sheet" id="flow">
       <div class="mount-3d" data-3d="stops">
         <picture>
-          <source media="(max-width: 720px)" srcset="../img/3d/stops-tall.webp">
-          <img class="still-3d" loading="lazy" decoding="async" src="../img/3d/stops-wide.webp" alt="">
+          <source media="(max-width: 720px)" srcset="../img/fr/3d/stops-tall.webp">
+          <img class="still-3d" loading="lazy" decoding="async" src="../img/fr/3d/stops-wide.webp" alt="">
         </picture>
       </div>
       <div class="node" data-node="sup"><h3>Superviseur</h3><p data-say="sup">Surveille le runtime</p></div>
@@ -297,7 +297,7 @@
     <span class="no" aria-hidden="true">6</span>
     <div class="head">
       <h2 id="load-h">Aucun cycle en retard en 10&nbsp;minutes, avec tous les processeurs occupés</h2>
-      <p>Les deux processeurs de la machine virtuelle étaient occupés par du travail à la priorité 9, sous le cycle d’OpenPLC à la priorité 48. Chaque trait ci-dessous est un cycle de cet essai. Un cycle commencé plus de 15 ms après le précédent serait en rouge.</p>
+      <p>Les deux processeurs de la machine virtuelle étaient occupés par du travail de priorité 9, inférieure à celle du cycle d’OpenPLC (48). Chaque trait ci-dessous est un cycle de cet essai. Un cycle commencé plus de 15 ms après le précédent serait en rouge.</p>
     </div>
     <dl class="figs">
       <div><dt>Cycles</dt><dd>60 347</dd></div>
@@ -310,24 +310,24 @@
   <section class="sec" id="contributions" aria-labelledby="upstream-h">
     <span class="no" aria-hidden="true">7</span>
     <div class="head">
-      <h2 id="upstream-h">Quatre pull requests et deux tickets sont ouverts dans les projets d’origine</h2>
-      <p>Chaque correctif requis pour compiler et exécuter OpenPLC sous QNX est ouvert à la révision dans le projet OpenPLC, avec une recette de compilation pour QNX ports. Les responsables d’OpenPLC ont répondu aux deux tickets et ont invité à envoyer des pull requests.</p>
+      <h2 id="upstream-h">Quatre demandes de tirage et deux tickets sont ouverts dans les projets d’origine</h2>
+      <p>Chaque correctif requis pour compiler et exécuter OpenPLC sous QNX est ouvert à la révision dans le projet OpenPLC, avec une recette de compilation pour QNX ports. Les responsables d’OpenPLC ont répondu aux deux tickets et ont invité à envoyer des demandes de tirage (pull requests).</p>
     </div>
     <div class="sheet parts">
       <table>
         <thead><tr><th scope="col">N<sup>o</sup></th><th scope="col">Changement</th><th scope="col">Projet</th><th scope="col">État</th></tr></thead>
         <tbody>
-          <tr><td class="num">288</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/288">Utiliser une priorité de fil d’exécution que QNX accepte</a><span>Corrige la création de fils d’exécution sous QNX pour que celui qui démarre et arrête les programmes puisse se lancer.</span></td><td>Runtime OpenPLC<span>Pull request</span></td><td><b class="open">Ouvert</b></td></tr>
-          <tr><td class="num">293</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/293">Compiler et démarrer le noyau d’OpenPLC et son plugiciel IHM sous QNX</a><span>Isole un appel propre à Linux, rend le dossier d’exécution configurable et corrige deux bogues trouvés par les tests d’OpenPLC.</span></td><td>Runtime OpenPLC<span>Pull request</span></td><td><b class="open">Ouvert</b></td></tr>
-          <tr><td class="num">290</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/290">Corriger le guide et l’exemple des plugiciels natifs</a><span>Corrige le mauvais type de retour de la fonction de démarrage du plugiciel, dans le guide et dans l’exemple de code.</span></td><td>Runtime OpenPLC<span>Pull request</span></td><td><b class="open">Ouvert</b></td></tr>
-          <tr><td class="num">357</td><td><a href="https://github.com/qnx-ports/build-files/pull/357">Ajouter une recette de compilation pour le runtime OpenPLC</a><span>Pour que d’autres puissent compiler le noyau du runtime OpenPLC pour QNX 8.0.</span></td><td>QNX ports, fichiers de compilation<span>Pull request</span></td><td><b class="open">Ouvert</b></td></tr>
-          <tr><td class="num">286</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/286">Documentation et exemple des plugiciels natifs</a><span>Signale le mauvais type de retour dans le guide et l’exemple des plugiciels. Le pull request 290 propose le correctif.</span></td><td>Runtime OpenPLC<span>Ticket</span></td><td><b class="open">Ouvert</b></td></tr>
-          <tr><td class="num">287</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/287">Un chemin de dossier fixe et un appel système propre à Linux</a><span>Signale un dossier d’exécution fixé dans le code, sur un chemin en lecture seule, et un appel Linux que QNX n’offre pas. Le pull request 293 propose le correctif.</span></td><td>Runtime OpenPLC<span>Ticket</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">288</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/288">Utiliser une priorité de fil d’exécution que QNX accepte</a><span>Corrige la création de fils d’exécution sous QNX pour que celui qui démarre et arrête les programmes puisse se lancer.</span></td><td>Runtime OpenPLC<span>Demande de tirage</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">293</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/293">Compiler et démarrer le noyau d’OpenPLC et son plugiciel IHM sous QNX</a><span>Isole un appel propre à Linux, rend le dossier d’exécution configurable et corrige deux bogues trouvés par les tests d’OpenPLC.</span></td><td>Runtime OpenPLC<span>Demande de tirage</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">290</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/pull/290">Corriger le guide et l’exemple des plugiciels natifs</a><span>Corrige le mauvais type de retour de la fonction de démarrage du plugiciel, dans le guide et dans l’exemple de code.</span></td><td>Runtime OpenPLC<span>Demande de tirage</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">357</td><td><a href="https://github.com/qnx-ports/build-files/pull/357">Ajouter une recette de compilation pour le runtime OpenPLC</a><span>Pour que d’autres puissent compiler le noyau du runtime OpenPLC pour QNX 8.0.</span></td><td>QNX ports, fichiers de compilation<span>Demande de tirage</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">286</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/286">Documentation et exemple des plugiciels natifs</a><span>Signale le mauvais type de retour dans le guide et l’exemple des plugiciels. La demande de tirage 290 propose le correctif.</span></td><td>Runtime OpenPLC<span>Ticket</span></td><td><b class="open">Ouvert</b></td></tr>
+          <tr><td class="num">287</td><td><a href="https://github.com/Autonomy-Logic/openplc-runtime/issues/287">Un chemin de dossier fixe et un appel système propre à Linux</a><span>Signale un dossier d’exécution fixé dans le code, sur un chemin en lecture seule, et un appel Linux que QNX n’offre pas. La demande de tirage 293 propose le correctif.</span></td><td>Runtime OpenPLC<span>Ticket</span></td><td><b class="open">Ouvert</b></td></tr>
         </tbody>
       </table>
     </div>
     <div class="tests">
-      <p><b>Les 25 tests du projet OpenPLC (host tests) réussissent tous sous QNX 8.0</b>, avec cinq petits correctifs au runtime.</p>
+      <p><b>Les 25 tests du projet OpenPLC réussissent tous sous QNX 8.0</b>, avec cinq petits correctifs au runtime.</p>
       <div class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
   </section>

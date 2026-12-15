@@ -46,7 +46,7 @@ export function createDrawing(root, line, compact = false) {
     el(svg, 'text', { x: G + 112, y: 140 }, L('Bin', 'Bac'));
     el(svg, 'text', { x: MX, y: 96, 'text-anchor': 'middle' }, L('Motor', 'Moteur'));
     el(svg, 'text', { x: X0, y: 124, class: 'note' }, L('Boxes come in here', 'Les boîtes entrent ici'));
-    el(svg, 'text', { x: G - 128, y: 200, class: 'dim note' }, L('The gate pushes a box into the bin', 'Le volet pousse une boîte dans le bac'));
+    el(svg, 'text', { x: G - 128, y: 200, class: 'dim note' }, L('The gate pushes a box into the bin', 'Le volet dévie une boîte vers le bac'));
   }
   const boxes = el(svg, 'g');
   // Gate: a pusher arm on a pivot. It swings onto the belt when the gate output is on.
