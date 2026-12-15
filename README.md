@@ -4,6 +4,8 @@
 
 Crashed factory software shouldn't keep a belt running. On QNX 8.0, the open-source OpenPLC runtime stays on time under load, and if it crashes, a QNX resource manager stops the belt.
 
+**Live site:** [latcho.vercel.app](https://latcho.vercel.app) (English) and [latcho.vercel.app/fr/](https://latcho.vercel.app/fr/) (Français).
+
 Latcho is a port of OpenPLC Runtime v4.4.0 to QNX 8.0. OpenPLC is open-source software for a PLC (programmable logic controller, the computer that runs a machine). Latcho runs a sorting conveyor, and a separate process owns the motor and gate.
 
 ![The landing page: a simulated plant floor at night, with Conveyor 1 lit in the middle and its tag reading Outputs off. Its PLC runtime runs on QNX 8.0: terminate it and the belt stops](docs/img/floor-hero.webp)

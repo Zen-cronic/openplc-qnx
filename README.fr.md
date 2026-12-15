@@ -4,6 +4,8 @@
 
 Un logiciel d'usine qui plante ne doit pas laisser un convoyeur en marche. Sous QNX 8.0, le runtime libre OpenPLC respecte son temps de cycle sous charge et, s'il plante, un gestionnaire de ressources QNX arrête le convoyeur.
 
+**Site en ligne :** [latcho.vercel.app](https://latcho.vercel.app) (English) et [latcho.vercel.app/fr/](https://latcho.vercel.app/fr/) (Français).
+
 Latcho est un portage d'OpenPLC Runtime v4.4.0 vers QNX 8.0. OpenPLC est un logiciel libre pour un automate programmable industriel (API), l'ordinateur qui commande une machine. Le runtime OpenPLC est le logiciel qui exécute le programme de l'automate. Latcho commande un convoyeur de tri, et un processus distinct a la maîtrise du moteur et du volet de tri.
 
 ![La page d'accueil : une usine simulée, la nuit, avec le Convoyeur 1 éclairé au centre et son étiquette qui indique Sorties coupées. Son runtime d'automate s'exécute sous QNX 8.0 : si on force son arrêt, le convoyeur s'arrête](docs/img/floor-hero.webp)
